@@ -1,6 +1,8 @@
 package org.unishiasy.vehiclelog.domain
 
+import java.math.BigDecimal
 import java.math.BigInteger
+import java.math.RoundingMode
 
 internal sealed interface TomanParseResult {
     data class Amount(val rials: Long) : TomanParseResult
@@ -37,6 +39,24 @@ internal object Money {
         val amount = if (remainder == BigInteger.ZERO) whole else "$whole٫$remainder"
         val sign = if (amountRials.signum() < 0) "−" else ""
         return "$sign$amount".withPersianDigits()
+    }
+
+    fun calculateFuelCost(priceRials: Long, volumeMl: Long, pricedVolumeMl: Long = 1_000): Long? {
+        if (priceRials <= 0 || volumeMl <= 0 || pricedVolumeMl <= 0) return null
+        return try {
+            BigDecimal.valueOf(priceRials).multiply(BigDecimal.valueOf(volumeMl))
+                .divide(BigDecimal.valueOf(pricedVolumeMl), 0, RoundingMode.HALF_EVEN)
+                .longValueExact().takeIf { it > 0 }
+        } catch (_: ArithmeticException) {
+            null
+        }
+    }
+
+    fun formatFuelUnitCost(amountRials: Long?, volumeMl: Long?): String? {
+        if (amountRials == null || volumeMl == null || volumeMl <= 0) return null
+        val tomanPerLiter = BigDecimal.valueOf(amountRials, 1)
+            .divide(BigDecimal.valueOf(volumeMl, 3), 0, RoundingMode.HALF_EVEN)
+        return formatTomanTotal(tomanPerLiter.toBigIntegerExact().multiply(BigInteger.TEN))
     }
 
     fun formatTomanLabel(amountRials: Long?): String =

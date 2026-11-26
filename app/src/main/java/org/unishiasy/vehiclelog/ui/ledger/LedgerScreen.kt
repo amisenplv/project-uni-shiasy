@@ -3,12 +3,15 @@ package org.unishiasy.vehiclelog.ui.ledger
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -44,7 +47,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FabPosition
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -96,6 +98,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
 import org.unishiasy.vehiclelog.data.EntrySaveResult
 import org.unishiasy.vehiclelog.data.VehicleSaveResult
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
@@ -113,7 +116,7 @@ import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.AppBottomDock
 import org.unishiasy.vehiclelog.ui.components.StatusPill
 import org.unishiasy.vehiclelog.ui.components.StickyFormFooter
-import org.unishiasy.vehiclelog.ui.components.LedgerFab
+import org.unishiasy.vehiclelog.ui.components.NewEntryFab
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.EntrySelectorSheet
 import org.unishiasy.vehiclelog.ui.components.JalaliDatePickerDialog
@@ -173,20 +176,24 @@ internal fun LedgerHost(
     val currentVehicle = vehicle ?: reminderVehicle ?: homeState?.selectedVehicle
     val entryFabFocus = remember { FocusRequester() }
     var restoreEntryFabFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(restoreEntryFabFocus) {
-        if (restoreEntryFabFocus) {
-            entryFabFocus.requestFocus()
-            restoreEntryFabFocus = false
-        }
-    }
-
     var showEntrySelector by rememberSaveable { mutableStateOf(false) }
-    val entryFab: @Composable () -> Unit = {
-        LedgerFab(
-            labelRes = R.string.dock_new_entry,
-            onClick = { showEntrySelector = true },
-            modifier = Modifier.focusRequester(entryFabFocus).testTag("entryFab"),
-        )
+    val entryFab: @Composable (Boolean) -> Unit = { scrolling ->
+        AnimatedVisibility(
+            visible = !scrolling,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+        ) {
+            LaunchedEffect(restoreEntryFabFocus, scrolling) {
+                if (restoreEntryFabFocus && !scrolling) {
+                    entryFabFocus.requestFocus()
+                    restoreEntryFabFocus = false
+                }
+            }
+            NewEntryFab(
+                onClick = { if (!scrolling) showEntrySelector = true },
+                modifier = Modifier.focusRequester(entryFabFocus).testTag("entryFab"),
+            )
+        }
     }
     var reminderAddTrigger by rememberSaveable { mutableIntStateOf(0) }
 
@@ -205,13 +212,17 @@ internal fun LedgerHost(
                 showEntrySelector = false
                 ledger.openQuickAdd(currentVehicle, EntryCategory.Other)
             },
+            onSelectInsurance = {
+                showEntrySelector = false
+                ledger.openQuickAdd(currentVehicle, EntryCategory.Insurance)
+            },
         )
     }
 
     val activeTab = when {
         state.toolsOpen -> MainTab.TOOLS
         vehicle != null && state.draft == null && state.dashboard == null -> MainTab.HISTORY
-        reminderVehicle != null -> MainTab.REMINDERS
+        reminderVehicle != null -> null
         else -> MainTab.HOME
     }
 
@@ -249,13 +260,6 @@ internal fun LedgerHost(
                                 ledger.openVehicle(currentVehicle)
                             }
                         }
-                        MainTab.REMINDERS -> {
-                            if (state.toolsOpen) ledger.closeTools()
-                            if (vehicle != null) ledger.back()
-                            if (reminderVehicle == null && currentVehicle != null) {
-                                reminders?.open(currentVehicle)
-                            }
-                        }
                         MainTab.TOOLS -> {
                             if (vehicle != null) ledger.back()
                             if (reminderVehicle != null) reminders.back()
@@ -276,7 +280,7 @@ internal fun LedgerHost(
         Surface(Modifier.fillMaxSize()) {
             if (dashboard != null) {
                 MonthlyDashboardScreen(
-                    vehicle.displayLabel,
+                    vehicle,
                     dashboard,
                     ledger::selectDashboardMonth,
                     ledger::retryDashboard,
@@ -331,7 +335,7 @@ internal fun LedgerHost(
         if (state.toolsOpen) {
             BackHandler(onBack = ledger::closeTools)
             ToolsHubScreen(
-                currentVehicleLabel = currentVehicle?.displayLabel,
+                currentVehicle = currentVehicle,
                 onOpenTripCalculator = ledger::openTripCalculator,
                 onOpenVehicleManagement = vehicles::openManagement,
                 onOpenReports = {
@@ -388,6 +392,9 @@ internal fun LedgerHost(
             onEditVehicle = vehicles::editVehicle,
             onOpenReminders = reminders?.let { it::open },
             dueReminders = homeReminders?.list?.due,
+            upcomingReminder = homeReminders?.list?.rows
+                ?.filter { it.state == "active" }
+                ?.minWithOrNull(compareBy({ it.dueOn ?: "9999-12-31" }, { it.dueKilometers }, { it.id })),
             remindersFailed = homeReminders?.loadFailed == true,
             onRetryReminders = reminders?.let { it::retry },
             onOpenSettings = backupSettings?.let { it::open },
@@ -419,19 +426,19 @@ private fun HistoryView(
     ledger: LedgerViewModel,
     listState: LazyListState = rememberLazyListState(),
     bottomBar: @Composable () -> Unit = {},
-    floatingActionButton: @Composable () -> Unit,
+    floatingActionButton: @Composable (Boolean) -> Unit,
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             LedgerTopBar(
                 title = stringResource(R.string.dock_history),
-                subtitle = vehicle.displayLabel,
+                subtitleVehicle = vehicle,
                 onBack = ledger::back,
             )
         },
         bottomBar = bottomBar,
-        floatingActionButton = floatingActionButton,
+        floatingActionButton = { floatingActionButton(listState.isScrollInProgress) },
         floatingActionButtonPosition = FabPosition.End,
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
@@ -517,7 +524,7 @@ private fun HistoryView(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilterChip(
+                        LedgerFilterChip(
                             selected = selectedCategoryKey == null,
                             onClick = { selectedCategoryKey = null },
                             modifier = Modifier.heightIn(min = 48.dp).testTag("historyFilterAll"),
@@ -525,7 +532,7 @@ private fun HistoryView(
                             label = { Text(stringResource(R.string.history_filter_all)) },
                         )
                         for (cat in EntryCategory.entries) {
-                            FilterChip(
+                            LedgerFilterChip(
                                 selected = selectedCategoryKey == cat.key,
                                 onClick = {
                                     selectedCategoryKey = if (selectedCategoryKey == cat.key) null else cat.key
@@ -544,9 +551,9 @@ private fun HistoryView(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 16.dp, end = 16.dp, bottom = LedgerFabContentClearance)
+                    .padding(horizontal = 16.dp)
                     .testTag("ledgerHistoryList"),
-                contentPadding = PaddingValues(vertical = 16.dp),
+                contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp + LedgerFabContentClearance),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { ResultMessage(state.result, isDelete = state.lastActionWasDelete) }
@@ -673,8 +680,7 @@ private fun HistoryView(
 private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
     val category = EntryCategory.entries.firstOrNull { it.key == entry.category }
     val categoryLabel = stringResource((category ?: EntryCategory.Other).label)
-    val date = JalaliDates.formatGregorian(entry.occurredOn)
-        ?: "\u2066${entry.occurredOn.withPersianDigits()}\u2069"
+    val date = formatEntryDate(entry.occurredOn, entry.occurredAtMinute)
     val mileage = entry.linkedOdometerKm?.let {
         stringResource(R.string.ledger_kilometers, "\u2066${it.toPersianGroupedDigits()}\u2069")
     } ?: if (category?.let { allowsUnpricedEntry(it.key) } == true) {
@@ -766,12 +772,9 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 val liters = java.math.BigDecimal.valueOf(entry.fuelVolumeMl, 3).stripTrailingZeros().toPlainString()
                     .replace('.', '٫').withPersianDigits()
-                val ratePerLiterToman = if (entry.amountRials != null && entry.fuelVolumeMl > 0) {
-                    kotlin.math.round((entry.amountRials / 10.0) / (entry.fuelVolumeMl.toDouble() / 1000.0)).toLong()
-                } else 0L
-                val breakdownText = if (entry.amountRials != null && entry.fuelVolumeMl > 0 && ratePerLiterToman > 0L) {
-                    val rateFormatted = ratePerLiterToman.toPersianGroupedDigits()
-                    stringResource(R.string.ledger_fuel_rate_breakdown, "\u2066$liters\u2069", "\u2066$rateFormatted\u2069")
+                val rate = Money.formatFuelUnitCost(entry.amountRials, entry.fuelVolumeMl)
+                val breakdownText = if (rate != null) {
+                    stringResource(R.string.ledger_fuel_rate_breakdown, "\u2066$liters\u2069", "\u2066$rate\u2069")
                 } else {
                     stringResource(R.string.ledger_liters, "\u2066$liters\u2069")
                 }
@@ -844,6 +847,7 @@ private fun EntryFormScreen(
     val screenTitleRes = when {
         draft.editing -> R.string.ledger_edit
         draft.category == EntryCategory.Fuel -> R.string.home_log_fuel
+        draft.category == EntryCategory.Insurance -> R.string.ledger_register_insurance
         else -> R.string.home_log_expense
     }
     var confirmExit by rememberSaveable(draft.id) { mutableStateOf(false) }
@@ -876,7 +880,7 @@ private fun EntryFormScreen(
         topBar = {
             LedgerTopBar(
                 title = stringResource(screenTitleRes),
-                subtitle = vehicle.displayLabel,
+                subtitleVehicle = vehicle,
                 actions = {
                     HeaderCloseButton(
                         onClose = requestExit,
@@ -923,7 +927,6 @@ private fun EntryForm(
 ) {
     val enabled = !state.saving
     val focusManager = LocalFocusManager.current
-    val fontScale = LocalDensity.current.fontScale
     val amountVisualTransformation = remember { TomanVisualTransformation() }
     var showDatePicker by rememberSaveable(draft.id) { mutableStateOf(false) }
 
@@ -953,40 +956,9 @@ private fun EntryForm(
     }
 
     val isFuel = draft.category == EntryCategory.Fuel
-    val amountLabel = when {
-        isFuel -> R.string.ledger_fuel_total_paid
-        allowsUnpricedEntry(draft.category.key) -> R.string.ledger_optional_amount
-        else -> R.string.ledger_amount
-    }
-    val amountField: @Composable () -> Unit = {
-        EntryTextField(
-            draft.amount, EntryField.Amount, amountLabel, state, ledger,
-            keyboard = KeyboardType.Decimal,
-            imeAction = ImeAction.Next,
-            visualTransformation = amountVisualTransformation,
-        )
-    }
+    val isPolicy = draft.category == EntryCategory.Insurance
     if (isFuel) {
-        val volumeField: @Composable () -> Unit = {
-            EntryTextField(
-                draft.volume, EntryField.Volume, R.string.ledger_volume, state, ledger,
-                keyboard = KeyboardType.Decimal,
-                imeAction = ImeAction.Next,
-            )
-        }
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            if (fontScale >= 1.35f || maxWidth < 360.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    amountField()
-                    volumeField()
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.weight(1f)) { amountField() }
-                    Box(Modifier.weight(1f)) { volumeField() }
-                }
-            }
-        }
+        FuelPriceFields(draft, state, ledger, amountVisualTransformation)
 
         // Full Tank toggle
         Surface(
@@ -1031,9 +1003,19 @@ private fun EntryForm(
             imeAction = ImeAction.Next,
         )
     } else {
-        amountField()
+        val amountLabel = when {
+            isPolicy -> R.string.ledger_policy_cost
+            allowsUnpricedEntry(draft.category.key) -> R.string.ledger_optional_amount
+            else -> R.string.ledger_amount
+        }
+        EntryTextField(
+            draft.amount, EntryField.Amount, amountLabel, state, ledger,
+            keyboard = KeyboardType.Decimal,
+            imeAction = ImeAction.Next,
+            visualTransformation = amountVisualTransformation,
+        )
     }
-    if (draft.editing || !isFuel) {
+    if (!isPolicy && (draft.editing || !isFuel)) {
         CategoryField(draft.category, enabled, allowFuel = draft.editing, onSelect = ledger::changeCategory)
     }
 
@@ -1076,7 +1058,7 @@ private fun EntryForm(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        stringResource(R.string.ledger_date),
+                        stringResource(if (isPolicy) R.string.ledger_policy_issue_date else R.string.ledger_date),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1102,28 +1084,37 @@ private fun EntryForm(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (todayJalali != null) {
-                    FilterChip(
+                    LedgerFilterChip(
                         selected = draft.date.trim() == todayJalali,
                         onClick = { ledger.changeField(EntryField.Date, todayJalali) },
                         enabled = enabled,
                         modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerDateToday"),
                         shape = VehicleLogShapes.medium,
-                        label = { Text(stringResource(R.string.date_chip_today)) },
+                        label = { Text(todayJalali) },
                     )
                 }
                 if (yesterdayJalali != null) {
-                    FilterChip(
+                    LedgerFilterChip(
                         selected = draft.date.trim() == yesterdayJalali,
                         onClick = { ledger.changeField(EntryField.Date, yesterdayJalali) },
                         enabled = enabled,
                         modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerDateYesterday"),
                         shape = VehicleLogShapes.medium,
-                        label = { Text(stringResource(R.string.date_chip_yesterday)) },
+                        label = { Text(yesterdayJalali) },
                     )
                 }
             }
         }
     }
+
+    if (isPolicy) {
+        PolicyFields(draft, state, ledger, todayLocalDate)
+    }
+    EntryTextField(
+        draft.time, EntryField.Time, R.string.ledger_time, state, ledger,
+        hint = R.string.ledger_time_hint,
+        visualTransformation = PersianNumericTransformation,
+    )
 
     // Accordion Disclosure: Mileage & Notes (Optional)
     OutlinedCard(
@@ -1175,7 +1166,7 @@ private fun EntryForm(
                     )
 
                     EntryTextField(
-                        draft.mileage, EntryField.Mileage, R.string.ledger_mileage, state, ledger,
+                        draft.mileage, EntryField.Mileage, R.string.ledger_vehicle_kilometers, state, ledger,
                         keyboard = KeyboardType.Number,
                         enabled = enabled && !draft.omitMileage,
                         hint = if (draft.originalMileage != null && !draft.omitMileage) R.string.ledger_keep_mileage else null,
@@ -1280,7 +1271,7 @@ private fun CategoryField(
                 }
             }
             DropdownMenu(expanded && enabled, onDismissRequest = { expanded = false }) {
-                for (option in EntryCategory.entries.filter { allowFuel || it != EntryCategory.Fuel }) {
+                for (option in EntryCategory.entries.filter { it != EntryCategory.Insurance && (allowFuel || it != EntryCategory.Fuel) }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(option.label)) },
                         onClick = {
@@ -1292,6 +1283,130 @@ private fun CategoryField(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FuelPriceFields(
+    draft: EntryDraft,
+    state: LedgerUiState,
+    ledger: LedgerViewModel,
+    amountTransformation: VisualTransformation,
+) {
+    EntryTextField(
+        draft.volume, EntryField.Volume, R.string.ledger_volume, state, ledger,
+        keyboard = KeyboardType.Decimal,
+        imeAction = ImeAction.Next,
+    )
+    val priceGroup = remember { BringIntoViewRequester() }
+    val firstError = state.fieldErrors.keys.minByOrNull { it.ordinal }
+    val revealPriceGroup = firstError == EntryField.UnitPrice && draft.fuelPrice != FuelPrice.Custom
+    LaunchedEffect(revealPriceGroup) {
+        if (revealPriceGroup) priceGroup.bringIntoView()
+    }
+    Text(stringResource(R.string.ledger_fuel_unit_cost), style = MaterialTheme.typography.titleSmall)
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(priceGroup).testTag("fuelPriceChoices"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (price in FuelPrice.entries) {
+            val rials = price.rialsPerLiter
+            val label = if (rials == null) stringResource(R.string.ledger_fuel_custom_price)
+            else stringResource(R.string.dashboard_toman, Money.formatTomanInput(rials))
+            LedgerFilterChip(
+                selected = draft.fuelPrice == price,
+                onClick = { ledger.selectFuelPrice(price) },
+                enabled = !state.saving,
+                label = { Text(label) },
+                modifier = Modifier.heightIn(min = 48.dp)
+                    .testTag(if (rials == null) "fuelPrice:custom" else "fuelPrice:${rials / 10}"),
+            )
+        }
+    }
+    if (draft.fuelPrice == FuelPrice.Custom) {
+        EntryTextField(
+            draft.customFuelPrice, EntryField.UnitPrice, R.string.ledger_fuel_custom_unit_cost, state, ledger,
+            keyboard = KeyboardType.Decimal,
+            imeAction = ImeAction.Next,
+            visualTransformation = amountTransformation,
+        )
+    } else {
+        if (draft.fuelPrice == null) {
+            draft.savedFuelRate?.let {
+                Text(
+                    stringResource(R.string.ledger_fuel_saved_rate, it),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        state.fieldErrors[EntryField.UnitPrice]?.let {
+            Text(stringResource(it), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    val total = draft.fuelAmountRials()
+    Text(
+        stringResource(
+            R.string.ledger_fuel_calculated_total,
+            total?.let { stringResource(R.string.dashboard_toman, Money.formatTomanInput(it)) } ?: "—",
+        ),
+        modifier = Modifier.testTag("fuelCalculatedTotal"),
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PolicyFields(draft: EntryDraft, state: LedgerUiState, ledger: LedgerViewModel, today: java.time.LocalDate) {
+    val enabled = !state.saving
+    var pickerOpen by rememberSaveable(draft.id) { mutableStateOf(false) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((type, label) in listOf("third_party" to R.string.ledger_policy_third_party, "body" to R.string.ledger_policy_body)) {
+            LedgerFilterChip(
+                selected = draft.policyType == type,
+                onClick = { ledger.changeField(EntryField.PolicyType, type) },
+                label = { Text(stringResource(label)) },
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+    state.fieldErrors[EntryField.PolicyType]?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+    OutlinedButton(
+        onClick = { pickerOpen = true },
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("policyExpiry"),
+    ) {
+        Text(stringResource(R.string.ledger_policy_expiry_summary, draft.policyExpiry.ifBlank { "—" }))
+    }
+    if (draft.policyExpiry.isNotBlank()) {
+        TextButton(
+            onClick = { ledger.changeField(EntryField.PolicyExpiry, "") },
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.ledger_policy_clear_expiry)) }
+    }
+    state.fieldErrors[EntryField.PolicyExpiry]?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+    val reminderLabel = stringResource(R.string.ledger_policy_reminder)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(reminderLabel, Modifier.weight(1f))
+        Switch(
+            checked = draft.policyReminder,
+            onCheckedChange = ledger::changePolicyReminder,
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = reminderLabel },
+        )
+    }
+    if (pickerOpen) {
+        JalaliDatePickerDialog(
+            initialDateText = draft.policyExpiry.ifBlank { draft.date },
+            todayDate = today,
+            onSelectDate = {
+                ledger.changeField(EntryField.PolicyExpiry, it)
+                pickerOpen = false
+            },
+            onDismiss = { pickerOpen = false },
+        )
     }
 }
 

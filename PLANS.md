@@ -1318,6 +1318,74 @@ The [staged roadmap](docs/delivery/ROADMAP.md#roadmap-from-rc5-to-cafe-bazaar) p
 - **PASS · Emulator.** The offline API 37 emulator at 320dp, 150% text, and dark appearance showed the [Jalali wheels](build/vehicle-ledger-wheel-picker/jalali-wheel-dark-150.png). Back preserved ۱۴۰۵/۰۹/۰۲ after a swipe. Confirming day ۳ updated the form to ۱۴۰۵/۰۹/۰۳. The [reminder FAB](build/vehicle-ledger-wheel-picker/reminder-fab-dark-150.png) sat above navigation and clear of the scrollable form. Tapping it focused the reminder title.
 - **Debug artifact.** [APK](app/build/outputs/apk/debug/app-debug.apk), version 0.1.0 (1), SHA-256 `58d43cf30f209b74418e2e307011b028129578e175318ac06effcc00f0091788`. Physical Android was not verified because no physical device was connected.
 
+### Driver interface task follow-up · 2026-11-24
+
+The [driver interface checklist](tasks/todo.md) covers distinct reminder actions, ledger disclosure semantics, vehicle identification on Home, and trip estimate states and numerals. Main at `d2f95c0` already included those production changes. The follow-up gives long vehicle names more room, leaves the odometer in its own row, applies keyboard insets to the calculator and rejects non-finite or unrepresentable estimates.
+
+- **Host checks passed.** With JBR 25, ran `./gradlew --offline --max-workers=2 :app:testDebugUnitTest` with filters for HomeScreenRobolectricTest, TripCalculatorScreenTest, ReminderEditAndRecurringRobolectricTest and LedgerScreenRobolectricTest, together with `:app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest`. All 25 focused tests passed and both debug APK tasks succeeded. A separate unfiltered `./gradlew --offline --max-workers=2 :app:testDebugUnitTest` run passed 166 tests with 0 skipped.
+- **Debug artifact.** [Vehicle Ledger 0.1.0 (1)](app/build/outputs/apk/debug/app-debug.apk), package `org.mewlog.vehiclelog.debug`, SHA-256 `4fbd2fc2e9efb7a622b11e4a21427265b9e2645ee3a75a145593eea271163f08`.
+- **Device checks pending.** The read-only Medium Phone API 37 emulator remained offline during software boot and was stopped. No physical phone was connected. Connected instrumentation, fresh screenshots, physical TalkBack and Persian keyboard checks remain open.
+
+### Android ledger expansion · 2026-11-24
+
+The [implementation plan](tasks/android-ledger-expansion/plan.md) and [checklist](tasks/android-ledger-expansion/todo.md) cover optional entry time, mileage clearing, unit fuel cost, dedicated insurance and expiry reminders, the Home reminder action, vehicle details and the timeline. The existing History dock destination now opens the timeline.
+
+Room migrates v5 to v6 and preserves older entries, model years and readings. Historical insurance retains its category and amount with missing policy metadata. Android JSON v1 reads older backups and carries new entry and capacity fields. Photo Picker URIs and images stay on the source device. The optional local cloud service was outside the Android verification pass.
+
+**Focused verification passed.** `./gradlew --offline --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:testDebugUnitTest --tests '*AppJourneyRobolectricTest'` passed with JBR 25. The nine journey tests include dedicated insurance registration with time. Lint completed with 42 warnings. `apksigner verify` passed for debug version 0.1.0 (1), SHA-256 `e071e407dc57f37e36681518233ae89b5384785a5bf886e02a03d7211866eddf`.
+
+**Full JVM suite passed.** `./gradlew --offline --max-workers=2 :app:testDebugUnitTest` reported 171 tests, 0 failures and 0 skips. Coverage includes a populated v5 upgrade, older JSON compatibility, insurance totals and reminder lifecycle, per-vehicle history, optional mileage and Persian time, and fuel unit cost.
+
+**Device checks pending.** ADB reported no devices. Connected instrumentation, on-device RTL position and Back checks, gallery persistence across restart and Android notification delivery still need a device run.
+
+### Navigation and entry button · 2026-11-24
+
+Home remains the entry point for Reminders. The dock contains Home, Timeline, and Tools. The icon-only entry FAB keeps its Persian accessibility label and fades and scales out during Home or Timeline vertical scrolling. The dock applies Android navigation-bar insets.
+
+- **Host checks passed.** JBR 25 ran `./gradlew --offline --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:testDebugUnitTest`. All 174 JVM tests passed. Coverage includes bidirectional scroll and FAB restoration, the Home Reminders route, calculator presets and custom prices, exact fuel amount after a notes edit, per-vehicle photo references, and both model calendars after saving and reopening.
+- **Debug artifact.** Signature verified with `apksigner verify`. Version 0.1.0 (1), package `org.mewlog.vehiclelog.debug`, SHA-256 `d32d7fb6fc0f250bc9f9e4ca87e6ec785af9e227f7785ac199078eb334f98262`.
+- **Physical run blocked.** The Redmi Note 9S on Android 12 has a debug installation with a schema-5 database. Built a disposable `.navtest` app and test APK to avoid updating it. The Redmi canceled installation with `INSTALL_FAILED_USER_RESTRICTED`. Device gesture, system-inset and real gallery checks remain pending.
+
+### Fuel entry pricing · 2026-11-24
+
+Fuel entries now take liters and a selected or custom unit price. The read-only total uses the existing integer-rial amount field and half-even rounding. Unrelated legacy edits keep the exact original amount. A volume-only edit uses the original amount-to-volume ratio. Storage and backup formats remain at the same version.
+
+`./gradlew --offline --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:testDebugUnitTest` passed all 177 JVM tests and both builds. The suite covers presets, Persian fractional input, rounding, draft restoration and legacy amount preservation. The debug APK signature verified. Device instrumentation was not rerun.
+
+### Top bar vehicle photos and model picker · 2026-11-24
+
+The top bar uses the selected vehicle's photo beside its name and falls back to the car icon when access is unavailable. The model picker supports Solar Hijri and Gregorian years. Changing its calendar leaves the form untouched until a year is chosen. The existing storage and backup year/calendar pair needs no migration.
+
+`./gradlew --offline --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:testDebugUnitTest` passed all 178 JVM tests, lint and both APK builds. Coverage includes photo switching with a revoked gallery grant, picker cancellation, and saving and reopening both calendars. Physical device checks remain open.
+
+### Farmoon launcher artwork · 2026-11-26
+
+The launcher uses the steering wheel and road from `farmoon_app_icon.png`. The color and monochrome layers share a uniform scale within the adaptive icon safe zone. The adaptive background and Android 12+ system splash share `#101412`. Standard and round fallback PNGs cover mdpi through xxxhdpi. The unused previous `ic_launcher` resources were removed. [Adaptive icon design guidance](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive) · [Splash screen guidance](https://developer.android.com/develop/ui/views/launch/splash-screen)
+
+- **APK.** `:app:assembleDebug` built debug version 0.1.0 (1) with application ID `org.mewlog.vehiclelog.debug`. APK Signature Scheme v2 verified. AAPT2 inspection and PNG comparisons verified the packaged artwork, API qualifiers, shared color, and absence of the old icon resources. [APK](build/farmoon-launcher-verification/app-debug.apk) · [SHA-256](build/farmoon-launcher-verification/apk-sha256.txt)
+- **Lint.** `:app:lintDebug` passed with zero errors and 34 warnings. The final fallback PNGs had no launcher-shape warnings. [Lint report](build/farmoon-launcher-verification/lint-results-debug.html)
+- **Emulator.** A disposable Android SDK emulator running Android 15 (API 35) displayed the Farmoon mark in Launcher3. Tapping the icon showed the branded splash, then opened the Persian ledger. The final APK also passed a cold-start check. The monochrome layer was checked in the packaged resources and in a tint preview. The emulator's Wallpaper & style screen did not expose a themed-icons toggle. [Launcher](build/farmoon-launcher-verification/final-launcher-drawer.png) · [Splash](build/farmoon-launcher-verification/splash.png) · [Cold start](build/farmoon-launcher-verification/final-cold-start.txt) · [Mask previews](build/farmoon-launcher-verification/mask-previews.png)
+- **JVM tests.** The initial isolated full run completed 180 tests. Three UI cases failed and repeated in a focused run involving entry FAB scrolling, history filters, and standalone odometer entries. The focused `FarmoonWindowThemeTest` passed against the final launcher resources. [Full JVM report](build/farmoon-launcher-verification/jvm-report/index.html) · [Focused retry log](build/farmoon-launcher-verification/host-retry.log) · [Window theme test log](build/farmoon-launcher-verification/theme-test.log)
+
+### FAB scroll clearance · 2026-11-26
+
+Home, Timeline, and Reminders keep the clearance for the floating action button at the end of their scrollable content. Their viewports now extend down to the navigation dock during scrolling. The Timeline regression checks the viewport and the position of the oldest record after scrolling to the end.
+
+- **PASS · Focused JVM tests.** On JBR 25 in an isolated source copy, ran `./gradlew --offline --max-workers=1 :app:testDebugUnitTest --tests '*AppJourneyRobolectricTest.entryFabHidesDuringHomeAndTimelineScrollInBothDirections' --tests '*P13AccessibilityAndDatePickerRobolectricTest.reminderQuickPresetAndDatePickerUpdateDraft'`. Both passed. An earlier full run also reported failures in the history filter, standalone odometer, and monthly group header tests. Those three cases were outside the focused rerun.
+- **PASS · Debug build.** `:app:assembleDebug` succeeded and `apksigner verify` passed. [APK](build/vehicle-fab-scroll/vehicle-ledger-debug.apk), SHA-256 `356ced4c8f5e46d446c597fcd2481ec6777a520b8f50bc240d94809fd1c76e97`.
+- **NOT VERIFIED · Lint.** The standalone `:app:lintDebug` run exited with status 143 before producing a report.
+- **NOT VERIFIED · Visual device check.** ADB saw no physical phone. The read-only Medium Phone API 37 emulator stayed offline during boot.
+
+### Farmoon Graphite & Mint · 2026-11-26
+
+Implemented on `feature/graphite-mint-theme`. The [color system and implementation report](design/FARMOON_COLOR_SYSTEM.md) lists the exact role mappings, affected components, and measured contrast. The startup window uses graphite, with explicit Android 27+ navigation-bar and Android 31+ splash resources. Static light, dark, and system theme selection stays in place.
+
+- **Baseline.** The existing debug artifact was up to date at the start of the audit. The pre-change full check was interrupted by process termination before it produced a new test or lint result.
+- **Touch regression diagnosis.** The Home History and mileage actions timed out because their tap centers were inside the floating entry button. Moved the existing FAB clearance outside the vertical scroll modifier so the actions remain reachable when brought into view.
+- **Host checks passed.** With JBR 25, `./gradlew --offline --max-workers=2 --continue :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug` built both APKs, passed all 181 JVM tests and reported zero lint errors with 39 warnings. This includes Robolectric theme switching and the original Home touch tests. The Kotlin daemon fell back to standalone compilation. The legacy purple scan found no matches in Android production sources.
+- **Debug artifact.** `apksigner verify` passed for version 0.1.0 (1), package `org.mewlog.vehiclelog.debug`, SHA-256 `f757d8fceaf2584311620a0d996390caa6f337d7dce97ada7621c2cd7fb90b28`.
+- **Device checks open.** The isolated Medium Phone API 37 emulator remained offline after software and hardware-accelerated boot attempts. Both attempts were stopped. No physical device participated, so startup transitions and screenshots remain unverified on Android hardware.
+
 ## M5. Optional cloud snapshot recovery
 
 **Status as of 2026-11-16: M5 DEVELOPMENT COMPLETE FOR ISOLATED LOCAL TESTING.** M5.0–M5.4 are complete for the approved synthetic scope. The Android cloud flow is opt-in debug only and uses a loopback backend. Option A approval covers the limited-pilot design. External staging remains unapproved and unverified, a real-data pilot remains unauthorized and unverified, and public release readiness remains unestablished. The separate M4 physical release gate remains **DEFERRED / NOT VERIFIED** and open. **Provisional effort:** 13–20 days under the baseline estimate. Re-estimate if client-side encryption is approved.

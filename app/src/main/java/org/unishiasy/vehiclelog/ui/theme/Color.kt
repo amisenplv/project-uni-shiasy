@@ -6,25 +6,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/**
- * Design system color palette and semantic tokens for Vehicle Ledger.
- *
- * Dark Slate & Lavender palette for modern in-cab readability,
- * paired with high-contrast light mode tokens.
- */
-object VehicleLogColors {
-    // Design System Tokens (Dark Slate & Lavender)
-    val DarkSlateBackground = Color(0xFF0E0E13)
-    val DarkSlateSurface = Color(0xFF1A1824)
-    val DarkSlateSurfaceElevated = Color(0xFF262335)
-    val LavenderPrimary = Color(0xFF9D85F2)
-    val LavenderSecondary = Color(0xFFB8A7FF)
-    val TextPrimary = Color(0xFFF3F3F6)
-    val TextSecondary = Color(0xFFA09DB1)
-    val AccentGreen = Color(0xFF4EBA87)
-    val AccentAmber = Color(0xFFF5A623)
-    val AccentRed = Color(0xFFE55656)
-
+/** Shared brand colors for the Farmoon Material and semantic themes. */
+private object VehicleLogColors {
     // Light Palette
     val CanvasLight = Color(0xFFF3F6F8)
     val SurfaceLight = Color(0xFFFFFFFF)
@@ -47,33 +30,36 @@ object VehicleLogColors {
     val SuccessEdgeLight = Color(0xFF2E7D32)
     val ScrimLight = Color(0xA3142E35)
 
-    // Dark Palette
-    val CanvasDark = DarkSlateBackground
-    val SurfaceDark = DarkSlateSurface
-    val SurfaceElevatedDark = DarkSlateSurfaceElevated
-    val InkDark = TextPrimary
-    val MutedInkDark = TextSecondary
-    val ActionDark = LavenderPrimary
-    val OnActionDark = Color(0xFF160D35)
-    val WashDark = DarkSlateSurfaceElevated
-    val RuleDark = DarkSlateSurfaceElevated
-    val ControlOutlineDark = DarkSlateSurfaceElevated
-    val FocusDark = LavenderSecondary
+    // Graphite & Mint
+    val CanvasDark = Color(0xFF101412)
+    val SurfaceDark = Color(0xFF1A211E)
+    val SurfaceElevatedDark = Color(0xFF232D28)
+    val InkDark = Color(0xFFECF3EF)
+    val MutedInkDark = Color(0xFF9AA9A1)
+    val ActionDark = Color(0xFF59DDB0)
+    val OnActionDark = Color(0xFF0B2119)
+    val ActionContainerDark = Color(0xFF263A32)
+    val SecondaryDark = Color(0xFF87B7A4)
+    val RuleDark = Color(0xFF35423B)
+    val ControlOutlineDark = Color(0xFF788B81)
+    val InformationDark = Color(0xFF79B8F3)
+    val InformationContainerDark = Color(0xFF1C3449)
     val WarningSurfaceDark = Color(0xFF382A16)
-    val OnWarningDark = Color(0xFFF4D497)
-    val WarningEdgeDark = Color(0xFFDDA133)
-    val ErrorBackgroundDark = Color(0xFF3A1C22)
-    val DangerDark = Color(0xFFFFB4AB)
-    val OnDangerDark = Color(0xFF4B1418)
-    val SuccessSurfaceDark = Color(0xFF152E22)
-    val SuccessInkDark = AccentGreen
-    val SuccessEdgeDark = Color(0xFF2E7D32)
-    val ScrimDark = Color(0xBD060A0D)
+    val OnWarningDark = Color(0xFFF2BC66)
+    val ErrorBackgroundDark = Color(0xFF40242A)
+    val DangerDark = Color(0xFFFF7B85)
+    val OnDangerDark = Color(0xFF301217)
+    val SuccessSurfaceDark = Color(0xFF1C3426)
+    val SuccessInkDark = Color(0xFF82D98B)
+    val PrimaryFixed = Color(0xFFA9F5DB)
+    val OnPrimaryFixedVariant = Color(0xFF294D41)
+    val SecondaryFixed = Color(0xFFC4E8D9)
+    val OnSecondaryFixedVariant = Color(0xFF294338)
+    val TertiaryFixed = Color(0xFFCCE6FC)
+    val OnInformation = Color(0xFF10283B)
+    val OnTertiaryFixedVariant = Color(0xFF25465F)
+    val ScrimDark = Color(0xBD060B08)
 
-    // Category Indicators
-    val FuelGreen = AccentGreen
-    val ServiceAmber = AccentAmber
-    val RepairOrange = Color(0xFFC2410C)
 }
 
 @Immutable
@@ -101,15 +87,14 @@ data class VehicleLogSemanticColors(
     val onSuccess: Color,
     val successEdge: Color,
     val modalScrim: Color,
-    // Backwards-compatible aliases
-    val quietWash: Color = wash,
-    val blueInk: Color = action,
-    val odometerContainer: Color = surface,
-    val onOdometer: Color = ink,
-    val odometerMuted: Color = mutedInk,
-    val odometerDivider: Color = rule,
-    val reviewMat: Color = canvas,
-)
+    val information: Color,
+    val dueSurface: Color,
+    val onDue: Color,
+    val dueEdge: Color,
+    private val categorySeries: Map<String, Color>,
+) {
+    fun chartColor(category: String): Color = categorySeries[category] ?: mutedInk
+}
 
 val LocalVehicleLogSemanticColors = staticCompositionLocalOf {
     VehicleLogLightSemanticColors
@@ -139,13 +124,18 @@ internal val VehicleLogLightSemanticColors = VehicleLogSemanticColors(
     onSuccess = VehicleLogColors.SuccessInkLight,
     successEdge = VehicleLogColors.SuccessEdgeLight,
     modalScrim = VehicleLogColors.ScrimLight,
-    quietWash = VehicleLogColors.WashLight,
-    blueInk = VehicleLogColors.ActionLight,
-    odometerContainer = VehicleLogColors.SurfaceLight,
-    onOdometer = VehicleLogColors.InkLight,
-    odometerMuted = VehicleLogColors.MutedInkLight,
-    odometerDivider = VehicleLogColors.RuleLight,
-    reviewMat = VehicleLogColors.CanvasLight,
+    information = VehicleLogColors.FocusLight,
+    dueSurface = VehicleLogColors.WarningSurfaceLight,
+    onDue = VehicleLogColors.OnWarningLight,
+    dueEdge = VehicleLogColors.WarningEdgeLight,
+    categorySeries = mapOf(
+        "fuel" to VehicleLogColors.ActionLight,
+        "oil_change" to VehicleLogColors.OnWarningLight,
+        "repair" to VehicleLogColors.DangerLight,
+        "insurance" to VehicleLogColors.FocusLight,
+        "parts" to Color(0xFF516126),
+        "wash" to VehicleLogColors.MutedInkLight,
+    ),
 )
 
 internal val VehicleLogDarkSemanticColors = VehicleLogSemanticColors(
@@ -155,13 +145,13 @@ internal val VehicleLogDarkSemanticColors = VehicleLogSemanticColors(
     mutedInk = VehicleLogColors.MutedInkDark,
     action = VehicleLogColors.ActionDark,
     onAction = VehicleLogColors.OnActionDark,
-    wash = VehicleLogColors.WashDark,
+    wash = VehicleLogColors.SurfaceElevatedDark,
     rule = VehicleLogColors.RuleDark,
     controlOutline = VehicleLogColors.ControlOutlineDark,
-    focus = VehicleLogColors.FocusDark,
+    focus = VehicleLogColors.ActionDark,
     warningSurface = VehicleLogColors.WarningSurfaceDark,
     onWarning = VehicleLogColors.OnWarningDark,
-    warningEdge = VehicleLogColors.WarningEdgeDark,
+    warningEdge = VehicleLogColors.OnWarningDark,
     onWarningEdge = VehicleLogColors.InkLight,
     dangerSurface = VehicleLogColors.ErrorBackgroundDark,
     onDanger = VehicleLogColors.DangerDark,
@@ -170,15 +160,20 @@ internal val VehicleLogDarkSemanticColors = VehicleLogSemanticColors(
     onDestructiveButton = VehicleLogColors.DangerDark,
     successSurface = VehicleLogColors.SuccessSurfaceDark,
     onSuccess = VehicleLogColors.SuccessInkDark,
-    successEdge = VehicleLogColors.SuccessEdgeDark,
+    successEdge = VehicleLogColors.SuccessInkDark,
     modalScrim = VehicleLogColors.ScrimDark,
-    quietWash = VehicleLogColors.WashDark,
-    blueInk = VehicleLogColors.ActionDark,
-    odometerContainer = VehicleLogColors.SurfaceDark,
-    onOdometer = VehicleLogColors.InkDark,
-    odometerMuted = VehicleLogColors.MutedInkDark,
-    odometerDivider = VehicleLogColors.RuleDark,
-    reviewMat = VehicleLogColors.CanvasDark,
+    information = VehicleLogColors.InformationDark,
+    dueSurface = VehicleLogColors.ErrorBackgroundDark,
+    onDue = VehicleLogColors.DangerDark,
+    dueEdge = VehicleLogColors.DangerDark,
+    categorySeries = mapOf(
+        "fuel" to VehicleLogColors.ActionDark,
+        "oil_change" to VehicleLogColors.OnWarningDark,
+        "repair" to Color(0xFFE6A78D),
+        "insurance" to VehicleLogColors.InformationDark,
+        "parts" to Color(0xFFCBD68B),
+        "wash" to Color(0xFFB8CEBD),
+    ),
 )
 
 internal val VehicleLogLightColorScheme = lightColorScheme(
@@ -218,21 +213,33 @@ internal val VehicleLogLightColorScheme = lightColorScheme(
     surfaceContainer = Color(0xFFEAF1F3),
     surfaceContainerHigh = Color(0xFFE3ECEF),
     surfaceContainerHighest = Color(0xFFDCE8EB),
+    primaryFixed = VehicleLogColors.PrimaryFixed,
+    primaryFixedDim = VehicleLogColors.ActionDark,
+    onPrimaryFixed = VehicleLogColors.OnActionDark,
+    onPrimaryFixedVariant = VehicleLogColors.OnPrimaryFixedVariant,
+    secondaryFixed = VehicleLogColors.SecondaryFixed,
+    secondaryFixedDim = VehicleLogColors.SecondaryDark,
+    onSecondaryFixed = VehicleLogColors.OnActionDark,
+    onSecondaryFixedVariant = VehicleLogColors.OnSecondaryFixedVariant,
+    tertiaryFixed = VehicleLogColors.TertiaryFixed,
+    tertiaryFixedDim = VehicleLogColors.InformationDark,
+    onTertiaryFixed = VehicleLogColors.OnInformation,
+    onTertiaryFixedVariant = VehicleLogColors.OnTertiaryFixedVariant,
 )
 
 internal val VehicleLogDarkColorScheme = darkColorScheme(
     primary = VehicleLogColors.ActionDark,
     onPrimary = VehicleLogColors.OnActionDark,
-    primaryContainer = VehicleLogColors.SurfaceElevatedDark,
+    primaryContainer = VehicleLogColors.ActionContainerDark,
     onPrimaryContainer = VehicleLogColors.InkDark,
-    secondary = VehicleLogColors.LavenderSecondary,
-    onSecondary = Color(0xFF1F1545),
-    secondaryContainer = VehicleLogColors.SurfaceElevatedDark,
+    secondary = VehicleLogColors.SecondaryDark,
+    onSecondary = VehicleLogColors.OnActionDark,
+    secondaryContainer = Color(0xFF2B3E35),
     onSecondaryContainer = VehicleLogColors.InkDark,
-    tertiary = VehicleLogColors.OnWarningDark,
-    onTertiary = VehicleLogColors.WarningSurfaceDark,
-    tertiaryContainer = VehicleLogColors.WarningSurfaceDark,
-    onTertiaryContainer = VehicleLogColors.OnWarningDark,
+    tertiary = VehicleLogColors.InformationDark,
+    onTertiary = VehicleLogColors.OnInformation,
+    tertiaryContainer = VehicleLogColors.InformationContainerDark,
+    onTertiaryContainer = VehicleLogColors.InkDark,
     error = VehicleLogColors.DangerDark,
     onError = VehicleLogColors.OnDangerDark,
     errorContainer = VehicleLogColors.ErrorBackgroundDark,
@@ -243,18 +250,30 @@ internal val VehicleLogDarkColorScheme = darkColorScheme(
     onSurface = VehicleLogColors.InkDark,
     surfaceVariant = VehicleLogColors.SurfaceElevatedDark,
     onSurfaceVariant = VehicleLogColors.MutedInkDark,
-    outline = VehicleLogColors.SurfaceElevatedDark,
+    outline = VehicleLogColors.ControlOutlineDark,
     outlineVariant = VehicleLogColors.RuleDark,
-    surfaceTint = VehicleLogColors.ActionDark,
+    surfaceTint = VehicleLogColors.MutedInkDark,
     inverseSurface = VehicleLogColors.InkDark,
     inverseOnSurface = VehicleLogColors.CanvasDark,
     inversePrimary = VehicleLogColors.ActionLight,
     scrim = Color.Black,
-    surfaceBright = VehicleLogColors.SurfaceElevatedDark,
+    surfaceBright = Color(0xFF303C35),
     surfaceDim = VehicleLogColors.CanvasDark,
-    surfaceContainerLowest = Color(0xFF09090D),
-    surfaceContainerLow = Color(0xFF14131C),
+    surfaceContainerLowest = Color(0xFF0C100E),
+    surfaceContainerLow = Color(0xFF151B18),
     surfaceContainer = VehicleLogColors.SurfaceDark,
     surfaceContainerHigh = VehicleLogColors.SurfaceElevatedDark,
-    surfaceContainerHighest = Color(0xFF322E45),
+    surfaceContainerHighest = Color(0xFF2D3932),
+    primaryFixed = VehicleLogColors.PrimaryFixed,
+    primaryFixedDim = VehicleLogColors.ActionDark,
+    onPrimaryFixed = VehicleLogColors.OnActionDark,
+    onPrimaryFixedVariant = VehicleLogColors.OnPrimaryFixedVariant,
+    secondaryFixed = VehicleLogColors.SecondaryFixed,
+    secondaryFixedDim = VehicleLogColors.SecondaryDark,
+    onSecondaryFixed = VehicleLogColors.OnActionDark,
+    onSecondaryFixedVariant = VehicleLogColors.OnSecondaryFixedVariant,
+    tertiaryFixed = VehicleLogColors.TertiaryFixed,
+    tertiaryFixedDim = VehicleLogColors.InformationDark,
+    onTertiaryFixed = VehicleLogColors.OnInformation,
+    onTertiaryFixedVariant = VehicleLogColors.OnTertiaryFixedVariant,
 )

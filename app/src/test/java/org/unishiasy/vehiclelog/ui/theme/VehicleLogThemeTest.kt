@@ -22,10 +22,10 @@ class VehicleLogThemeTest {
 
     @Test
     fun darkColorSchemeMatchesApprovedDesign() {
-        assertEquals(Color(0xFF9D85F2), VehicleLogDarkColorScheme.primary)
-        assertEquals(Color(0xFFFFB4AB), VehicleLogDarkColorScheme.error)
-        assertEquals(Color(0xFF0E0E13), VehicleLogDarkColorScheme.background)
-        assertEquals(Color(0xFF1A1824), VehicleLogDarkColorScheme.surface)
+        assertEquals(Color(0xFF59DDB0), VehicleLogDarkColorScheme.primary)
+        assertEquals(Color(0xFFFF7B85), VehicleLogDarkColorScheme.error)
+        assertEquals(Color(0xFF101412), VehicleLogDarkColorScheme.background)
+        assertEquals(Color(0xFF1A211E), VehicleLogDarkColorScheme.surface)
         assertEquals(Color(0xFF382A16), VehicleLogDarkSemanticColors.warningSurface)
     }
 
@@ -53,6 +53,48 @@ class VehicleLogThemeTest {
         assertTrue(contrastRatio(VehicleLogDarkSemanticColors.onWarningEdge, VehicleLogDarkSemanticColors.warningEdge) >= 4.5)
         assertTrue(contrastRatio(VehicleLogLightSemanticColors.onWarning, VehicleLogLightSemanticColors.warningSurface) >= 4.5)
         assertTrue(contrastRatio(VehicleLogDarkSemanticColors.onWarning, VehicleLogDarkSemanticColors.warningSurface) >= 4.5)
+    }
+
+    @Test
+    fun darkTextAndStatusPairsMeetWcagAa() {
+        val scheme = VehicleLogDarkColorScheme
+        val semantic = VehicleLogDarkSemanticColors
+        assertContrast("Canvas text", scheme.onBackground, scheme.background)
+        assertContrast("Primary button and selected navigation", scheme.onPrimary, scheme.primary)
+        assertContrast("Primary container", scheme.onPrimaryContainer, scheme.primaryContainer)
+        assertContrast("Secondary role", scheme.onSecondary, scheme.secondary)
+        assertContrast("Secondary container", scheme.onSecondaryContainer, scheme.secondaryContainer)
+        assertContrast("Information role", scheme.onTertiary, scheme.tertiary)
+        assertContrast("Information container", scheme.onTertiaryContainer, scheme.tertiaryContainer)
+        assertContrast("Information text", semantic.information, scheme.background)
+        assertContrast("Warning badge", semantic.onWarning, semantic.warningSurface)
+        assertContrast("Due badge", semantic.onDue, semantic.dueSurface)
+        assertContrast("Completed badge", semantic.onSuccess, semantic.successSurface)
+        assertContrast("Error container", scheme.onErrorContainer, scheme.errorContainer)
+        assertContrast("Error button", scheme.onError, scheme.error)
+        assertContrast("Snackbar", scheme.inverseOnSurface, scheme.inverseSurface)
+        assertContrast("Snackbar action", scheme.inversePrimary, scheme.inverseSurface)
+        for (surface in listOf(scheme.surface, scheme.surfaceContainerHigh, scheme.surfaceContainerHighest, scheme.surfaceBright)) {
+            assertContrast("Primary text on $surface", scheme.onSurface, surface)
+            assertContrast("Secondary text on $surface", scheme.onSurfaceVariant, surface)
+            assertContrast("Control outline on $surface", scheme.outline, surface, 3.0)
+            assertContrast("Focus indicator on $surface", scheme.primary, surface, 3.0)
+        }
+    }
+
+    @Test
+    fun chartBarsHaveContrastAgainstTheirTracksInBothThemes() {
+        for (semantic in listOf(VehicleLogLightSemanticColors, VehicleLogDarkSemanticColors)) {
+            for (category in listOf("fuel", "oil_change", "repair", "insurance", "parts", "wash", "other")) {
+                assertContrast("$category chart bar", semantic.chartColor(category), semantic.wash, 3.0)
+            }
+            assertContrast("Report labels", semantic.ink, semantic.surface)
+        }
+    }
+
+    private fun assertContrast(label: String, foreground: Color, background: Color, minimum: Double = 4.5) {
+        val ratio = contrastRatio(foreground, background)
+        assertTrue("$label requires $minimum:1, got $ratio:1", ratio >= minimum)
     }
 
     private fun contrastRatio(foreground: Color, background: Color): Double {

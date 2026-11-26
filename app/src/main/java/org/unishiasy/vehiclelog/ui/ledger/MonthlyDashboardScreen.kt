@@ -57,6 +57,7 @@ import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.ReportDateIssue
 import org.unishiasy.vehiclelog.data.UnassignedReportEntry
 import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.JalaliMonth
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.withPersianDigits
@@ -66,7 +67,7 @@ import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
 @Composable
 internal fun MonthlyDashboardScreen(
-    vehicleLabel: String,
+    vehicle: VehicleEntity,
     state: MonthlyDashboardState,
     onSelect: (JalaliMonth) -> Unit,
     onRetry: () -> Unit,
@@ -82,7 +83,7 @@ internal fun MonthlyDashboardScreen(
         topBar = {
             LedgerTopBar(
                 title = stringResource(R.string.dashboard_title),
-                subtitle = vehicleLabel,
+                subtitleVehicle = vehicle,
                 subtitleModifier = Modifier.testTag("dashboardVehicle"),
                 onBack = onBack,
                 backLabel = stringResource(R.string.dashboard_back),
@@ -225,7 +226,7 @@ internal fun MonthlyDashboardScreen(
                                                 Icon(
                                                     painter = painterResource(iconRes),
                                                     contentDescription = null,
-                                                    tint = semanticColors.action,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(16.dp),
                                                 )
                                             }
@@ -240,7 +241,7 @@ internal fun MonthlyDashboardScreen(
                                             Modifier.testTag("dashboardCategory:$key"),
                                             style = MaterialTheme.typography.titleMedium.copy(
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                             ),
                                         )
                                     }
@@ -251,7 +252,7 @@ internal fun MonthlyDashboardScreen(
                                                 .fillMaxWidth()
                                                 .height(6.dp)
                                                 .clip(RoundedCornerShape(3.dp)),
-                                            color = MaterialTheme.colorScheme.primary,
+                                            color = semanticColors.chartColor(key),
                                             trackColor = semanticColors.wash,
                                             strokeCap = StrokeCap.Round,
                                         )

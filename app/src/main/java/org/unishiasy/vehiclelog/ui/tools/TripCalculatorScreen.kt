@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,17 +106,18 @@ data class TripCalculatorState(
             val dist = parseInput(distanceKm)
             val cons = parseInput(consumptionL100Km)
             return if (dist != null && cons != null && dist > 0.0 && cons > 0.0) {
-                (dist * cons) / 100.0
+                ((dist / 100.0) * cons).takeIf { it.isFinite() && it > 0.0 }
             } else {
                 null
             }
         }
 
         fun calculateCost(totalFuelLiters: Double?, ratePerLiterToman: String): Long? {
-            if (totalFuelLiters == null || totalFuelLiters <= 0.0) return null
+            if (totalFuelLiters == null || !totalFuelLiters.isFinite() || totalFuelLiters <= 0.0) return null
             val rate = parseInput(ratePerLiterToman)
             return if (rate != null && rate > 0.0) {
-                kotlin.math.round(totalFuelLiters * rate).toLong()
+                val cost = kotlin.math.round(totalFuelLiters * rate)
+                cost.takeIf { it < Long.MAX_VALUE.toDouble() }?.toLong()
             } else {
                 null
             }
@@ -128,7 +130,7 @@ data class TripCalculatorState(
                 .replace("٫", ".")
                 .replace("/", ".")
                 .trim()
-            return cleaned.toDoubleOrNull()
+            return cleaned.toDoubleOrNull()?.takeIf { it.isFinite() }
         }
     }
 }
@@ -181,7 +183,7 @@ fun TripCalculatorScreen(
  * Stateless Trip Calculator Screen Composable.
  *
  * Uses semantic MaterialTheme.colorScheme tokens to properly support both dark
- * and light modes while matching the dark slate and lavender cab aesthetic in dark mode.
+ * and light modes.
  */
 @Composable
 fun TripCalculatorScreen(
@@ -201,6 +203,7 @@ fun TripCalculatorScreen(
                 .fillMaxSize()
                 .background(colors.background)
                 .statusBarsPadding()
+                .imePadding()
                 .testTag("tripCalculatorScreen")
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 20.dp),
@@ -453,7 +456,7 @@ private fun TripResultCard(
                     val (costText, costColor, costStyle) = when {
                         totalCostToman != null -> Triple(
                             "${totalCostToman.toPersianGroupedDigits()} ${stringResource(R.string.trip_unit_toman)}",
-                            colors.primary,
+                            colors.onSurface,
                             MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                         )
                         state.isRateInvalid -> Triple(
@@ -501,7 +504,7 @@ private fun TripResultCard(
 
                 val (fuelText, fuelColor, fuelStyle) = when {
                     totalFuelLiters != null -> {
-                        val fuelFormatted = if (totalFuelLiters % 1.0 == 0.0) {
+                        val fuelFormatted = if (totalFuelLiters < Long.MAX_VALUE.toDouble() && totalFuelLiters % 1.0 == 0.0) {
                             totalFuelLiters.toLong().toString().withPersianDigits()
                         } else {
                             String.format(Locale.ROOT, "%.1f", totalFuelLiters)
@@ -545,7 +548,7 @@ private fun TripResultCard(
 @Composable
 private fun outlinedFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
     focusedLabelColor = MaterialTheme.colorScheme.primary,
     unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
     focusedTextColor = MaterialTheme.colorScheme.onSurface,

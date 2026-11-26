@@ -41,6 +41,7 @@ import org.unishiasy.vehiclelog.domain.JalaliMonth
 import org.unishiasy.vehiclelog.reminders.ReminderNotifications
 import org.unishiasy.vehiclelog.ui.ledger.EntryCategory
 import org.unishiasy.vehiclelog.ui.ledger.EntryField
+import org.unishiasy.vehiclelog.ui.ledger.FuelPrice
 import org.unishiasy.vehiclelog.ui.ledger.LedgerViewModel
 import org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold
 import org.unishiasy.vehiclelog.ui.reminders.RemindersViewModel
@@ -139,6 +140,23 @@ class SavedStateRestorationTest {
         assertEquals("۳۴۰۰۰", restoredVm.state.value.draft?.mileage)
         assertEquals("فیلتر هوا هم عوض شد", restoredVm.state.value.draft?.notes)
         assertEquals(listOf(existingId.toString()), entries?.map { it.id })
+    }
+
+    @Test
+    fun ledgerViewModelRestoresCustomFuelPriceAndCalculatedTotal() = runBlocking<Unit> {
+        database.vehicleDao().insert(vehicle)
+        val repo = LedgerRepository(database)
+        val handle = SavedStateHandle()
+        val first = LedgerViewModel(repo, clock, handle)
+        first.openQuickAdd(vehicle, EntryCategory.Fuel)
+        first.changeField(EntryField.Volume, "۲٫۵")
+        first.selectFuelPrice(FuelPrice.Custom)
+        first.changeField(EntryField.UnitPrice, "۶٬۰۰۰")
+
+        val restored = LedgerViewModel(repo, clock, handle.recreateViaBundle()).state.value.draft
+        assertEquals(FuelPrice.Custom, restored?.fuelPrice)
+        assertEquals("۶٬۰۰۰", restored?.customFuelPrice)
+        assertEquals(150_000L, restored?.fuelAmountRials())
     }
 
     @Test

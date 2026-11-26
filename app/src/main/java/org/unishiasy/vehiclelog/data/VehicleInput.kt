@@ -7,10 +7,13 @@ data class VehicleInput(
     val catalogKey: String? = null,
     val productionYear: String? = null,
     val productionYearCalendar: String? = null,
+    val tankCapacityLiters: String = "",
+    val photoUri: String? = null,
 )
 
 enum class VehicleInputError {
     BlankDisplayLabel,
+    InvalidTankCapacity,
     MalformedProductionYear,
     UnsupportedYearCalendar,
     YearAndCalendarMustBePaired,
@@ -50,6 +53,9 @@ internal fun validateVehicleInput(id: String, input: VehicleInput): VehicleInput
         digits.toInt()
     }
 
+    val capacity = input.tankCapacityLiters.takeUnless(String::isBlank)?.let {
+        parseFuelVolumeMl(it) ?: return VehicleInputValidation.Invalid(VehicleInputError.InvalidTankCapacity)
+    }
     return VehicleInputValidation.Valid(
         VehicleEntity(
             id = id,
@@ -58,6 +64,8 @@ internal fun validateVehicleInput(id: String, input: VehicleInput): VehicleInput
             catalogKey = input.catalogKey?.takeUnless { it.isBlank() },
             productionYear = year,
             productionYearCalendar = calendar,
+            tankCapacityMl = capacity,
+            photoUri = input.photoUri?.takeIf { it.startsWith("content://") },
         ),
     )
 }

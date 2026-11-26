@@ -66,7 +66,7 @@ class FloatingDockTest {
         compose.onNodeWithTag("floatingBottomDock").assertIsDisplayed()
         compose.onNodeWithTag("dockTab:home").assertIsDisplayed()
         compose.onNodeWithTag("dockTab:history").assertIsDisplayed()
-        compose.onNodeWithTag("dockTab:reminders").assertIsDisplayed()
+        compose.onNodeWithTag("dockTab:reminders").assertDoesNotExist()
         compose.onNodeWithTag("dockTab:tools").assertIsDisplayed()
 
         // Active pill shows label for selected tab
@@ -86,7 +86,7 @@ class FloatingDockTest {
         // Select HISTORY tab
         compose.onNodeWithTag("dockTab:history").performClick()
         assertEquals(MainTab.HISTORY, selectedTab)
-        compose.onNodeWithText("سوابق").assertIsDisplayed()
+        compose.onNodeWithText("تایم‌لاین").assertIsDisplayed()
     }
 
     @Test

@@ -4,6 +4,7 @@ import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.ReminderState
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
 import org.unishiasy.vehiclelog.data.isKnownEntryCategory
+import org.unishiasy.vehiclelog.data.isValidPolicy
 import org.unishiasy.vehiclelog.data.isValid
 import org.unishiasy.vehiclelog.data.isValidOccurrenceDate
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
@@ -30,6 +31,7 @@ internal fun validateSnapshot(snapshot: BackupSnapshot) {
                 else year in 1..9999 && vehicle.productionYearCalendar in setOf("solar_hijri", "gregorian"),
             BackupError.InvalidVehicle,
         )
+        checkSnapshot(vehicle.tankCapacityMl?.let { it > 0 } != false, BackupError.InvalidVehicle)
         validateText(vehicle.displayLabel, vehicle.catalogKey)
     }
     for (entry in snapshot.entries) {
@@ -40,6 +42,11 @@ internal fun validateSnapshot(snapshot: BackupSnapshot) {
                 (amount?.let { it > 0 } ?: allowsUnpricedEntry(entry.category)) &&
                 if (entry.category == "fuel") entry.fuelVolumeMl?.let { it > 0 } == true
                 else entry.fuelVolumeMl == null,
+            BackupError.InvalidEntry,
+        )
+        checkSnapshot(entry.occurredAtMinute?.let { it in 0..1439 } != false, BackupError.InvalidEntry)
+        checkSnapshot(
+            isValidPolicy(entry.category, entry.occurredOn, entry.policyType, entry.policyExpiresOn, entry.policyReminder),
             BackupError.InvalidEntry,
         )
         validateText(entry.notes, entry.stationName)

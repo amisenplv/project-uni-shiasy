@@ -11,4 +11,6 @@ data class VehicleEntity(
     val catalogKey: String? = null,
     val productionYear: Int? = null,
     val productionYearCalendar: String? = null,
+    val tankCapacityMl: Long? = null,
+    val photoUri: String? = null,
 )

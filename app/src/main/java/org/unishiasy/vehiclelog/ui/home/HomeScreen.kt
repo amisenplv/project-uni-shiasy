@@ -82,6 +82,7 @@ import org.unishiasy.vehiclelog.ui.components.NoticeBanner
 import org.unishiasy.vehiclelog.ui.components.NoticeTone
 import org.unishiasy.vehiclelog.ui.components.StatusPill
 import org.unishiasy.vehiclelog.ui.components.VehicleSwitcherSheet
+import org.unishiasy.vehiclelog.ui.ledger.formatEntryDate
 import org.unishiasy.vehiclelog.ui.ledger.OdometerSheet
 import org.unishiasy.vehiclelog.ui.reminders.ReminderThresholdText
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
@@ -98,6 +99,7 @@ internal fun HomeScreen(
     onEditVehicle: (VehicleEntity) -> Unit,
     onOpenReminders: ((VehicleEntity) -> Unit)? = null,
     dueReminders: List<ReminderEntity>? = null,
+    upcomingReminder: ReminderEntity? = null,
     remindersFailed: Boolean = false,
     onRetryReminders: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
@@ -108,7 +110,7 @@ internal fun HomeScreen(
     showStaleBackupBanner: Boolean = false,
     onDismissStaleBackup: () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
-    floatingActionButton: @Composable () -> Unit = {},
+    floatingActionButton: @Composable (Boolean) -> Unit = {},
 ) {
     val month by viewModel.currentMonth.collectAsStateWithLifecycle(JalaliDates.monthOf(viewModel.todayDate()))
     val monthlyReport by viewModel.monthlyReport.collectAsStateWithLifecycle()
@@ -158,15 +160,33 @@ internal fun HomeScreen(
         )
     }
 
+    val scrollState = rememberScrollState()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            LedgerTopBar(title = stringResource(R.string.app_name)) {
+            LedgerTopBar(
+                title = stringResource(R.string.app_name),
+                subtitleVehicle = selectedVehicle,
+                subtitleModifier = Modifier.testTag("homeTopBarVehicle"),
+            ) {
                 if (onOpenSettings != null) LedgerSettingsAction(onOpenSettings)
+                if (selectedVehicle != null && onOpenReminders != null) {
+                    IconButton(
+                        onClick = { onOpenReminders(selectedVehicle) },
+                        modifier = Modifier.testTag("homeRemindersAction"),
+                    ) {
+                        Icon(
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_bell),
+                            contentDescription = stringResource(R.string.home_view_reminders),
+                        )
+                    }
+                }
             }
         },
         bottomBar = bottomBar,
-        floatingActionButton = if (selectedVehicle != null) floatingActionButton else ({}),
+        floatingActionButton = {
+            if (selectedVehicle != null) floatingActionButton(scrollState.isScrollInProgress)
+        },
         floatingActionButtonPosition = FabPosition.End,
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
@@ -177,25 +197,83 @@ internal fun HomeScreen(
                 .consumeWindowInsets(paddingValues)
                 .imePadding()
                 .padding(bottom = if (selectedVehicle != null) LedgerFabContentClearance + 16.dp else 0.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 16.dp)
                 .testTag("homeScreen"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
 
             if (selectedVehicle != null) {
+                // Active Reminders / Alerts Section
+                val dueReminder = dueReminders?.firstOrNull()
+                (dueReminder ?: upcomingReminder)?.let { due ->
+                    val isDue = dueReminder != null
+                    val statusSurface = if (isDue) semanticColors.dueSurface else semanticColors.warningSurface
+                    val statusInk = if (isDue) semanticColors.onDue else semanticColors.onWarning
+                    val statusEdge = if (isDue) semanticColors.dueEdge else semanticColors.warningEdge
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenReminders?.invoke(selectedVehicle) }
+                            .testTag("homeDue:${due.id}"),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, if (isDue) statusEdge else MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularIconBadge(
+                                icon = ImageVector.vectorResource(R.drawable.ic_bell),
+                                backgroundColor = statusSurface,
+                                iconColor = statusInk,
+                                modifier = Modifier.size(40.dp),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = due.title,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    StatusPill(
+                                        text = stringResource(if (isDue) R.string.reminder_status_due else R.string.reminder_status_pending),
+                                        containerColor = statusSurface,
+                                        contentColor = statusInk,
+                                        modifier = Modifier.testTag("homeReminderStatusPill"),
+                                    )
+                                }
+                                ReminderThresholdText(due)
+                                Text(
+                                    text = stringResource(R.string.home_view_reminders),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 val mileage = state.selectedVehicleMileage
                 val mileageFormatted = if (mileage == null) {
                     stringResource(R.string.ledger_mileage_reference_empty)
                 } else {
                     stringResource(R.string.ledger_kilometers, "\u2066${mileage.toPersianGroupedDigits()}\u2069")
                 }
-                val headerSummary = if (mileage == null) {
-                    selectedVehicle.displayLabel
-                } else {
-                    "${selectedVehicle.displayLabel} • ${mileage.toPersianGroupedDigits()} ${stringResource(R.string.trip_unit_km)}"
-                }
-
                 // Top Vehicle Selector Header Card
                 Surface(
                     modifier = Modifier
@@ -228,53 +306,23 @@ internal fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                CircularIconBadge(
-                                    icon = ImageVector.vectorResource(R.drawable.ic_car),
-                                    backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    iconColor = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(44.dp),
+                                Text(
+                                    text = selectedVehicle.displayLabel,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        textDirection = TextDirection.ContentOrRtl,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f).testTag("homeSelectedVehicleName"),
                                 )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Text(
-                                            text = selectedVehicle.displayLabel,
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                textDirection = TextDirection.ContentOrRtl,
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier
-                                                .weight(1f, fill = false)
-                                                .testTag("homeSelectedVehicleName"),
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .sizeIn(minWidth = 20.dp, minHeight = 20.dp)
-                                                .testTag("homeVehicleSwitchIndicator"),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = "⌄",
-                                                color = MaterialTheme.colorScheme.primary,
-                                                style = MaterialTheme.typography.titleMedium,
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = headerSummary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.testTag("homeVehicleHeaderSummary"),
-                                    )
-                                }
+                                Text(
+                                    text = "⌄",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 20.dp, minHeight = 20.dp)
+                                        .testTag("homeVehicleSwitchIndicator"),
+                                )
                             }
                             IconButton(
                                 onClick = { onEditVehicle(selectedVehicle) },
@@ -301,7 +349,7 @@ internal fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(Modifier.testTag("homeCurrentMileage")) {
+                            Column(Modifier.weight(1f).testTag("homeCurrentMileage")) {
                                 if (mileage != null) {
                                     Text(
                                         stringResource(R.string.home_current_mileage),
@@ -431,65 +479,6 @@ internal fun HomeScreen(
                             onClick = { onOpenReminders(selectedVehicle) },
                             testTag = "homeChip:reminders",
                         )
-                    }
-                }
-
-                // Active Reminders / Alerts Section
-                dueReminders?.firstOrNull()?.let { due ->
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenReminders?.invoke(selectedVehicle) }
-                            .testTag("homeDue:${due.id}"),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, semanticColors.warningEdge),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularIconBadge(
-                                icon = ImageVector.vectorResource(R.drawable.ic_bell),
-                                backgroundColor = semanticColors.warningSurface,
-                                iconColor = semanticColors.warningEdge,
-                                modifier = Modifier.size(40.dp),
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = due.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    StatusPill(
-                                        text = stringResource(R.string.reminder_status_due),
-                                        containerColor = semanticColors.warningSurface,
-                                        contentColor = semanticColors.onWarning,
-                                        modifier = Modifier.testTag("homeReminderStatusPill"),
-                                    )
-                                }
-                                ReminderThresholdText(due)
-                                Text(
-                                    text = stringResource(R.string.home_view_reminders),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -664,7 +653,7 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
                 )
             }
             Text(
-                JalaliDates.formatGregorian(entry.occurredOn) ?: "\u2066${entry.occurredOn.withPersianDigits()}\u2069",
+                formatEntryDate(entry.occurredOn, entry.occurredAtMinute),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

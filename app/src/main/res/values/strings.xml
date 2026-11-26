@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">دفتر خودرو</string>
+    <string name="app_name">فرمون</string>
     <string name="vehicle_list_title">خودروهای ثبت‌شده</string>
     <string name="vehicle_loading">در حال بارگذاری خودروها…</string>
     <string name="vehicle_empty">هنوز خودرویی ثبت نکرده‌اید.</string>
@@ -13,15 +13,15 @@
     <string name="vehicle_catalog_search">جست‌وجوی نام یا مدل خودرو</string>
     <string name="vehicle_catalog_no_matches">خودرویی پیدا نشد. عبارت دیگری را جست‌وجو کنید یا نام خودرو را دستی وارد کنید.</string>
     <string name="vehicle_catalog_close">بازگشت به فرم</string>
-    <string name="vehicle_year">سال ساخت (اختیاری)</string>
-    <string name="vehicle_year_calendar">تقویم سال ساخت</string>
+    <string name="vehicle_year">سال تولید</string>
+    <string name="vehicle_year_calendar">تقویم مدل</string>
     <string name="vehicle_solar_hijri">شمسی</string>
     <string name="vehicle_gregorian">میلادی</string>
-    <string name="vehicle_year_summary">سال ساخت %1$s %2$s</string>
+    <string name="vehicle_year_summary">مدل %1$s %2$s</string>
     <string name="vehicle_name_required">نام خودرو را وارد کنید.</string>
-    <string name="vehicle_year_invalid">سال ساخت را با ۴ رقم وارد کنید. سال ۰۰۰۰ پذیرفته نمی‌شود.</string>
-    <string name="vehicle_year_required">سال ساخت را وارد کنید یا تقویم را پاک کنید.</string>
-    <string name="vehicle_calendar_required">برای سال ساخت، تقویم شمسی یا میلادی را انتخاب کنید.</string>
+    <string name="vehicle_year_invalid">مدل را با ۴ رقم وارد کنید. سال ۰۰۰۰ پذیرفته نمی‌شود.</string>
+    <string name="vehicle_year_required">مدل را وارد کنید یا تقویم را پاک کنید.</string>
+    <string name="vehicle_calendar_required">برای مدل، تقویم شمسی یا میلادی را انتخاب کنید.</string>
     <string name="vehicle_save">ذخیره خودرو</string>
     <string name="vehicle_saving">در حال ذخیره…</string>
     <string name="vehicle_saved">خودرو ذخیره شد.</string>
@@ -44,9 +44,8 @@
     <string name="ledger_repair">تعمیر</string>
     <string name="ledger_insurance">بیمه</string>
     <string name="ledger_wash">کارواش</string>
-    <string name="ledger_parts">قطعات</string>
+    <string name="ledger_parts">تعویض قطعات</string>
     <string name="ledger_other">سایر</string>
-    <string name="ledger_fuel_total_paid">مبلغ پرداختی (تومان)</string>
     <string name="ledger_optional_amount">مبلغ (تومان، اختیاری)</string>
     <string name="ledger_discard_draft_title">از ثبت خارج می‌شوید؟</string>
     <string name="ledger_discard_draft_action">خروج بدون ذخیره</string>
@@ -55,7 +54,7 @@
     <string name="home_full_report">گزارش کامل</string>
     <string name="home_month_spending">هزینه‌های %1$s</string>
     <string name="ledger_amount">مبلغ (تومان)</string>
-    <string name="ledger_date">تاریخ ثبت (شمسی)</string>
+    <string name="ledger_date">تاریخ</string>
     <string name="ledger_date_example">نمونه ۱۴۰۵/۰۸/۱۹</string>
     <string name="ledger_original_date">تاریخ فعلی %1$s</string>
     <string name="ledger_replace_date">برای تغییر تاریخ، تاریخ شمسی وارد کنید.</string>
@@ -65,7 +64,7 @@
     <string name="ledger_mileage_reference">آخرین کارکرد ثبت‌شده %1$s کیلومتر</string>
     <string name="ledger_no_recorded_mileage">کارکرد ثبت نشده</string>
     <string name="ledger_mileage_reference_empty">هنوز کارکردی ثبت نشده است.</string>
-    <string name="ledger_keep_mileage">اگر خالی بماند، کارکرد فعلی حفظ می‌شود.</string>
+    <string name="ledger_keep_mileage">با خالی گذاشتن این فیلد، کارکرد این ثبت پاک می‌شود.</string>
     <string name="ledger_remove_mileage">حذف کارکرد همراه ثبت</string>
     <string name="ledger_restore_mileage">بازگرداندن کارکرد</string>
     <string name="ledger_omit_mileage_hint">این مورد بدون کارکرد ذخیره می‌شود.</string>
@@ -173,7 +172,7 @@
     <string name="backup_settings">تنظیمات</string>
     <string name="backup_section">پشتیبان‌گیری دستی</string>
     <string name="backup_export_explanation">این فایل فقط اطلاعات ثبت‌شده تا زمان تهیهٔ پشتیبان را دارد. برای تغییرات بعدی دوباره فایل بگیرید. فایل رمزگذاری نشده و محتوایش قابل خواندن است. آن را در جای امن نگه دارید.</string>
-    <string name="backup_restore_explanation">فایل پشتیبان را برای بازیابی انتخاب کنید. بازیابی فقط وقتی ممکن است که دفتر خودرو کاملاً خالی باشد.</string>
+    <string name="backup_restore_explanation">فایل پشتیبان را برای بازیابی انتخاب کنید. بازیابی فقط وقتی ممکن است که فرمون کاملاً خالی باشد.</string>
     <string name="backup_export">ذخیرهٔ فایل پشتیبان</string>
     <string name="backup_restore">بازیابی از فایل</string>
     <string name="backup_exporting">در حال ذخیرهٔ فایل پشتیبان…</string>
@@ -182,16 +181,16 @@
     <string name="backup_restored">اطلاعات بازیابی شد.</string>
     <string name="backup_restored_notification_warning">اطلاعات بازیابی شد. پاک‌سازی وضعیت اعلان‌های قبلی کامل نشد.</string>
     <string name="backup_canceled">انتخاب فایل لغو شد.</string>
-    <string name="backup_populated">بازیابی انجام نشد. دفتر خودرو باید کاملاً خالی باشد.</string>
+    <string name="backup_populated">بازیابی انجام نشد. فرمون باید کاملاً خالی باشد.</string>
     <string name="backup_too_large">حجم فایل یا تعداد رکوردها از حد مجاز پشتیبان بیشتر است.</string>
     <string name="backup_unsupported">قالب این فایل پشتیبان پشتیبانی نمی‌شود.</string>
     <string name="backup_invalid">اطلاعات فایل برای پشتیبان‌گیری یا بازیابی معتبر نیست.</string>
     <string name="backup_file_unavailable">خواندن یا ذخیرهٔ فایل انجام نشد. فایل یا محل دیگری انتخاب کنید.</string>
-    <string name="backup_storage_failure">دسترسی به اطلاعات دفتر خودرو ممکن نشد. دوباره تلاش کنید.</string>
+    <string name="backup_storage_failure">دسترسی به اطلاعات فرمون ممکن نشد. دوباره تلاش کنید.</string>
     <string name="home_empty_title">اولین خودرو را اضافه کنید</string>
     <string name="home_empty_description">برای ثبت هزینه‌ها، مصرف سوخت و کارکرد، ابتدا مشخصات خودروی خود را وارد کنید.</string>
     <string name="home_empty_backup_title">قبلاً پشتیبان گرفته‌اید؟</string>
-    <string name="home_empty_backup_description">اگر قبلاً از دفتر خودرو فایل پشتیبان تهیه کرده‌اید، می‌توانید آن را بازیابی کنید.</string>
+    <string name="home_empty_backup_description">اگر قبلاً از فرمون فایل پشتیبان تهیه کرده‌اید، می‌توانید آن را بازیابی کنید.</string>
     <string name="home_log_fuel">ثبت سوخت</string>
     <string name="home_log_expense">ثبت هزینه</string>
     <string name="home_all_history">همهٔ سوابق</string>
@@ -214,18 +213,17 @@
     <string name="delete_confirm_sheet_title">این ثبت حذف شود؟</string>
     <string name="delete_confirm_sheet_action">حذف ثبت</string>
     <string name="dock_home">خانه</string>
-    <string name="dock_history">سوابق</string>
-    <string name="dock_reminders">یادآورها</string>
+    <string name="dock_history">تایم‌لاین</string>
     <string name="dock_tools">ابزارها</string>
     <string name="dock_new_entry">ثبت جدید</string>
     <string name="dock_new_reminder">یادآور جدید</string>
-    <string name="dock_nav_label">بخش‌های دفتر خودرو</string>
+    <string name="dock_nav_label">بخش‌های فرمون</string>
     <string name="entry_type_fuel">سوخت</string>
     <string name="entry_type_expense">هزینه</string>
     <string name="entry_type_service">سرویس</string>
     <string name="entry_type_fuel_desc">مبلغ پرداختی و حجم سوخت</string>
     <string name="entry_type_expense_desc">سرویس، تعمیر و سایر هزینه‌ها</string>
-    <string name="entry_type_service_desc">تعویض روغن، تعمیر و قطعات</string>
+    <string name="entry_type_service_desc">تعویض روغن، تعمیر و تعویض قطعات</string>
     <string name="entry_type_selector_title">نوع ثبت</string>
     <string name="vehicle_select_title">انتخاب خودرو</string>
     <string name="manage_vehicles">مدیریت خودروها</string>
@@ -284,7 +282,7 @@
     <string name="backup_stale_dismiss">بعداً</string>
     <string name="settings_about_title">درباره برنامه و حریم خصوصی</string>
     <string name="settings_version_label">نسخه %1$s (ساخت %2$s)</string>
-    <string name="settings_offline_privacy">دفتر خودرو کاملاً آفلاین است، تبلیغات و ردیابی ندارد و به اینترنت متصل نمی‌شود. همهٔ اطلاعات شما فقط در حافظهٔ دستگاه خودتان نگهداری می‌شود.</string>
+    <string name="settings_offline_privacy">فرمون کاملاً آفلاین است، تبلیغات و ردیابی ندارد و به اینترنت متصل نمی‌شود. همهٔ اطلاعات شما فقط در حافظهٔ دستگاه خودتان نگهداری می‌شود.</string>
 
     <!-- Trip Calculator -->
     <string name="trip_calculator_title">محاسبه‌گر هزینه سفر</string>
@@ -328,4 +326,37 @@
     <string name="tools_reports_dashboard_desc">گزارش ماهانه و تحلیل تفکیکی هزینه‌ها</string>
     <string name="tools_settings_backup_title">تنظیمات و پشتیبان‌گیری</string>
     <string name="tools_settings_backup_desc">پشتیبان‌گیری دستی، تم و حریم خصوصی</string>
+    <string name="ledger_time">ساعت</string>
+    <string name="ledger_time_hint">اختیاری، مانند ۱۴:۳۰</string>
+    <string name="ledger_time_invalid">ساعت را به صورت ۲۴ ساعته وارد کنید، مانند ۱۴:۳۰.</string>
+    <string name="ledger_vehicle_kilometers">کیلومتر خودرو (اختیاری)</string>
+    <string name="ledger_fuel_unit_cost">هزینه هر لیتر</string>
+    <string name="vehicle_tank_capacity">ظرفیت باک به لیتر (اختیاری)</string>
+    <string name="vehicle_tank_capacity_summary">ظرفیت باک %1$s لیتر</string>
+    <string name="vehicle_tank_capacity_invalid">ظرفیت باک را به لیتر و بیشتر از صفر وارد کنید.</string>
+    <string name="vehicle_photo">عکس خودرو</string>
+    <string name="vehicle_photo_select">انتخاب عکس خودرو</string>
+    <string name="vehicle_photo_replace">تعویض عکس خودرو</string>
+    <string name="vehicle_photo_remove">حذف عکس خودرو</string>
+    <string name="vehicle_photo_error">دسترسی به عکس ذخیره نشد. عکس دیگری انتخاب کنید.</string>
+    <string name="vehicle_choose_model">انتخاب مدل</string>
+    <string name="ledger_register_insurance">ثبت بیمه</string>
+    <string name="ledger_policy_options">نوع بیمه</string>
+    <string name="ledger_policy_third_party">شخص ثالث</string>
+    <string name="ledger_policy_body">بدنه</string>
+    <string name="ledger_policy_cost">هزینه بیمه</string>
+    <string name="ledger_policy_issue_date">تاریخ صدور بیمه‌نامه</string>
+    <string name="ledger_policy_expiry">تاریخ انقضا</string>
+    <string name="ledger_policy_expiry_summary">تاریخ انقضا · %1$s</string>
+    <string name="ledger_policy_clear_expiry">پاک کردن تاریخ انقضا</string>
+    <string name="ledger_policy_reminder">یادآور انقضای بیمه</string>
+    <string name="ledger_policy_type_required">نوع بیمه را انتخاب کنید.</string>
+    <string name="ledger_policy_expiry_invalid">تاریخ انقضا باید برابر یا پس از تاریخ صدور باشد. برای یادآور تاریخ انقضا را وارد کنید.</string>
+    <string name="ledger_fuel_custom_price">قیمت دلخواه</string>
+    <string name="ledger_fuel_custom_unit_cost">قیمت دلخواه هر لیتر (تومان)</string>
+    <string name="ledger_fuel_price_required">قیمت هر لیتر را انتخاب کنید.</string>
+    <string name="ledger_fuel_price_invalid">قیمت هر لیتر را بیشتر از صفر وارد کنید.</string>
+    <string name="ledger_fuel_total_invalid">مبلغ نهایی خارج از محدودهٔ قابل ثبت است.</string>
+    <string name="ledger_fuel_saved_rate">قیمت ثبت‌شده، حدود %1$s تومان در لیتر</string>
+    <string name="ledger_fuel_calculated_total">مبلغ پرداختی · %1$s</string>
 </resources>

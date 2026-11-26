@@ -89,6 +89,8 @@ internal class VehicleViewModel(
             catalogKey = vehicle.catalogKey,
             productionYear = vehicle.productionYear?.toPersianYear(),
             productionYearCalendar = vehicle.productionYearCalendar,
+            photoUri = vehicle.photoUri,
+            tankCapacityLiters = vehicle.tankCapacityMl?.let { java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString() }.orEmpty(),
         )
         updateState { it.copy(draft = VehicleDraft(vehicle.id, input), saveResult = null) }
     }
@@ -151,6 +153,8 @@ internal class VehicleViewModel(
         handle[KEY_DRAFT_CATALOG_KEY] = draft?.input?.catalogKey
         handle[KEY_DRAFT_YEAR] = draft?.input?.productionYear
         handle[KEY_DRAFT_CALENDAR] = draft?.input?.productionYearCalendar
+        handle[KEY_DRAFT_PHOTO] = draft?.input?.photoUri
+        handle[KEY_DRAFT_CAPACITY] = draft?.input?.tankCapacityLiters
     }
 
     companion object {
@@ -160,6 +164,8 @@ internal class VehicleViewModel(
         private const val KEY_DRAFT_LABEL = "vehicle_vm_draft_label"
         private const val KEY_DRAFT_CATALOG_KEY = "vehicle_vm_draft_catalog_key"
         private const val KEY_DRAFT_YEAR = "vehicle_vm_draft_year"
+        private const val KEY_DRAFT_PHOTO = "vehicle_vm_draft_photo"
+        private const val KEY_DRAFT_CAPACITY = "vehicle_vm_draft_capacity"
         private const val KEY_DRAFT_CALENDAR = "vehicle_vm_draft_calendar"
 
         private fun restoreInitialState(handle: SavedStateHandle?): VehicleUiState {
@@ -173,6 +179,8 @@ internal class VehicleViewModel(
                         catalogKey = handle.get<String>(KEY_DRAFT_CATALOG_KEY),
                         productionYear = handle.get<String>(KEY_DRAFT_YEAR),
                         productionYearCalendar = handle.get<String>(KEY_DRAFT_CALENDAR),
+                        photoUri = handle.get<String>(KEY_DRAFT_PHOTO),
+                        tankCapacityLiters = handle.get<String>(KEY_DRAFT_CAPACITY).orEmpty(),
                     ),
                 )
             } else null

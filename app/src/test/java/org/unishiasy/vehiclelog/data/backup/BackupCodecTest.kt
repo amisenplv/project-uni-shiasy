@@ -37,6 +37,16 @@ class BackupCodecTest {
         assertArrayEquals(encoded, encode(restored))
     }
 
+    @Test fun olderSnapshotOmitsOptionalExpansionFields() {
+        val omitted = listOf(
+            "tankCapacityMl", "stationName", "isFullTank", "occurredAtMinute",
+            "policyType", "policyExpiresOn", "policyReminder",
+        ).joinToString("|")
+        val legacy = encode(full).decodeToString()
+            .replace(Regex(",\"(?:$omitted)\":(?:null|false)"), "")
+        assertEquals(full, success(BackupCodec.decode(legacy.encodeToByteArray())))
+    }
+
     @Test fun emptySnapshotRoundTrips() {
         val empty = BackupSnapshot(time)
         assertEquals(empty, success(BackupCodec.decode(encode(empty))))

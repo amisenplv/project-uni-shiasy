@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.ui.components.CircularIconBadge
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
@@ -50,7 +51,7 @@ fun ToolsHubScreen(
     onOpenReports: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    currentVehicleLabel: String? = null,
+    currentVehicle: VehicleEntity? = null,
     bottomBar: @Composable () -> Unit = {},
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -61,7 +62,8 @@ fun ToolsHubScreen(
             topBar = {
                 LedgerTopBar(
                     title = stringResource(R.string.tools_title),
-                    subtitle = currentVehicleLabel ?: stringResource(R.string.tools_hub_subtitle),
+                    subtitle = stringResource(R.string.tools_hub_subtitle),
+                    subtitleVehicle = currentVehicle,
                 )
             },
             bottomBar = bottomBar,

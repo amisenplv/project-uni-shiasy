@@ -51,6 +51,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
+import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.ui.components.DismissibleHeading
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
@@ -106,7 +107,7 @@ internal fun CloudSettingsScreen(viewModel: CloudSettingsViewModel, onBack: () -
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
 
-            Text(stringResource(R.string.cloud_notice))
+            Text(stringResource(R.string.cloud_notice), color = LocalVehicleLogSemanticColors.current.information)
             HorizontalDivider()
             if (status != null) {
                 val username = status.username

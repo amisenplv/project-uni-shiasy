@@ -39,9 +39,9 @@ class Migration4To5Test {
         try {
             createV4Database(dbName)
 
-            // Open with Room at version 5 with MIGRATION_4_5
+            // Open the version 4 fixture at the current Room version.
             val db = Room.databaseBuilder(context, VehicleDatabase::class.java, dbName)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(reminderConstraints)
                 .allowMainThreadQueries()
                 .build()

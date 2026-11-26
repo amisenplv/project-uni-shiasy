@@ -12,7 +12,18 @@ data class EntryInput(
     val notes: String? = null,
     val stationName: String? = null,
     val isFullTank: Boolean = false,
+    val occurredAtMinute: Int? = null,
+    val policyType: String? = null,
+    val policyExpiresOn: String? = null,
+    val policyReminder: Boolean = false,
 )
+
+internal fun isValidPolicy(category: String, issuedOn: String, type: String?, expiry: String?, reminder: Boolean): Boolean {
+    if (type == null) return expiry == null && !reminder
+    if (category != "insurance" || type !in setOf("third_party", "body")) return false
+    if (expiry == null) return !reminder
+    return isValidOccurrenceDate(expiry) && expiry >= issuedOn
+}
 
 private val datePattern = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 private val litersPattern = Regex("[0-9]+(?:\\.[0-9]{1,3})?")

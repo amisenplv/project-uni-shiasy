@@ -39,7 +39,7 @@ class VehicleDatabaseRobolectricTest {
     )
 
     @Test
-    fun migratesPopulatedV1ThroughV5AndMatchesFreshV5Schema() = runBlocking<Unit> {
+    fun migratesPopulatedV1ThroughV6AndMatchesFreshV6Schema() = runBlocking<Unit> {
         val dbName = "robolectric-migration-${UUID.randomUUID()}.db"
         val dbFile = context.getDatabasePath(dbName)
         dbFile.parentFile?.mkdirs()
@@ -113,6 +113,78 @@ class VehicleDatabaseRobolectricTest {
         }
     }
 
+    @Test
+    fun version5InsuranceHasNoInferredPolicyOrTime() = runBlocking<Unit> {
+        val name = "migration-v5-${UUID.randomUUID()}.db"
+        val id = UUID.randomUUID()
+        try {
+            createFixtureFromSchema(name, version = 5)
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
+                db.execSQL(
+                    "INSERT INTO entries (id, vehicleId, category, occurredOn, createdAtEpochMillis, amountRials) VALUES (?, ?, 'insurance', '2026-03-21', 1, 700000)",
+                    arrayOf(id.toString(), vehicles[0].id),
+                )
+            }
+            openLatest(name).useDatabase { db ->
+                val entry = checkNotNull(LedgerRepository(db).findById(id))
+                assertEquals(700_000L, entry.amountRials)
+                assertEquals(null, entry.occurredAtMinute)
+                assertEquals(null, entry.policyType)
+                assertEquals(null, entry.policyExpiresOn)
+                assertEquals(false, entry.policyReminder)
+                assertEquals(null, db.vehicleDao().findById(vehicles[0].id)?.tankCapacityMl)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun policyReminderTracksChangesWithoutDuplicateCostsAndRoundTrips() = runBlocking<Unit> {
+        val vehicle = VehicleEntity(
+            UUID.randomUUID().toString(), "car", "سمند", tankCapacityMl = 52_500,
+            photoUri = "content://gallery/photo",
+        )
+        val id = UUID.randomUUID()
+        val policy = EntryInput(
+            vehicle.id, "insurance", "2026-03-21", 700_000L, occurredAtMinute = 870,
+            policyType = "third_party", policyExpiresOn = "2027-03-21", policyReminder = true,
+        )
+        val exported = ByteArrayOutputStream()
+        freshDatabase().useDatabase { db ->
+            db.vehicleDao().insert(vehicle)
+            val ledger = LedgerRepository(db)
+            assertEquals(EntrySaveResult.Saved, ledger.create(id, 1, policy))
+            assertEquals(EntrySaveResult.Saved, ledger.create(id, 1, policy))
+            val original = db.reminderDao().activeDateReminders().single()
+            assertEquals(EntrySaveResult.Saved, ledger.update(id, policy.copy(policyExpiresOn = "2027-04-01")))
+            val changed = db.reminderDao().activeDateReminders().single()
+            assertEquals(original.id, changed.id)
+            assertEquals("2027-04-01", changed.dueOn)
+            val activity = ledger.observeHistoryForVehicle(vehicle.id).first().single()
+            assertEquals(700_000L, activity.amountRials)
+            val totals = ledger.observeMonthlyReport(vehicle.id).first().months.single().totals
+            assertEquals(1, totals.entryCount)
+            assertEquals(700_000L, totals.totalRialsAsLongOrNull())
+            assertEquals(870, activity.occurredAtMinute)
+            assertEquals(emptyList<HistoryEntry>(), ledger.observeHistoryForVehicle("another-vehicle").first())
+            val backup = BackupRepository(db, ReminderNotifications(context, { emptyList() }), {})
+            assertEquals(BackupOutcome.Exported, backup.export { exported })
+            assertEquals(EntrySaveResult.Saved, ledger.update(id, policy.copy(policyReminder = false)))
+            assertEquals(emptyList<ReminderEntity>(), db.reminderDao().activeDateReminders())
+            assertEquals(EntrySaveResult.Saved, ledger.update(id, policy))
+            assertEquals(EntrySaveResult.Saved, ledger.deleteEntry(vehicle.id, id))
+            assertEquals(emptyList<ReminderEntity>(), db.reminderDao().activeDateReminders())
+        }
+        freshDatabase().useDatabase { db ->
+            val backup = BackupRepository(db, ReminderNotifications(context, { emptyList() }), {})
+            assertEquals(BackupOutcome.Restored, backup.restore { ByteArrayInputStream(exported.toByteArray()) })
+            assertEquals(vehicle.copy(photoUri = null), db.vehicleDao().findById(vehicle.id))
+            assertEquals(870, LedgerRepository(db).findById(id)?.occurredAtMinute)
+            assertEquals("2027-04-01", db.reminderDao().activeDateReminders().single().dueOn)
+        }
+    }
+
     private fun freshDatabase() = Room.inMemoryDatabaseBuilder(context, VehicleDatabase::class.java)
         .allowMainThreadQueries()
         .addCallback(reminderConstraints)
@@ -120,7 +192,7 @@ class VehicleDatabaseRobolectricTest {
 
     private fun openLatest(name: String) = Room.databaseBuilder(context, VehicleDatabase::class.java, name)
         .allowMainThreadQueries()
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         .addCallback(reminderConstraints)
         .build()
 

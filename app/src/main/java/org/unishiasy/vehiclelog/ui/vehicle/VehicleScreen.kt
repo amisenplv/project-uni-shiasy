@@ -1,7 +1,13 @@
 package org.unishiasy.vehiclelog.ui.vehicle
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.StringRes
+import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -67,6 +74,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.Clock
+import org.unishiasy.vehiclelog.data.VehicleInput
+import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.domain.normalizeInputDigits
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.VehicleInputError
 import org.unishiasy.vehiclelog.data.VehicleSaveResult
@@ -292,6 +303,12 @@ private fun VehicleList(
                                 textDirection = TextDirection.ContentOrRtl,
                             ),
                         )
+                        VehiclePhoto(vehicle.photoUri)
+                        vehicle.tankCapacityMl?.let { capacity ->
+                            val liters = java.math.BigDecimal.valueOf(capacity, 3)
+                                .stripTrailingZeros().toPlainString().replace('.', '٫').withPersianDigits()
+                            Text(stringResource(R.string.vehicle_tank_capacity_summary, liters))
+                        }
                         val calendar = when (vehicle.productionYearCalendar) {
                             "solar_hijri" -> R.string.vehicle_solar_hijri
                             "gregorian" -> R.string.vehicle_gregorian
@@ -401,6 +418,23 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         isError = yearError != null,
         supportingText = if (yearError != null) ({ ErrorText(yearError) }) else null,
     )
+    var yearPickerOpen by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = {
+            focusManager.clearFocus()
+            yearPickerOpen = true
+        },
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("vehicleModelPickerOpen"),
+    ) { Text(stringResource(R.string.vehicle_choose_model)) }
+    if (yearPickerOpen) {
+        VehicleModelPicker(input, onDismiss = { yearPickerOpen = false }) { selectedYear, calendar ->
+            viewModel.changeInput {
+                it.copy(productionYear = selectedYear.toPersianYear(), productionYearCalendar = calendar)
+            }
+            yearPickerOpen = false
+        }
+    }
     if (year.isNotBlank()) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.vehicle_year_calendar), style = MaterialTheme.typography.titleMedium)
@@ -419,6 +453,49 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
             if (calendarError) ErrorText(R.string.vehicle_calendar_required)
         }
     }
+    VehiclePhoto(input.photoUri)
+    val resolver = LocalContext.current.contentResolver
+    var photoError by rememberSaveable { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            photoError = try {
+                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                viewModel.changeInput { it.copy(photoUri = uri.toString()) }
+                false
+            } catch (_: SecurityException) {
+                true
+            }
+        }
+    }
+    OutlinedButton(
+        onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) {
+        Text(stringResource(if (input.photoUri == null) R.string.vehicle_photo_select else R.string.vehicle_photo_replace))
+    }
+    if (input.photoUri != null) {
+        TextButton(
+            onClick = { viewModel.changeInput { it.copy(photoUri = null) } },
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.vehicle_photo_remove)) }
+    }
+    if (photoError) ErrorText(R.string.vehicle_photo_error)
+    val capacityError = invalid == VehicleInputError.InvalidTankCapacity
+    OutlinedTextField(
+        value = input.tankCapacityLiters,
+        onValueChange = { liters -> viewModel.changeInput { it.copy(tankCapacityLiters = liters) } },
+        label = { Text(stringResource(R.string.vehicle_tank_capacity)) },
+        modifier = Modifier.fillMaxWidth().testTag("vehicleTankCapacity"),
+        shape = VehicleLogShapes.medium,
+        enabled = enabled,
+        singleLine = true,
+        visualTransformation = PersianNumericTransformation,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        isError = capacityError,
+        supportingText = if (capacityError) ({ ErrorText(R.string.vehicle_tank_capacity_invalid) }) else null,
+    )
     when (state.saveResult) {
         VehicleSaveResult.NotFound -> ErrorText(R.string.vehicle_not_found)
         VehicleSaveResult.StorageFailure -> ErrorText(R.string.vehicle_save_failed)
@@ -493,6 +570,65 @@ private fun VehicleCatalogPicker(
                     }
                 }
             }
+        },
+    )
+}
+
+private const val lastVehicleModelYear = 9999
+
+@Composable
+private fun VehicleModelPicker(
+    input: VehicleInput,
+    onDismiss: () -> Unit,
+    onSelect: (Int, String) -> Unit,
+) {
+    var calendar by rememberSaveable { mutableStateOf(input.productionYearCalendar ?: "solar_hijri") }
+    val today = remember { JalaliDates.captureDefaultDate(Clock.systemUTC()) }
+    val currentYear = if (calendar == "solar_hijri") {
+        JalaliDates.monthOf(today)?.year ?: JalaliDates.firstSupportedYear
+    } else {
+        today.year
+    }
+    // Only the stored calendar can supply the initial year. Other calendars start near today.
+    val startYear = input.productionYear?.normalizeInputDigits()?.toIntOrNull()
+        ?.takeIf { calendar == input.productionYearCalendar && it in 1..lastVehicleModelYear }
+        ?: currentYear
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("vehicleModelPicker"),
+        title = { Text(stringResource(R.string.vehicle_choose_model)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.selectableGroup()) {
+                    CalendarOption(
+                        R.string.vehicle_solar_hijri, selected = calendar == "solar_hijri", enabled = true,
+                        onClick = { calendar = "solar_hijri" },
+                    )
+                    CalendarOption(
+                        R.string.vehicle_gregorian, selected = calendar == "gregorian", enabled = true,
+                        onClick = { calendar = "gregorian" },
+                    )
+                }
+                key(calendar) {
+                    LazyColumn(
+                        modifier = Modifier.height(224.dp).testTag("vehicleModelYears"),
+                        state = rememberLazyListState(lastVehicleModelYear - startYear),
+                    ) {
+                        items(lastVehicleModelYear, key = { lastVehicleModelYear - it }) { index ->
+                            val year = lastVehicleModelYear - index
+                            TextButton(
+                                onClick = { onSelect(year, calendar) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .testTag("vehicleModelYear:$year"),
+                            ) { Text(year.toPersianYear()) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.date_picker_close)) }
         },
     )
 }

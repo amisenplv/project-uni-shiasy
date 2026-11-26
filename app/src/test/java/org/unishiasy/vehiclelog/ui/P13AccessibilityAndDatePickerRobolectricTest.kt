@@ -125,9 +125,9 @@ class P13AccessibilityAndDatePickerRobolectricTest {
 
         compose.onNodeWithTag("ledgerVolume").performScrollTo()
         compose.waitForIdle()
-        val amountBounds = compose.onNodeWithTag("ledgerAmount").getUnclippedBoundsInRoot()
+        val priceBounds = compose.onNodeWithTag("fuelPriceChoices").getUnclippedBoundsInRoot()
         val volumeBounds = compose.onNodeWithTag("ledgerVolume").getUnclippedBoundsInRoot()
-        assertTrue("Expected stacked fuel inputs at 1.5x fontScale", volumeBounds.top >= amountBounds.bottom)
+        assertTrue("Expected stacked fuel inputs at 1.5x fontScale", priceBounds.top >= volumeBounds.bottom)
 
         // Quick chip Yesterday selects 1404/12/29
         compose.onNodeWithTag("ledgerDateYesterday").performScrollTo().performClick()
@@ -158,15 +158,15 @@ class P13AccessibilityAndDatePickerRobolectricTest {
     @Test
     fun reminderQuickPresetAndDatePickerUpdateDraft() {
         mountHost(fontScale = 1f)
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("dockTab:reminders").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("dockTab:reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("homeRemindersAction").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("homeRemindersAction").performClick()
         compose.waitForIdle()
 
         val fab = compose.onNodeWithTag("reminderFab").getUnclippedBoundsInRoot()
         val navigation = compose.onNodeWithTag("appBottomDock").getUnclippedBoundsInRoot()
         assertTrue(fab.bottom <= navigation.top && fab.left < navigation.left + (navigation.right - navigation.left) / 2)
         assertTrue(fab.bottom - fab.top >= 48.dp)
-        assertTrue(compose.onNodeWithTag("remindersScreen").getUnclippedBoundsInRoot().bottom <= fab.top)
+        assertTrue(compose.onNodeWithTag("remindersScreen").getUnclippedBoundsInRoot().bottom > fab.bottom)
 
         // +3 months from 1405/01/01 -> 1405/04/01
         compose.onNodeWithTag("reminderQuick3m").performScrollTo().performClick()

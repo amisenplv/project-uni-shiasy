@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
@@ -173,6 +174,58 @@ class HomeScreenTest {
     }
 
     @Test
+    fun entryButtonTracksScrollAndRemindersOpenFromHome() {
+        prepare(twoVehicles = false)
+        runBlocking {
+            repeat(24) { index ->
+                ledgerRepo.create(
+                    UUID.randomUUID(), index.toLong(),
+                    EntryInput(vehicleA.id, "other", "2026-03-21", 10_000L),
+                )
+            }
+        }
+        awaitTag("entryFab")
+        val fab = compose.onNodeWithTag("entryFab")
+        val dock = compose.onNodeWithTag("appBottomDock")
+        assertTrue(fab.fetchSemanticsNode().boundsInRoot.bottom <= dock.fetchSemanticsNode().boundsInRoot.top)
+        val shortcut = compose.onNodeWithTag("homeRemindersAction")
+        val rootCenter = compose.onNodeWithTag("homeScreen").fetchSemanticsNode().boundsInRoot.center.x
+        assertTrue(shortcut.fetchSemanticsNode().boundsInRoot.center.x < rootCenter)
+        compose.onNodeWithTag("dockTab:reminders").assertDoesNotExist()
+        shortcut.performClick()
+        awaitTag("remindersScreen")
+        compose.onNodeWithTag("remindersBack").performClick()
+
+        fun verifyScroll(tag: String) {
+            val content = compose.onNodeWithTag(tag)
+            for (direction in listOf(-1, 1)) {
+                compose.mainClock.autoAdvance = false
+                try {
+                    content.performTouchInput {
+                        down(center)
+                        moveBy(Offset(0f, height * 0.3f * direction))
+                    }
+                    compose.mainClock.advanceTimeBy(600)
+                    fab.assertDoesNotExist()
+                } finally {
+                    content.performTouchInput { cancel() }
+                    compose.mainClock.autoAdvance = true
+                }
+                compose.waitForIdle()
+                fab.assertIsDisplayed()
+            }
+        }
+
+        awaitTag("homeScreen")
+        verifyScroll("homeScreen")
+        compose.onNodeWithTag("dockTab:history").performClick()
+        awaitTag("ledgerHistoryList")
+        verifyScroll("ledgerHistoryList")
+        fab.performClick()
+        compose.onNodeWithTag("entrySelectorSheet").assertIsDisplayed()
+    }
+
+    @Test
     fun zeroVehiclesShowsSetupExperience() {
         prepare(seed = false)
         compose.waitUntil(5_000) { compose.onAllNodesWithText(context.getString(R.string.vehicle_empty)).fetchSemanticsNodes().isNotEmpty() }
@@ -187,7 +240,7 @@ class HomeScreenTest {
         prepare(seed = true, twoVehicles = false)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("homeScreen").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("homeScreen").assertIsDisplayed()
-        compose.onNodeWithText(vehicleA.displayLabel).assertIsDisplayed()
+        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(vehicleA.displayLabel)
         compose.onNodeWithText(context.getString(R.string.ledger_mileage_reference_empty)).assertIsDisplayed()
         compose.onNodeWithTag("entryFab").assertIsDisplayed()
         compose.onNodeWithTag("homeOpenHistory").performScrollTo().assertIsDisplayed()
@@ -236,15 +289,15 @@ class HomeScreenTest {
         compose.onNodeWithTag("selectorOption:fuel").performClick()
         assertEquals("fuel", ledgerVm.state.value.draft?.category?.key)
         compose.onNodeWithTag("ledgerVolume").assertIsDisplayed()
-        val amount = compose.onNodeWithTag("ledgerAmount").assertIsDisplayed()
-        amount.performTouchInput { click() }
+        val volume = compose.onNodeWithTag("ledgerVolume").assertIsDisplayed()
+        volume.performTouchInput { click() }
         compose.waitUntil(10_000) {
             compose.runOnIdle {
                 ViewCompat.getRootWindowInsets(checkNotNull(activity).window.decorView)
                     ?.isVisible(WindowInsetsCompat.Type.ime()) == true
             }
         }
-        amount.performTextReplacement("۰")
+        volume.performTextReplacement("۰")
         val save = compose.onNodeWithTag("ledgerSave").assertIsDisplayed()
         val width = checkNotNull(activity).resources.configuration.screenWidthDp
         val screenshot = File(checkNotNull(context.getExternalFilesDir(null)), "stage2-fuel-ime-${width}dp.png")
@@ -253,7 +306,7 @@ class HomeScreenTest {
         save.performTouchInput { click() }
         compose.runOnIdle {
             assertTrue(ledgerVm.state.value.fieldErrors.isNotEmpty())
-            assertEquals("۰", ledgerVm.state.value.draft?.amount)
+            assertEquals("۰", ledgerVm.state.value.draft?.volume)
         }
     }
 
@@ -324,8 +377,9 @@ class HomeScreenTest {
 
         compose.onNodeWithTag("entryFab").performClick()
         compose.onNodeWithTag("selectorOption:fuel").performClick()
-        compose.onNodeWithTag("ledgerAmount").performScrollTo().performTextReplacement("۱۵٬۰۰۰")
         compose.onNodeWithTag("ledgerVolume").performScrollTo().performTextReplacement("۳۰")
+        compose.onNodeWithTag("fuelPrice:custom").performScrollTo().performClick()
+        compose.onNodeWithTag("ledgerUnitPrice").performScrollTo().performTextReplacement("۵۰۰")
         if (compose.onAllNodesWithTag("ledgerMileage").fetchSemanticsNodes().isEmpty()) {
             compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo().performClick()
         }
@@ -470,8 +524,8 @@ class HomeScreenTest {
     }
 
     private fun openReminders() {
-        awaitTag("dockTab:reminders")
-        compose.onNodeWithTag("dockTab:reminders").performClick()
+        awaitTag("homeRemindersAction")
+        compose.onNodeWithTag("homeRemindersAction").performClick()
         awaitTag("remindersScreen")
     }
 

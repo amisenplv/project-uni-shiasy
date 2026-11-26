@@ -1,7 +1,12 @@
 package org.unishiasy.vehiclelog
 
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -10,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
@@ -21,6 +27,8 @@ import org.unishiasy.vehiclelog.ui.reminders.RemindersViewModel
 import org.unishiasy.vehiclelog.ui.reminders.ReminderNotificationOptions
 import org.unishiasy.vehiclelog.ui.settings.BackupSettingsViewModel
 import org.unishiasy.vehiclelog.ui.settings.CloudSettingsViewModel
+import org.unishiasy.vehiclelog.ui.theme.VehicleLogDarkColorScheme
+import org.unishiasy.vehiclelog.ui.theme.VehicleLogLightColorScheme
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.settings.ThemeMode
 import org.unishiasy.vehiclelog.ui.ledger.LedgerHost
@@ -100,13 +108,26 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val container = (application as VehicleLedgerApplication).container
+        var appliedDarkTheme = when (container.appearancePreferences.themeMode.value) {
+            ThemeMode.SYSTEM -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        }
+        val initialDarkTheme = appliedDarkTheme
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { initialDarkTheme },
+            navigationBarStyle = SystemBarStyle.auto(
+                VehicleLogLightColorScheme.background.toArgb(),
+                VehicleLogDarkColorScheme.background.toArgb(),
+            ) { initialDarkTheme },
+        )
+        applyWindowTheme(initialDarkTheme)
         val vehicles = vehicleViewModel
         val ledger = ledgerViewModel
         val home = homeViewModel
         val reminders = remindersViewModel
         val backupSettings = backupSettingsViewModel
-        val container = (application as VehicleLedgerApplication).container
         val cloudSettings = if (BuildConfig.LOCAL_CLOUD_ENABLED) cloudSettingsViewModel else null
         setContent {
             val themeMode by container.appearancePreferences.themeMode.collectAsState()
@@ -116,9 +137,9 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             SideEffect {
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
+                if (appliedDarkTheme != darkTheme) {
+                    applyWindowTheme(darkTheme)
+                    appliedDarkTheme = darkTheme
                 }
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -137,6 +158,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+    @Suppress("DEPRECATION")
+    private fun applyWindowTheme(darkTheme: Boolean) {
+        val scheme = if (darkTheme) VehicleLogDarkColorScheme else VehicleLogLightColorScheme
+        val canvas = scheme.background.toArgb()
+        window.setBackgroundDrawable(ColorDrawable(canvas))
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) window.navigationBarColor = canvas
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
         }
     }
 }

@@ -331,8 +331,12 @@ internal class LedgerViewModel(
         }
     }
 
-    fun changeCategory(category: EntryCategory) = change(setOf(EntryField.Amount, EntryField.Volume)) {
+    fun changeCategory(category: EntryCategory) = change(setOf(EntryField.Amount, EntryField.Volume, EntryField.UnitPrice)) {
         it.copy(category = category)
+    }
+
+    fun changePolicyReminder(enabled: Boolean) = change(setOf(EntryField.PolicyExpiry)) {
+        it.copy(policyReminder = enabled)
     }
 
     fun changeField(field: EntryField, value: String) = change(setOf(field)) {
@@ -340,11 +344,17 @@ internal class LedgerViewModel(
             EntryField.Amount -> it.copy(amount = value)
             EntryField.Date -> it.copy(date = value)
             EntryField.Volume -> it.copy(volume = value)
+            EntryField.UnitPrice -> it.copy(customFuelPrice = value)
             EntryField.Mileage -> it.copy(mileage = value)
             EntryField.Notes -> it.copy(notes = value)
             EntryField.StationName -> it.copy(stationName = value)
+            EntryField.Time -> it.copy(time = value)
+            EntryField.PolicyType -> it.copy(policyType = value)
+            EntryField.PolicyExpiry -> it.copy(policyExpiry = value)
         }
     }
+
+    fun selectFuelPrice(price: FuelPrice) = change(setOf(EntryField.UnitPrice)) { it.copy(fuelPrice = price) }
 
     fun changeFullTank(isFullTank: Boolean) = change(emptySet()) {
         it.copy(isFullTank = isFullTank)
@@ -361,7 +371,12 @@ internal class LedgerViewModel(
         val mileageChanged = EntryField.Mileage in fields || EntryField.Date in fields
         val clearsConflict = mileageChanged && current.result == EntrySaveResult.MileageConflict
         val changedDraft = transform(draft)
-        val remainingErrors = current.fieldErrors - fields
+        val remainingErrors = current.fieldErrors - fields -
+            if (EntryField.Volume in fields && current.fieldErrors[EntryField.UnitPrice] == R.string.ledger_fuel_total_invalid) {
+                setOf(EntryField.UnitPrice)
+            } else {
+                emptySet()
+            }
         setState(
             current.copy(
                 draft = changedDraft,
@@ -447,11 +462,19 @@ internal class LedgerViewModel(
         handle[KEY_DRAFT_DATE] = draft?.date
         handle[KEY_DRAFT_ORIGINAL_DATE] = draft?.originalGregorianDate
         handle[KEY_DRAFT_VOLUME] = draft?.volume
+        handle[KEY_ORIGINAL_FUEL_AMOUNT] = draft?.originalFuelAmountRials
+        handle[KEY_ORIGINAL_FUEL_VOLUME] = draft?.originalFuelVolumeMl
+        handle[KEY_FUEL_PRICE] = draft?.fuelPrice?.name
+        handle[KEY_CUSTOM_FUEL_PRICE] = draft?.customFuelPrice
         handle[KEY_DRAFT_MILEAGE] = draft?.mileage
         handle[KEY_DRAFT_ORIGINAL_MILEAGE] = draft?.originalMileage
         handle[KEY_DRAFT_OMIT_MILEAGE] = draft?.omitMileage
         handle[KEY_DRAFT_NOTES] = draft?.notes
         handle[KEY_DRAFT_STATION_NAME] = draft?.stationName
+        handle[KEY_DRAFT_TIME] = draft?.time
+        handle[KEY_POLICY_TYPE] = draft?.policyType
+        handle[KEY_POLICY_EXPIRY] = draft?.policyExpiry
+        handle[KEY_POLICY_REMINDER] = draft?.policyReminder
         handle[KEY_DRAFT_IS_FULL_TANK] = draft?.isFullTank
 
         val dashboard = state.dashboard
@@ -489,11 +512,19 @@ internal class LedgerViewModel(
         private const val KEY_DRAFT_AMOUNT = "ledger_vm_draft_amount"
         private const val KEY_DRAFT_DATE = "ledger_vm_draft_date"
         private const val KEY_DRAFT_ORIGINAL_DATE = "ledger_vm_draft_original_date"
+        private const val KEY_ORIGINAL_FUEL_AMOUNT = "ledger_vm_original_fuel_amount"
+        private const val KEY_ORIGINAL_FUEL_VOLUME = "ledger_vm_original_fuel_volume"
+        private const val KEY_FUEL_PRICE = "ledger_vm_fuel_price"
+        private const val KEY_CUSTOM_FUEL_PRICE = "ledger_vm_custom_fuel_price"
         private const val KEY_DRAFT_VOLUME = "ledger_vm_draft_volume"
         private const val KEY_DRAFT_MILEAGE = "ledger_vm_draft_mileage"
         private const val KEY_DRAFT_ORIGINAL_MILEAGE = "ledger_vm_draft_original_mileage"
         private const val KEY_DRAFT_OMIT_MILEAGE = "ledger_vm_draft_omit_mileage"
         private const val KEY_DRAFT_NOTES = "ledger_vm_draft_notes"
+        private const val KEY_POLICY_TYPE = "ledger_vm_policy_type"
+        private const val KEY_POLICY_EXPIRY = "ledger_vm_policy_expiry"
+        private const val KEY_POLICY_REMINDER = "ledger_vm_policy_reminder"
+        private const val KEY_DRAFT_TIME = "ledger_vm_draft_time"
         private const val KEY_DRAFT_STATION_NAME = "ledger_vm_draft_station_name"
         private const val KEY_DRAFT_IS_FULL_TANK = "ledger_vm_draft_is_full_tank"
 
@@ -545,11 +576,19 @@ internal class LedgerViewModel(
                         date = handle.get<String>(KEY_DRAFT_DATE).orEmpty(),
                         originalGregorianDate = handle.get<String>(KEY_DRAFT_ORIGINAL_DATE),
                         volume = handle.get<String>(KEY_DRAFT_VOLUME).orEmpty(),
+                        originalFuelAmountRials = handle.get<Long>(KEY_ORIGINAL_FUEL_AMOUNT),
+                        originalFuelVolumeMl = handle.get<Long>(KEY_ORIGINAL_FUEL_VOLUME),
+                        fuelPrice = FuelPrice.entries.firstOrNull { it.name == handle.get<String>(KEY_FUEL_PRICE) },
+                        customFuelPrice = handle.get<String>(KEY_CUSTOM_FUEL_PRICE).orEmpty(),
                         mileage = handle.get<String>(KEY_DRAFT_MILEAGE).orEmpty(),
                         originalMileage = handle.get<Long>(KEY_DRAFT_ORIGINAL_MILEAGE),
                         omitMileage = handle.get<Boolean>(KEY_DRAFT_OMIT_MILEAGE) == true,
                         notes = handle.get<String>(KEY_DRAFT_NOTES).orEmpty(),
                         stationName = handle.get<String>(KEY_DRAFT_STATION_NAME).orEmpty(),
+                        time = handle.get<String>(KEY_DRAFT_TIME).orEmpty(),
+                        policyType = handle.get<String>(KEY_POLICY_TYPE),
+                        policyExpiry = handle.get<String>(KEY_POLICY_EXPIRY).orEmpty(),
+                        policyReminder = handle.get<Boolean>(KEY_POLICY_REMINDER) ?: false,
                         isFullTank = handle.get<Boolean>(KEY_DRAFT_IS_FULL_TANK) == true,
                     )
                 } else null

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/farmoon_icon_background" />
+    <foreground android:drawable="@drawable/farmoon_icon_foreground" />
+    <monochrome android:drawable="@drawable/farmoon_icon_monochrome" />
+</adaptive-icon>

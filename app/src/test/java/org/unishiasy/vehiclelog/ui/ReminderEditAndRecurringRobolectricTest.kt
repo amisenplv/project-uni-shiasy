@@ -170,9 +170,9 @@ class ReminderEditAndRecurringRobolectricTest {
 
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
-            compose.onAllNodesWithTag("dockTab:reminders").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("homeRemindersAction").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("dockTab:reminders").performClick()
+        compose.onNodeWithTag("homeRemindersAction").performClick()
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
             reminderVm.state.value.list?.rows?.isNotEmpty() == true
@@ -217,9 +217,9 @@ class ReminderEditAndRecurringRobolectricTest {
 
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
-            compose.onAllNodesWithTag("dockTab:reminders").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("homeRemindersAction").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("dockTab:reminders").performClick()
+        compose.onNodeWithTag("homeRemindersAction").performClick()
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
             reminderVm.state.value.list != null

@@ -20,11 +20,15 @@ internal interface LedgerDao {
             entries.fuelVolumeMl,
             entries.station_name AS stationName,
             entries.is_full_tank AS isFullTank,
+            entries.occurredAtMinute,
+            entries.policyType,
+            entries.policyExpiresOn,
+            entries.policyReminder,
             odometer_readings.kilometers AS linkedOdometerKm
         FROM entries
         LEFT JOIN odometer_readings ON odometer_readings.entryId = entries.id
         WHERE entries.vehicleId = :vehicleId
-        ORDER BY entries.occurredOn DESC, entries.createdAtEpochMillis DESC, entries.id ASC
+        ORDER BY entries.occurredOn DESC, entries.occurredAtMinute DESC, entries.createdAtEpochMillis DESC, entries.id ASC
     """)
     fun observeHistoryForVehicle(vehicleId: String): Flow<List<HistoryEntry>>
 
@@ -49,7 +53,8 @@ internal interface LedgerDao {
     @Query("""
         UPDATE entries SET vehicleId = :vehicleId, category = :category, occurredOn = :occurredOn,
             notes = :notes, amountRials = :amountRials, fuelVolumeMl = :fuelVolumeMl,
-            station_name = :stationName, is_full_tank = :isFullTank
+            station_name = :stationName, is_full_tank = :isFullTank, occurredAtMinute = :occurredAtMinute,
+            policyType = :policyType, policyExpiresOn = :policyExpiresOn, policyReminder = :policyReminder
         WHERE id = :id
     """)
     suspend fun update(
@@ -62,6 +67,10 @@ internal interface LedgerDao {
         fuelVolumeMl: Long?,
         stationName: String? = null,
         isFullTank: Boolean = false,
+        occurredAtMinute: Int? = null,
+        policyType: String? = null,
+        policyExpiresOn: String? = null,
+        policyReminder: Boolean = false,
     ): Int
 
     @Query("DELETE FROM entries WHERE id = :id")

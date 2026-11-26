@@ -12,4 +12,8 @@ data class HistoryEntry(
     val linkedOdometerKm: Long?,
     val stationName: String? = null,
     val isFullTank: Boolean = false,
+    val occurredAtMinute: Int? = null,
+    val policyType: String? = null,
+    val policyExpiresOn: String? = null,
+    val policyReminder: Boolean = false,
 )

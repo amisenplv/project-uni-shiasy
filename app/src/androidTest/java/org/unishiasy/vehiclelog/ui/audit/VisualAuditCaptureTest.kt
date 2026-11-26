@@ -271,7 +271,7 @@ class VisualAuditCaptureTest {
         capture("05_quick_add_form")
 
         // 3. Quick Add with validation errors
-        compose.onNodeWithTag("ledgerAmount").performTextReplacement("invalid")
+        compose.onNodeWithTag("ledgerVolume").performTextReplacement("invalid")
         compose.onNodeWithTag("ledgerSave").performClick()
         capture("06_quick_add_validation_error")
 
@@ -301,7 +301,7 @@ class VisualAuditCaptureTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("سمند LX").fetchSemanticsNodes().isNotEmpty() }
 
         // 7. Open Reminders
-        compose.onNodeWithTag("dockTab:reminders").performClick()
+        compose.onNodeWithTag("homeRemindersAction").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(context.getString(R.string.reminders_title)).fetchSemanticsNodes().isNotEmpty() }
         capture("10_reminders_screen")
         compose.onNodeWithTag("remindersBack").performClick()
@@ -378,7 +378,7 @@ class VisualAuditCaptureTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("سمند LX").fetchSemanticsNodes().isNotEmpty() }
 
         // Reminders Dark
-        compose.onNodeWithTag("dockTab:reminders").performClick()
+        compose.onNodeWithTag("homeRemindersAction").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(context.getString(R.string.reminders_title)).fetchSemanticsNodes().isNotEmpty() }
         capture("dark_10_reminders_screen")
         compose.onNodeWithTag("remindersBack").performClick()

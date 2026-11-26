@@ -6,6 +6,14 @@ import org.junit.Test
 
 class MoneyTest {
     @Test
+    fun derivesPerLiterCostWithExistingRounding() {
+        assertEquals("۳٬۰۰۰", Money.formatFuelUnitCost(600_000, 20_000))
+        assertEquals("۲", Money.formatFuelUnitCost(25, 1_000))
+        assertEquals(null, Money.formatFuelUnitCost(100, 0))
+        assertEquals(null, Money.formatFuelUnitCost(null, 1_000))
+    }
+
+    @Test
     fun formatsExactDashboardTotalsIncludingZeroAndValuesBeyondLong() {
         assertEquals("۰", Money.formatTomanTotal(BigInteger.ZERO))
         assertEquals("۰٫۱", Money.formatTomanTotal(BigInteger.ONE))

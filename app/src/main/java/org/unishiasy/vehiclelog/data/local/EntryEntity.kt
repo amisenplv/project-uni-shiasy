@@ -29,4 +29,8 @@ data class EntryEntity(
     val fuelVolumeMl: Long?,
     @ColumnInfo(name = "station_name") val stationName: String? = null,
     @ColumnInfo(name = "is_full_tank", defaultValue = "0") val isFullTank: Boolean = false,
+    val occurredAtMinute: Int? = null,
+    val policyType: String? = null,
+    val policyExpiresOn: String? = null,
+    @ColumnInfo(defaultValue = "0") val policyReminder: Boolean = false,
 )

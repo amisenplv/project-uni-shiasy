@@ -39,7 +39,7 @@
     <string name="cloud_unconfirmed">نتیجهٔ ارسال هنوز تأیید نشده است. می‌توانید همان نسخه را دوباره ارسال کنید.</string>
     <string name="cloud_conflict">ارسال با نسخهٔ فعلی سرور سازگار نیست. پیش از ارسال تازه، نسخهٔ سرور را بررسی کنید.</string>
     <string name="cloud_invalid_snapshot">نسخهٔ پشتیبان پذیرفته نشد. داده‌ها و اندازهٔ نسخه را بررسی کنید.</string>
-    <string name="cloud_storage">ذخیره یا خواندن وضعیت پشتیبان ممکن نشد. دفتر خودرو همچنان در دسترس است.</string>
+    <string name="cloud_storage">ذخیره یا خواندن وضعیت پشتیبان ممکن نشد. فرمون همچنان در دسترس است.</string>
     <string name="cloud_uploaded">سرور دریافت پشتیبان را تأیید کرد.</string>
     <string name="cloud_recover_account">بازیابی حساب با کد</string>
     <string name="cloud_new_password">رمز عبور تازه</string>
@@ -55,6 +55,6 @@
     <string name="cloud_download_interrupted">دریافت پشتیبان کامل نشد. برای تلاش دوباره، نسخه را بررسی کنید.</string>
     <string name="cloud_download_large">اندازهٔ پشتیبان بیش از حد مجاز است.</string>
     <string name="cloud_restore_invalid">این نسخه معتبر یا سازگار نیست. داده‌ای از این نسخه بازیابی نشد.</string>
-    <string name="cloud_restored">پشتیبان در دفتر خودرو بازیابی شد.</string>
+    <string name="cloud_restored">پشتیبان در فرمون بازیابی شد.</string>
     <string name="cloud_restored_warning">داده‌ها بازیابی شدند، اما بررسی وضعیت بازیابی یا اعلان یادآورها کامل نشد.</string>
 </resources>

@@ -164,6 +164,16 @@ class TripCalculatorScreenTest {
     }
 
     @Test
+    fun rejectsNonFiniteInputsAndUnrepresentableResults() {
+        val trip = TripCalculatorState("100", "3000", "8")
+        assertEquals(true, trip.copy(ratePerLiterToman = "NaN").isRateInvalid)
+        assertEquals(true, trip.copy(ratePerLiterToman = "Infinity").isRateInvalid)
+        assertEquals(null, trip.copy(ratePerLiterToman = "Infinity").totalCostToman)
+        assertEquals(null, trip.copy(ratePerLiterToman = "1e20").totalCostToman)
+        assertEquals(null, trip.copy(distanceKm = "1e300", consumptionL100Km = "1e300").totalFuelLiters)
+    }
+
+    @Test
     fun normalizesPersianDigitsOnInput() {
         setTestContent {
             TripCalculatorScreen()

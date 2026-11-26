@@ -253,19 +253,20 @@ class LedgerScreenRobolectricTest {
 
         // Full tank switch should be present and toggleable
         val fullTankSwitch = compose.onNodeWithTag("ledgerFullTankSwitch")
-        fullTankSwitch.assertIsDisplayed()
+        fullTankSwitch.performScrollTo().assertIsDisplayed()
         fullTankSwitch.assertIsOff()
         fullTankSwitch.performClick()
         fullTankSwitch.assertIsOn()
 
         // Station name field should be present
-        val stationField = compose.onNodeWithTag("ledgerStationName")
+        val stationField = compose.onNodeWithTag("ledgerStationName").performScrollTo()
         stationField.assertIsDisplayed()
         stationField.performTextInput("پمپ بنزین آزادی")
 
         // Input required fields to save
-        compose.onNodeWithTag("ledgerAmount").performTextInput("120000")
-        compose.onNodeWithTag("ledgerVolume").performTextInput("40")
+        compose.onNodeWithTag("ledgerVolume").performScrollTo().performTextInput("40")
+        compose.onNodeWithTag("fuelPrice:custom").performScrollTo().performClick()
+        compose.onNodeWithTag("ledgerUnitPrice").performScrollTo().performTextInput("۳۰۰۰")
 
         // Save
         compose.onNodeWithTag("ledgerSave").performClick()

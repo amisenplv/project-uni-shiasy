@@ -1,6 +1,7 @@
 package org.unishiasy.vehiclelog.ui.home
 
 import android.content.Context
+import android.net.Uri
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -18,6 +19,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
@@ -25,6 +29,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.Room
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -38,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.unishiasy.vehiclelog.MainActivity
 import org.unishiasy.vehiclelog.data.LedgerRepository
@@ -146,8 +155,10 @@ class HomeScreenRobolectricTest {
 
         renderHomeScreen(state = state)
 
-        // Presence of vehicle selector header: پژو ۲۰۷ • ۶۱٬۶۴۱ کیلومتر
-        compose.onNodeWithText("پژو ۲۰۷ • ۶۱٬۶۴۱ کیلومتر").assertIsDisplayed()
+        compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextContains(testVehicle.displayLabel)
+        compose.onNodeWithTag("homeMileageValue", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextContains("۶۱٬۶۴۱", substring = true)
         compose.onNodeWithTag("homeSelectedVehicleCard").assertIsDisplayed()
         compose.onNodeWithTag("homeOpenVehicleSwitcher").assertIsDisplayed()
     }
@@ -274,6 +285,56 @@ class HomeScreenRobolectricTest {
     }
 
     @Test
+    fun topBarPhotoFollowsSelectedVehicleAndFallsBackWhenUnavailable() {
+        val localPhoto = Uri.parse("content://vehicle-test/available")
+        val imageBytes = ByteArrayOutputStream().also { output ->
+            ImageIO.write(BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", output)
+        }.toByteArray()
+        shadowOf(context.contentResolver).registerInputStreamSupplier(localPhoto) {
+            ByteArrayInputStream(imageBytes)
+        }
+        val unavailablePhoto = Uri.parse("content://vehicle-test/unavailable")
+        shadowOf(context.contentResolver).registerInputStreamSupplier(unavailablePhoto) {
+            throw SecurityException("Photo access revoked")
+        }
+        val first = testVehicle.copy(id = "vehicle-a", photoUri = localPhoto.toString())
+        val second = testVehicle.copy(
+            id = "vehicle-b", displayLabel = "پراید", photoUri = unavailablePhoto.toString(),
+        )
+        runBlocking {
+            database.vehicleDao().insert(first)
+            database.vehicleDao().insert(second)
+        }
+        renderHomeScreen()
+
+        fun awaitTag(tag: String) {
+            compose.waitUntil(tag, 5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        }
+        fun select(expected: VehicleEntity) {
+            compose.onNodeWithTag("homeOpenVehicleSwitcher").performClick()
+            val tag = "switchVehicle:${expected.id}"
+            awaitTag(tag)
+            compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick) { it() }
+            compose.waitUntil(expected.id, 5_000) {
+                homeVm.state.value.selectedVehicle?.id == expected.id
+            }
+        }
+        awaitTag("vehicleTopBarPhoto")
+        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(first.displayLabel)
+        compose.onNodeWithTag("vehicleTopBarPhoto").assertIsDisplayed()
+
+        select(second)
+        awaitTag("vehicleTopBarFallback")
+        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(second.displayLabel)
+        compose.onNodeWithTag("vehicleTopBarFallback").assertIsDisplayed()
+        compose.onNodeWithTag("vehicleTopBarPhoto").assertDoesNotExist()
+
+        select(first)
+        awaitTag("vehicleTopBarPhoto")
+        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(first.displayLabel)
+    }
+
+    @Test
     fun longVehicleNamesDifferingAtEndRemainIdentifiableAtNarrowWidth() {
         val vehicle1 = VehicleEntity(
             id = "vehicle-206-1388",
@@ -312,10 +373,16 @@ class HomeScreenRobolectricTest {
         compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("پژو ۲۰۶ تیپ ۲ سفید مدل ۱۳۸۸")
-        compose.onNodeWithTag("homeVehicleHeaderSummary", useUnmergedTree = true)
+        compose.onNodeWithTag("homeMileageValue", useUnmergedTree = true)
             .assertIsDisplayed()
-            .assertTextContains("پژو ۲۰۶ تیپ ۲ سفید مدل ۱۳۸۸", substring = true)
-            .assertTextContains("۱۲۳٬۴۵۶ کیلومتر", substring = true)
+            .assertTextContains("۱۲۳٬۴۵۶", substring = true)
+            .assertTextContains("کیلومتر", substring = true)
+
+        val nameLayout = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(nameLayout) }
+        val layout = nameLayout.single()
+        assertTrue("Vehicle name overflow at ${layout.size}: ${layout.lineCount} lines", !layout.hasVisualOverflow)
 
         // 2. Assert that the switch indicator is displayed
         compose.onNodeWithTag("homeVehicleSwitchIndicator", useUnmergedTree = true)
@@ -341,10 +408,10 @@ class HomeScreenRobolectricTest {
         compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("پژو ۲۰۶ تیپ ۲ سفید مدل ۱۳۹۰")
-        compose.onNodeWithTag("homeVehicleHeaderSummary", useUnmergedTree = true)
+        compose.onNodeWithTag("homeMileageValue", useUnmergedTree = true)
             .assertIsDisplayed()
-            .assertTextContains("پژو ۲۰۶ تیپ ۲ سفید مدل ۱۳۹۰", substring = true)
-            .assertTextContains("۱۲۳٬۴۵۶ کیلومتر", substring = true)
+            .assertTextContains("۱۲۳٬۴۵۶", substring = true)
+            .assertTextContains("کیلومتر", substring = true)
         compose.onNodeWithTag("homeEditVehicle:${vehicle2.id}")
             .assertIsDisplayed()
             .assertWidthIsAtLeast(48.dp)

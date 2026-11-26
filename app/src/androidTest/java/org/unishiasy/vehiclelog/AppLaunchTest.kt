@@ -35,7 +35,7 @@ class AppLaunchTest {
             launchResult.lineSequence().any { it.trim() == "Status: ok" },
         )
 
-        val title = compose.onNodeWithText("دفتر خودرو")
+        val title = compose.onNodeWithText("فرمون")
         title.assertIsDisplayed()
         compose.onNodeWithText("مدیریت هزینه‌ها و سرویس‌های خودرو").assertIsDisplayed()
 

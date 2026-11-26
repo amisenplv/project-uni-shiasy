@@ -6,11 +6,15 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,12 +33,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -57,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -78,25 +88,26 @@ import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.ui.theme.ButtonShape
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.SheetShape
+import org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto
 import org.unishiasy.vehiclelog.ui.vehicle.toPersianYear
 
 enum class MainTab {
     HOME,
     HISTORY,
-    REMINDERS,
     TOOLS;
 }
 
 /** Main destinations. Screen actions use the Scaffold FAB slot. */
 @Composable
 fun AppBottomDock(
-    activeTab: MainTab,
+    activeTab: MainTab?,
     onSelectTab: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
             .testTag("appBottomDock")
+            .navigationBarsPadding()
             .fillMaxWidth()
             .padding(bottom = 12.dp),
         contentAlignment = Alignment.Center,
@@ -110,11 +121,11 @@ fun AppBottomDock(
 
 /**
  * Floating rounded pill navigation dock (32dp rounded corner, elevated surface,
- * lavender active pill indicator, Persian labels and Material icons).
+ * selected pill indicator, Persian labels and Material icons).
  */
 @Composable
 fun FloatingBottomDock(
-    selectedTab: MainTab,
+    selectedTab: MainTab?,
     onTabSelected: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -138,7 +149,6 @@ fun FloatingBottomDock(
                 val (labelRes, iconRes) = when (tab) {
                     MainTab.HOME -> R.string.dock_home to R.drawable.ic_home
                     MainTab.HISTORY -> R.string.dock_history to R.drawable.ic_book
-                    MainTab.REMINDERS -> R.string.dock_reminders to R.drawable.ic_bell
                     MainTab.TOOLS -> R.string.dock_tools to R.drawable.ic_tool
                 }
                 val label = stringResource(labelRes)
@@ -327,6 +337,7 @@ internal fun LedgerTopBar(
     backModifier: Modifier = Modifier,
     subtitle: String? = null,
     subtitleModifier: Modifier = Modifier,
+    subtitleVehicle: VehicleEntity? = null,
     compact: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -340,15 +351,39 @@ internal fun LedgerTopBar(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        modifier = subtitleModifier,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                val subtitleText = subtitleVehicle?.displayLabel ?: subtitle
+                if (subtitleText != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (subtitleVehicle != null) {
+                            val photo = rememberVehiclePhoto(subtitleVehicle.photoUri, maxDimension = 128)
+                            if (photo == null) {
+                                CircularIconBadge(
+                                    painter = painterResource(R.drawable.ic_car),
+                                    backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp).testTag("vehicleTopBarFallback"),
+                                )
+                            } else {
+                                Image(
+                                    bitmap = photo,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(24.dp).clip(CircleShape).testTag("vehicleTopBarPhoto"),
+                                )
+                            }
+                        }
+                        Text(
+                            text = subtitleText,
+                            modifier = subtitleModifier,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         },
@@ -609,6 +644,47 @@ internal fun LedgerFab(
     )
 }
 
+@Composable
+internal fun LedgerFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = FilterChipDefaults.shape,
+    colors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
+) {
+    val scheme = MaterialTheme.colorScheme
+    val border = when {
+        !enabled -> BorderStroke(1.dp, scheme.onSurface.copy(alpha = 0.12f))
+        selected -> BorderStroke(2.dp, scheme.primary)
+        else -> BorderStroke(1.dp, scheme.outline)
+    }
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        modifier = modifier,
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        border = border,
+    )
+}
+
+@Composable
+internal fun NewEntryFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.dock_new_entry)
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = label },
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) {
+        Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EntrySelectorSheet(
@@ -616,6 +692,7 @@ fun EntrySelectorSheet(
     onDismiss: () -> Unit,
     onSelectFuel: () -> Unit,
     onSelectExpense: () -> Unit,
+    onSelectInsurance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -650,6 +727,7 @@ fun EntrySelectorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -682,6 +760,14 @@ fun EntrySelectorSheet(
                 enabled = !selecting,
                 onClick = { select(onSelectExpense) },
                 testTag = "selectorOption:expense",
+            )
+            SelectorOptionRow(
+                title = stringResource(R.string.ledger_register_insurance),
+                iconRes = R.drawable.ic_bell,
+                detail = stringResource(R.string.ledger_policy_options),
+                enabled = !selecting,
+                onClick = { select(onSelectInsurance) },
+                testTag = "selectorOption:insurance",
             )
 
         }

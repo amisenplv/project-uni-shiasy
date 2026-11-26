@@ -30,7 +30,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -75,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.UUID
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
 import org.unishiasy.vehiclelog.data.ReminderState
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
@@ -205,7 +205,7 @@ internal fun RemindersScreen(
         topBar = {
             LedgerTopBar(
                 title = stringResource(R.string.reminders_title),
-                subtitle = vehicle.displayLabel,
+                subtitleVehicle = vehicle,
                 onBack = viewModel::back,
                 backEnabled = !state.writing,
                 backModifier = Modifier.testTag("remindersBack"),
@@ -243,9 +243,13 @@ internal fun RemindersScreen(
                 .padding(paddingValues)
                 .consumeWindowInsets(paddingValues)
                 .imePadding()
-                .padding(bottom = if (showReminderFab) LedgerFabContentClearance else 0.dp)
                 .testTag("remindersScreen"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = 32.dp + if (showReminderFab) LedgerFabContentClearance else 0.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
 
@@ -467,7 +471,7 @@ private fun ReminderForm(
                         for (type in ReminderThreshold.entries) {
                             val isDate = type == ReminderThreshold.Date
                             val isSelected = draft.threshold == type
-                            FilterChip(
+                            LedgerFilterChip(
                                 selected = isSelected,
                                 onClick = { viewModel.edit { it.copy(threshold = type) } },
                                 modifier = Modifier
@@ -501,7 +505,7 @@ private fun ReminderForm(
                         for (type in ReminderThreshold.entries) {
                             val isDate = type == ReminderThreshold.Date
                             val isSelected = draft.threshold == type
-                            FilterChip(
+                            LedgerFilterChip(
                                 selected = isSelected,
                                 onClick = { viewModel.edit { it.copy(threshold = type) } },
                                 modifier = Modifier
@@ -593,7 +597,7 @@ private fun ReminderForm(
                         val targetGregorian = JalaliDates.addMonths(baseDateStr, months)
                         val targetJalali = targetGregorian?.let(JalaliDates::formatJalaliInput)
                         if (targetJalali != null) {
-                            FilterChip(
+                            LedgerFilterChip(
                                 selected = draft.date.trim() == targetJalali,
                                 onClick = { viewModel.edit { it.copy(date = targetJalali) } },
                                 enabled = enabled,
@@ -795,13 +799,26 @@ private fun ReminderCard(
         else -> R.string.reminder_status_canceled
     }
 
+    val completed = reminder.state == ReminderState.Completed.key
+    val statusSurface = when {
+        due -> semanticColors.dueSurface
+        active -> semanticColors.warningSurface
+        completed -> semanticColors.successSurface
+        else -> semanticColors.wash
+    }
+    val statusInk = when {
+        due -> semanticColors.onDue
+        active -> semanticColors.onWarning
+        completed -> semanticColors.onSuccess
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     val containerColor = when {
-        due -> semanticColors.warningSurface
+        due -> semanticColors.dueSurface
         active -> MaterialTheme.colorScheme.surface
         else -> semanticColors.wash
     }
     val borderColor = when {
-        due -> semanticColors.warningEdge
+        due -> semanticColors.dueEdge
         else -> MaterialTheme.colorScheme.outlineVariant
     }
 
@@ -826,17 +843,17 @@ private fun ReminderCard(
                     reminder.title,
                     modifier = Modifier.padding(end = 12.dp),
                     style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.ContentOrRtl),
-                    color = if (due) semanticColors.onWarning else MaterialTheme.colorScheme.onSurface,
+                    color = if (due) semanticColors.onDue else MaterialTheme.colorScheme.onSurface,
                 )
                 Surface(
                     shape = VehicleLogShapes.small,
-                    color = if (due) semanticColors.warningEdge.copy(alpha = 0.2f) else semanticColors.wash,
+                    color = statusSurface,
                 ) {
                     Text(
                         stringResource(statusText),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (due) semanticColors.onWarning else MaterialTheme.colorScheme.onSurface,
+                        color = statusInk,
                     )
                 }
             }

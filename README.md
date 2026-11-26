@@ -1,6 +1,6 @@
-# Vehicle Ledger · دفتر خودرو
+# Vehicle Ledger · فرمون
 
-دفتر خودرو برنامه‌ای فارسی و آفلاین برای ثبت هزینه‌ها، سرویس‌ها و کارکرد خودرو است.
+فرمون برنامه‌ای فارسی و آفلاین برای ثبت هزینه‌ها، سرویس‌ها و کارکرد خودرو است.
 
 Vehicle Ledger is a Persian-first Android app for drivers in Iran. It keeps vehicle records, fuel and service expenses, odometer readings, Jalali monthly reports, and reminders on the device. The app supports manual backup to a JSON file and transactional restore into an empty ledger.
 

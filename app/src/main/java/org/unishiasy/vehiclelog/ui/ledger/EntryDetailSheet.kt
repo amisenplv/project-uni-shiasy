@@ -157,16 +157,36 @@ internal fun EntryDetailSheet(
 
             val dateStr = JalaliDates.formatGregorian(entry.occurredOn) ?: entry.occurredOn.withPersianDigits()
             DetailFieldRow(
-                label = stringResource(R.string.detail_date_label),
+                label = stringResource(if (entry.policyType != null) R.string.ledger_policy_issue_date else R.string.detail_date_label),
                 value = dateStr,
             )
 
+            entry.policyType?.let { type ->
+                val typeLabel = if (type == "body") R.string.ledger_policy_body else R.string.ledger_policy_third_party
+                DetailFieldRow(stringResource(R.string.ledger_policy_options), stringResource(typeLabel))
+                entry.policyExpiresOn?.let { expiry ->
+                    DetailFieldRow(
+                        stringResource(R.string.ledger_policy_expiry),
+                        JalaliDates.formatGregorian(expiry) ?: expiry.withPersianDigits(),
+                    )
+                }
+            }
+            formatEntryTime(entry.occurredAtMinute)?.let { time ->
+                DetailFieldRow(stringResource(R.string.ledger_time), "\u2066$time\u2069")
+            }
             entry.fuelVolumeMl?.let { volumeMl ->
                 val liters = BigDecimal.valueOf(volumeMl, 3).stripTrailingZeros().toPlainString()
                     .replace('.', '٫').withPersianDigits()
                 DetailFieldRow(
                     label = stringResource(R.string.ledger_volume),
                     value = stringResource(R.string.ledger_liters, "\u2066$liters\u2069"),
+                )
+            }
+
+            Money.formatFuelUnitCost(entry.amountRials, entry.fuelVolumeMl)?.let { cost ->
+                DetailFieldRow(
+                    label = stringResource(R.string.ledger_fuel_unit_cost),
+                    value = stringResource(R.string.dashboard_toman, cost),
                 )
             }
 

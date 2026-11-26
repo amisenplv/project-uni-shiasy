@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the Compose canvas before the app can read its appearance preference. -->
+    <color name="farmoon_startup_background">#101412</color>
+    <style name="Theme.Farmoon.Base" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/farmoon_startup_background</item>
+        <item name="android:statusBarColor">@color/farmoon_startup_background</item>
+        <item name="android:navigationBarColor">@color/farmoon_startup_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.Farmoon" parent="Theme.Farmoon.Base" />
+</resources>

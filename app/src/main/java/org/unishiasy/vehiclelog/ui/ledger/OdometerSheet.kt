@@ -21,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.withPersianDigits
@@ -239,7 +239,7 @@ internal fun OdometerSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (todayJalali != null) {
-                        FilterChip(
+                        LedgerFilterChip(
                             selected = draft.date.trim() == todayJalali,
                             onClick = { onDateChange(todayJalali) },
                             enabled = !draft.saving,
@@ -249,7 +249,7 @@ internal fun OdometerSheet(
                         )
                     }
                     if (yesterdayJalali != null) {
-                        FilterChip(
+                        LedgerFilterChip(
                             selected = draft.date.trim() == yesterdayJalali,
                             onClick = { onDateChange(yesterdayJalali) },
                             enabled = !draft.saving,
