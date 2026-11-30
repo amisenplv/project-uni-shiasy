@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -181,10 +184,16 @@ internal fun HomeScreen(
         floatingActionButtonPosition = FabPosition.End,
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
+        val layoutDirection = LocalLayoutDirection.current
+        // Let content scroll behind the floating dock while keeping the final row clear of its controls.
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(
+                    start = paddingValues.calculateStartPadding(layoutDirection),
+                    top = paddingValues.calculateTopPadding(),
+                    end = paddingValues.calculateEndPadding(layoutDirection),
+                )
                 .consumeWindowInsets(paddingValues)
                 .imePadding()
                 .testTag("homeScreen")
@@ -193,7 +202,8 @@ internal fun HomeScreen(
                     start = 16.dp,
                     top = 16.dp,
                     end = 16.dp,
-                    bottom = 16.dp + if (selectedVehicle != null) LedgerFabContentClearance else 0.dp,
+                    bottom = paddingValues.calculateBottomPadding() + 16.dp +
+                        if (selectedVehicle != null) LedgerFabContentClearance else 0.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

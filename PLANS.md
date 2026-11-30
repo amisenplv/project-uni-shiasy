@@ -1394,6 +1394,22 @@ Home now identifies the selected vehicle once, with its image, odometer, and swi
 - **PASS · Manual emulator.** On Android API 37, registered a sample odometer reading and confirmed the display of ۸۶٬۴۲۰ km in the [dark Home](build/farmoon-home-approved/home-dark.png). Opened the monthly report from its card and inspected [light Home at 320dp and 150% text](build/farmoon-home-approved/home-light-320dp-150.png). Physical Android was not used for this pass.
 - **Local debug artifact.** The validation APK used the local 0.4.0 metadata. [Farmoon 0.4.0 (6)](build/farmoon-home-approved/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `8a0f845732e16cfd08a6806496403d26b3e49ca2e888a86de5cbb451333f5d3a`.
 
+### Home content around the floating dock · 2026-11-30
+
+Home now applies Scaffold's bottom clearance inside the scrolling content. The viewport extends behind the floating dock while the final record or backup card can scroll above it and the FAB. The dock and FAB retain their existing placement and appearance.
+
+- **PASS · Host.** JBR 25 built `:app:assembleDebug`. The final focused JVM run passed all 23 Home, dock, and journey tests. The regression checks that the Home viewport extends through the dock and that the last entry scrolls clear and can be tapped.
+- **PASS · Manual emulator.** On Android API 37 at 1080×1850 in dark mode, saved a sample cost, opened Home, and observed [content continuing beside the dock](build/farmoon-home-dock-fix/home-at-dock.png). At the end of the scroll, the [whole backup card and both actions appeared above the FAB](build/farmoon-home-dock-fix/home-scroll-end.png). Physical Android was not used in this pass.
+- **Debug artifact.** [Farmoon 0.4.0 (6)](build/farmoon-home-dock-fix/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `cd30a79783718fd820f24117ddf4f40fa17d7ec07d447c6ca6af311958661871`.
+
+### Expenses content around the floating dock · 2026-11-30
+
+The expenses list now applies the Scaffold bottom clearance as scrollable content padding. Rows extend beside the floating dock and the oldest entry can scroll clear of both the dock and the FAB.
+
+- **PASS · Host.** JBR 25 built `:app:assembleDebug` and passed all 22 selected ledger, dock, and journey tests. The regression checks that the viewport reaches through the dock and that the oldest row clears the FAB. History assertions wait for the asynchronously loaded row.
+- **PASS · Emulator.** On Android API 37 in dark mode, 28 synthetic entries continued [alongside the floating dock](build/farmoon-expenses-dock-fix/expenses-at-dock.png). The [oldest entry was fully visible above the FAB](build/farmoon-expenses-dock-fix/expenses-scroll-end.png), and tapping it opened its details. Physical Android was not used for this pass.
+- **Debug artifact.** [Farmoon 0.4.0 (6)](build/farmoon-expenses-dock-fix/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `ffc7b5309a861be00bd909630216f7433a180110609f7cb7573c47b73ed219ce`.
+
 ## M5. Optional cloud snapshot recovery
 
 **Status as of 2026-11-16: M5 DEVELOPMENT COMPLETE FOR ISOLATED LOCAL TESTING.** M5.0–M5.4 are complete for the approved synthetic scope. The Android cloud flow is opt-in debug only and uses a loopback backend. Option A approval covers the limited-pilot design. External staging remains unapproved and unverified, a real-data pilot remains unauthorized and unverified, and public release readiness remains unestablished. The separate M4 physical release gate remains **DEFERRED / NOT VERIFIED** and open. **Provisional effort:** 13–20 days under the baseline estimate. Re-estimate if client-side encryption is approved.

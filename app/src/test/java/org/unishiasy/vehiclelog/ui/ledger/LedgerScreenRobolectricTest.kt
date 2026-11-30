@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -171,8 +172,11 @@ class LedgerScreenRobolectricTest {
         ledgerVm.openVehicle(testVehicle)
         renderLedgerHost()
 
-        // Check category label inside card
-        compose.onNodeWithTag("ledgerRecent:$entryId").assertTextContains("سوخت")
+        val entryTag = "ledgerRecent:$entryId"
+        compose.waitUntil(entryTag, 5_000) {
+            compose.onAllNodesWithTag(entryTag).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(entryTag).assertTextContains("سوخت")
 
         // Check amount inside card
         compose.onNodeWithTag("ledgerRecent:$entryId").assertIsDisplayed().assertTextContains("۱۲۰٬۰۰۰ تومان")
@@ -232,8 +236,9 @@ class LedgerScreenRobolectricTest {
         ledgerVm.openVehicle(testVehicle)
         renderLedgerHost()
 
-        // Click card to inspect
-        compose.onNodeWithTag("ledgerRecent:$entryId").performClick()
+        val entryTag = "ledgerRecent:$entryId"
+        compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag(entryTag))
+        compose.onNodeWithTag(entryTag, useUnmergedTree = true).assertIsDisplayed().performClick()
         compose.waitForIdle()
 
         // Detail sheet should be shown

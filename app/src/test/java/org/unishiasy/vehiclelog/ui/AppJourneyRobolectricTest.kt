@@ -194,7 +194,8 @@ class AppJourneyRobolectricTest {
         }
 
         val home = compose.onNodeWithTag("homeScreen")
-        assertTrue(home.fetchSemanticsNode().boundsInRoot.bottom > fab.fetchSemanticsNode().boundsInRoot.bottom)
+        val floatingDock = compose.onNodeWithTag("floatingBottomDock")
+        assertTrue(home.fetchSemanticsNode().boundsInRoot.bottom >= floatingDock.fetchSemanticsNode().boundsInRoot.bottom)
         verifyDuringScroll("homeScreen")
         home.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
         compose.waitForIdle()
@@ -205,8 +206,8 @@ class AppJourneyRobolectricTest {
             compose.onAllNodesWithTag("ledgerHistoryList").fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(
-            compose.onNodeWithTag("ledgerHistoryList").fetchSemanticsNode().boundsInRoot.bottom >
-                fab.fetchSemanticsNode().boundsInRoot.bottom,
+            compose.onNodeWithTag("ledgerHistoryList").fetchSemanticsNode().boundsInRoot.bottom >=
+                floatingDock.fetchSemanticsNode().boundsInRoot.bottom,
         )
         verifyDuringScroll("ledgerHistoryList")
         compose.onNodeWithTag("ledgerHistoryList").performSemanticsAction(SemanticsActions.ScrollBy) {
@@ -470,8 +471,12 @@ class AppJourneyRobolectricTest {
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("homeRecent:$entryId").fetchSemanticsNodes().isNotEmpty() }
 
-        // Direct click on Home recent entry opens read-only EntryDetailSheet, then Edit enters form
-        compose.onNodeWithTag("homeRecent:$entryId").performScrollTo().performClick()
+        // Scroll the last entry above the floating navigation and FAB before tapping it.
+        compose.onNodeWithTag("homeScreen").performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, 10_000f)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("homeRecent:$entryId").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             compose.onAllNodesWithTag("entryDetailEdit").fetchSemanticsNodes().isNotEmpty()

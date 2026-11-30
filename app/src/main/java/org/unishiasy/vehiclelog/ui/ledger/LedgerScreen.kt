@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -75,6 +77,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -439,14 +442,17 @@ private fun HistoryView(
         floatingActionButtonPosition = FabPosition.End,
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
+        val layoutDirection = LocalLayoutDirection.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(
+                    start = paddingValues.calculateStartPadding(layoutDirection),
+                    top = paddingValues.calculateTopPadding(),
+                    end = paddingValues.calculateEndPadding(layoutDirection),
+                )
                 .consumeWindowInsets(paddingValues),
         ) {
-
-
             TextButton(
                 onClick = ledger::openDashboard,
                 enabled = !state.openingEntry && !state.deleting,
@@ -550,7 +556,10 @@ private fun HistoryView(
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)
                     .testTag("ledgerHistoryList"),
-                contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp + LedgerFabContentClearance),
+                contentPadding = PaddingValues(
+                    top = 16.dp,
+                    bottom = paddingValues.calculateBottomPadding() + 16.dp + LedgerFabContentClearance,
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { ResultMessage(state.result, isDelete = state.lastActionWasDelete) }
