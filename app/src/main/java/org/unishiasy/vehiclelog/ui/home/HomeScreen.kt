@@ -1,10 +1,9 @@
 package org.unishiasy.vehiclelog.ui.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,18 +11,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.HorizontalDivider
@@ -48,18 +43,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.text.style.TextOverflow
 import java.math.BigInteger
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -77,14 +73,12 @@ import org.unishiasy.vehiclelog.ui.components.CircularIconBadge
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.LedgerSettingsAction
-import org.unishiasy.vehiclelog.ui.components.MetricCard
 import org.unishiasy.vehiclelog.ui.components.NoticeBanner
 import org.unishiasy.vehiclelog.ui.components.NoticeTone
-import org.unishiasy.vehiclelog.ui.components.StatusPill
 import org.unishiasy.vehiclelog.ui.components.VehicleSwitcherSheet
 import org.unishiasy.vehiclelog.ui.ledger.formatEntryDate
 import org.unishiasy.vehiclelog.ui.ledger.OdometerSheet
-import org.unishiasy.vehiclelog.ui.reminders.ReminderThresholdText
+import org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
@@ -99,7 +93,6 @@ internal fun HomeScreen(
     onEditVehicle: (VehicleEntity) -> Unit,
     onOpenReminders: ((VehicleEntity) -> Unit)? = null,
     dueReminders: List<ReminderEntity>? = null,
-    upcomingReminder: ReminderEntity? = null,
     remindersFailed: Boolean = false,
     onRetryReminders: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
@@ -166,8 +159,6 @@ internal fun HomeScreen(
         topBar = {
             LedgerTopBar(
                 title = stringResource(R.string.app_name),
-                subtitleVehicle = selectedVehicle,
-                subtitleModifier = Modifier.testTag("homeTopBarVehicle"),
             ) {
                 if (onOpenSettings != null) LedgerSettingsAction(onOpenSettings)
                 if (selectedVehicle != null && onOpenReminders != null) {
@@ -196,191 +187,89 @@ internal fun HomeScreen(
                 .padding(paddingValues)
                 .consumeWindowInsets(paddingValues)
                 .imePadding()
-                .padding(bottom = if (selectedVehicle != null) LedgerFabContentClearance + 16.dp else 0.dp)
+                .testTag("homeScreen")
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .testTag("homeScreen"),
+                .padding(
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
+                    bottom = 16.dp + if (selectedVehicle != null) LedgerFabContentClearance else 0.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
 
             if (selectedVehicle != null) {
-                // Active Reminders / Alerts Section
+                val mileage = state.selectedVehicleMileage
+                HomeVehicleCard(
+                    vehicle = selectedVehicle,
+                    mileage = if (mileage == null) {
+                        stringResource(R.string.ledger_mileage_reference_empty)
+                    } else {
+                        stringResource(R.string.ledger_kilometers, "\u2066${mileage.toPersianGroupedDigits()}\u2069")
+                    },
+                    onSwitch = { showVehicleSwitcher = true },
+                    onEdit = { onEditVehicle(selectedVehicle) },
+                    onRecordMileage = viewModel::openOdometerSheet,
+                )
+
                 val dueReminder = dueReminders?.firstOrNull()
-                (dueReminder ?: upcomingReminder)?.let { due ->
-                    val isDue = dueReminder != null
-                    val statusSurface = if (isDue) semanticColors.dueSurface else semanticColors.warningSurface
-                    val statusInk = if (isDue) semanticColors.onDue else semanticColors.onWarning
-                    val statusEdge = if (isDue) semanticColors.dueEdge else semanticColors.warningEdge
+                if (dueReminder != null && onOpenReminders != null) {
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenReminders?.invoke(selectedVehicle) }
-                            .testTag("homeDue:${due.id}"),
+                        onClick = { onOpenReminders(selectedVehicle) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("homeDue:${dueReminder.id}"),
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, if (isDue) statusEdge else MaterialTheme.colorScheme.outlineVariant),
+                        color = semanticColors.warningSurface,
+                        border = BorderStroke(1.dp, semanticColors.warningEdge),
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            CircularIconBadge(
-                                icon = ImageVector.vectorResource(R.drawable.ic_bell),
-                                backgroundColor = statusSurface,
-                                iconColor = statusInk,
-                                modifier = Modifier.size(40.dp),
+                            Icon(
+                                painterResource(R.drawable.ic_bell),
+                                contentDescription = null,
+                                tint = semanticColors.onWarning,
+                                modifier = Modifier.size(22.dp),
                             )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = due.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    StatusPill(
-                                        text = stringResource(if (isDue) R.string.reminder_status_due else R.string.reminder_status_pending),
-                                        containerColor = statusSurface,
-                                        contentColor = statusInk,
-                                        modifier = Modifier.testTag("homeReminderStatusPill"),
-                                    )
-                                }
-                                ReminderThresholdText(due)
+                            Column(Modifier.weight(1f)) {
+                                Text(dueReminder.title, style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = stringResource(R.string.home_view_reminders),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    stringResource(R.string.reminder_status_due),
+                                    color = semanticColors.onWarning,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.testTag("homeReminderStatusPill"),
                                 )
                             }
+                            Icon(
+                                painterResource(R.drawable.ic_chevron_end),
+                                contentDescription = null,
+                                tint = semanticColors.onWarning,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 }
 
-                val mileage = state.selectedVehicleMileage
-                val mileageFormatted = if (mileage == null) {
-                    stringResource(R.string.ledger_mileage_reference_empty)
-                } else {
-                    stringResource(R.string.ledger_kilometers, "\u2066${mileage.toPersianGroupedDigits()}\u2069")
+                val report = monthlyReport?.takeIf { it.first == selectedVehicle.id }?.second
+                val displayedMonth = month
+                val currentMonthTotal = displayedMonth?.let { current ->
+                    report?.months?.firstOrNull { it.month == current }?.totals?.totalRials
                 }
-                // Top Vehicle Selector Header Card
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("homeSelectedVehicleCard"),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable(onClickLabel = stringResource(R.string.vehicle_select_title)) {
-                                        showVehicleSwitcher = true
-                                    }
-                                    .testTag("homeOpenVehicleSwitcher"),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = selectedVehicle.displayLabel,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        textDirection = TextDirection.ContentOrRtl,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f).testTag("homeSelectedVehicleName"),
-                                )
-                                Text(
-                                    text = "⌄",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier
-                                        .sizeIn(minWidth = 20.dp, minHeight = 20.dp)
-                                        .testTag("homeVehicleSwitchIndicator"),
-                                )
-                            }
-                            IconButton(
-                                onClick = { onEditVehicle(selectedVehicle) },
-                                modifier = Modifier
-                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    .size(48.dp)
-                                    .testTag("homeEditVehicle:${selectedVehicle.id}"),
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.ic_edit),
-                                    contentDescription = stringResource(R.string.vehicle_edit),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            thickness = 1.dp,
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f).testTag("homeCurrentMileage")) {
-                                if (mileage != null) {
-                                    Text(
-                                        stringResource(R.string.home_current_mileage),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Text(
-                                    text = mileageFormatted,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.testTag("homeMileageValue"),
-                                )
-                            }
-                            TextButton(
-                                onClick = viewModel::openOdometerSheet,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("homeUpdateMileage"),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.home_log_mileage),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
+                val costValue = when {
+                    displayedMonth == null -> stringResource(R.string.dashboard_current_unsupported)
+                    report == null -> stringResource(R.string.dashboard_loading)
+                    else -> stringResource(
+                        R.string.dashboard_toman,
+                        Money.formatTomanTotal(currentMonthTotal ?: BigInteger.ZERO),
+                    )
                 }
+                HomeMonthlyCostCard(
+                    value = costValue,
+                    month = displayedMonth?.let { JalaliDates.formatMonth(it) },
+                    onOpenReport = { onOpenDashboard(selectedVehicle, displayedMonth) },
+                )
 
-                // Fuel & Cost Metric Cards
                 val historyEntries = state.allHistory ?: state.recentHistory.orEmpty()
                 val avgConsumption = remember(historyEntries, selectedVehicle.id) {
                     FuelConsumptionCalculator.calculateAverageL100Km(
@@ -388,97 +277,52 @@ internal fun HomeScreen(
                         targetVehicleId = selectedVehicle.id,
                     )
                 }
-                val displayedMonth = month
-                val report = monthlyReport?.takeIf { it.first == selectedVehicle.id }?.second
-                val currentMonthTotal = displayedMonth?.let { m ->
-                    report?.months?.firstOrNull { it.month == m }?.totals?.totalRials
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Surface(
+                    modifier = Modifier.fillMaxWidth().testTag("homeConsumptionCard"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    val consumptionValue = if (avgConsumption != null) {
-                        "${String.format(Locale.US, "%.1f", avgConsumption).replace('.', '٫').withPersianDigits()} ${stringResource(R.string.trip_unit_liter)}"
-                    } else {
-                        stringResource(R.string.home_consumption_insufficient)
-                    }
-                    val consumptionSubtitle = if (avgConsumption != null) {
-                        stringResource(R.string.home_consumption_unit)
-                    } else {
-                        null
-                    }
-                    MetricCard(
-                        title = stringResource(R.string.home_average_consumption),
-                        value = consumptionValue,
-                        subtitle = consumptionSubtitle,
-                        icon = ImageVector.vectorResource(R.drawable.ic_fuel),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("homeConsumptionCard"),
-                    )
-
-                    val costValue = if (displayedMonth != null) {
-                        if (report == null) {
-                            stringResource(R.string.dashboard_loading)
-                        } else {
-                            stringResource(
-                                R.string.dashboard_toman,
-                                Money.formatTomanTotal(currentMonthTotal ?: BigInteger.ZERO),
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(end = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_fuel),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                stringResource(R.string.home_average_consumption),
+                                style = MaterialTheme.typography.titleSmall,
                             )
                         }
-                    } else {
-                        stringResource(R.string.dashboard_current_unsupported)
-                    }
-                    MetricCard(
-                        title = stringResource(R.string.home_monthly_expense),
-                        value = costValue,
-                        subtitle = displayedMonth?.let { JalaliDates.formatMonth(it) },
-                        icon = ImageVector.vectorResource(R.drawable.ic_chart),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(onClickLabel = stringResource(R.string.home_full_report)) {
-                                onOpenDashboard(selectedVehicle, displayedMonth)
+                        Column {
+                            Text(
+                                if (avgConsumption != null) {
+                                    "${String.format(Locale.US, "%.1f", avgConsumption).replace('.', '٫').withPersianDigits()} ${stringResource(R.string.trip_unit_liter)}"
+                                } else {
+                                    stringResource(R.string.home_consumption_insufficient)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (avgConsumption != null) {
+                                Text(
+                                    stringResource(R.string.home_consumption_unit),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            .testTag("homeOpenDashboard"),
-                        valueTestTag = "homeMonthTotal",
-                    )
-                }
-
-                // Quick Action Chips
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("homeQuickActionChips")
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HomeQuickActionChip(
-                        label = stringResource(R.string.home_quick_overview),
-                        iconRes = R.drawable.ic_chart,
-                        onClick = { onOpenDashboard(selectedVehicle, displayedMonth) },
-                        testTag = "homeChip:overview",
-                    )
-                    HomeQuickActionChip(
-                        label = stringResource(R.string.home_quick_monthly),
-                        iconRes = R.drawable.ic_calendar,
-                        onClick = { onOpenDashboard(selectedVehicle, displayedMonth) },
-                        testTag = "homeChip:monthly",
-                    )
-                    HomeQuickActionChip(
-                        label = stringResource(R.string.home_all_history),
-                        iconRes = R.drawable.ic_book,
-                        onClick = { onOpenHistory(selectedVehicle) },
-                        testTag = "homeChip:history",
-                    )
-                    if (onOpenReminders != null) {
-                        HomeQuickActionChip(
-                            label = stringResource(R.string.reminders_title),
-                            iconRes = R.drawable.ic_bell,
-                            onClick = { onOpenReminders(selectedVehicle) },
-                            testTag = "homeChip:reminders",
-                        )
+                        }
                     }
                 }
 
@@ -504,7 +348,7 @@ internal fun HomeScreen(
                                 .testTag("homeOpenHistory"),
                         ) {
                             Text(
-                                text = stringResource(R.string.home_all_history),
+                                text = stringResource(R.string.home_all_expenses),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -662,39 +506,127 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeQuickActionChip(
-    label: String,
-    iconRes: Int,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier,
+private fun HomeVehicleCard(
+    vehicle: VehicleEntity,
+    mileage: String,
+    onSwitch: () -> Unit,
+    onEdit: () -> Unit,
+    onRecordMileage: () -> Unit,
 ) {
     Surface(
-        onClick = onClick,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .testTag(testTag),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().testTag("homeSelectedVehicleCard"),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.vehicle_select_title), onClick = onSwitch)
+                    .testTag("homeOpenVehicleSwitcher")
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val photo = rememberVehiclePhoto(vehicle.photoUri, maxDimension = 128)
+                if (photo == null) {
+                    CircularIconBadge(
+                        painter = painterResource(R.drawable.ic_car),
+                        backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp).testTag("homeVehicleFallback"),
+                    )
+                } else {
+                    Image(
+                        bitmap = photo,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(36.dp).clip(CircleShape).testTag("homeVehiclePhoto"),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = vehicle.displayLabel,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            textDirection = TextDirection.ContentOrRtl,
+                        ),
+                        textAlign = TextAlign.Right,
+                        modifier = Modifier.fillMaxWidth().testTag("homeSelectedVehicleName"),
+                    )
+                    Text(
+                        mileage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("homeMileageValue"),
+                    )
+                }
+                Icon(
+                    painterResource(R.drawable.ic_expand_more),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp).testTag("homeVehicleSwitchIndicator"),
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onRecordMileage, Modifier.heightIn(min = 48.dp).testTag("homeUpdateMileage")) {
+                    Text(stringResource(R.string.home_log_mileage))
+                }
+                IconButton(onEdit, Modifier.size(48.dp).testTag("homeEditVehicle:${vehicle.id}")) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.vehicle_edit))
+                }
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HomeMonthlyCostCard(value: String, month: String?, onOpenReport: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("homeMonthlyCostCard"),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    stringResource(R.string.home_monthly_expense),
+                    modifier = Modifier.padding(end = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (month != null) Text(month, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(
+                value,
+                modifier = Modifier.padding(top = 4.dp).testTag("homeMonthTotal"),
+                style = MaterialTheme.typography.displayMedium,
+            )
+            TextButton(
+                onClick = onOpenReport,
+                modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp).testTag("homeOpenDashboard"),
+            ) {
+                Text(stringResource(R.string.home_notebook_report), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Icon(
+                    painterResource(R.drawable.ic_chevron_end),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}

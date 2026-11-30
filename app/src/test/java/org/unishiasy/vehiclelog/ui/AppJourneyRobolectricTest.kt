@@ -151,11 +151,14 @@ class AppJourneyRobolectricTest {
     @Test
     fun entryFabHidesDuringHomeAndTimelineScrollInBothDirections() {
         val oldestId = UUID.randomUUID()
+        val lastHomeEntryId = UUID.randomUUID()
+        val entryCount = 24
         mountHost { ledger, _ ->
             ledger.create(oldestId, 0L, EntryInput(vehicle.id, "other", "2026-03-20", 10_000L))
-            repeat(24) { index ->
+            repeat(entryCount) { index ->
                 ledger.create(
-                    UUID.randomUUID(), index.toLong(),
+                    if (index == entryCount - 3) lastHomeEntryId else UUID.randomUUID(),
+                    index.toLong(),
                     EntryInput(vehicle.id, "other", "2026-03-21", 10_000L),
                 )
             }
@@ -190,7 +193,13 @@ class AppJourneyRobolectricTest {
             }
         }
 
+        val home = compose.onNodeWithTag("homeScreen")
+        assertTrue(home.fetchSemanticsNode().boundsInRoot.bottom > fab.fetchSemanticsNode().boundsInRoot.bottom)
         verifyDuringScroll("homeScreen")
+        home.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        compose.waitForIdle()
+        val lastHomeRow = compose.onNodeWithTag("homeRecent:$lastHomeEntryId").assertIsDisplayed()
+        assertTrue(lastHomeRow.fetchSemanticsNode().boundsInRoot.bottom <= fab.fetchSemanticsNode().boundsInRoot.top)
         compose.onNodeWithTag("dockTab:history").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("ledgerHistoryList").fetchSemanticsNodes().isNotEmpty()

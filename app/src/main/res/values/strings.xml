@@ -311,8 +311,7 @@
     <string name="home_average_consumption">میانگین مصرف</string>
     <string name="home_consumption_unit">در ۱۰۰ کیلومتر</string>
     <string name="home_consumption_insufficient">ثبت ۲ باک پر</string>
-    <string name="home_quick_overview">آمار کلی</string>
-    <string name="home_quick_monthly">گزارش ماهانه</string>
+    <string name="home_all_expenses">همهٔ هزینه‌ها</string>
     <string name="home_monthly_expense">هزینه این ماه</string>
 
     <!-- Tools Hub -->

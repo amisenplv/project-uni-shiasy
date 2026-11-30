@@ -392,9 +392,6 @@ internal fun LedgerHost(
             onEditVehicle = vehicles::editVehicle,
             onOpenReminders = reminders?.let { it::open },
             dueReminders = homeReminders?.list?.due,
-            upcomingReminder = homeReminders?.list?.rows
-                ?.filter { it.state == "active" }
-                ?.minWithOrNull(compareBy({ it.dueOn ?: "9999-12-31" }, { it.dueKilometers }, { it.id })),
             remindersFailed = homeReminders?.loadFailed == true,
             onRetryReminders = reminders?.let { it::retry },
             onOpenSettings = backupSettings?.let { it::open },

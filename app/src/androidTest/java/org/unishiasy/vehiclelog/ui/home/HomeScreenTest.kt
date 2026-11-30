@@ -240,7 +240,7 @@ class HomeScreenTest {
         prepare(seed = true, twoVehicles = false)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("homeScreen").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("homeScreen").assertIsDisplayed()
-        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(vehicleA.displayLabel)
+        compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true).assertTextContains(vehicleA.displayLabel)
         compose.onNodeWithText(context.getString(R.string.ledger_mileage_reference_empty)).assertIsDisplayed()
         compose.onNodeWithTag("entryFab").assertIsDisplayed()
         compose.onNodeWithTag("homeOpenHistory").performScrollTo().assertIsDisplayed()

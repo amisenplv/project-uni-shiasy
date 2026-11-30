@@ -13,9 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -207,6 +210,7 @@ class HomeScreenRobolectricTest {
     }
 
     @Test
+    @Config(qualifiers = "w400dp-h800dp")
     fun fuelConsumptionMetricCardShowsPlaceholderWhenLessThanTwoFullTanks() {
         val state = HomeUiState(
             vehicles = listOf(testVehicle),
@@ -216,14 +220,20 @@ class HomeScreenRobolectricTest {
             recentHistory = emptyList(),
         )
 
-        renderHomeScreen(state = state)
+        renderHomeScreen(state = state, widthDp = 400)
 
         compose.onNodeWithText("میانگین مصرف").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("ثبت ۲ باک پر").performScrollTo().assertIsDisplayed()
+        val cost = compose.onNodeWithTag("homeMonthlyCostCard").getUnclippedBoundsInRoot()
+        val consumption = compose.onNodeWithTag("homeConsumptionCard").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Monthly cost should appear above fuel consumption: cost=$cost, consumption=$consumption",
+            cost.left == consumption.left && cost.right == consumption.right && cost.bottom < consumption.top,
+        )
     }
 
     @Test
-    fun dueRemindersAlertSectionShowsElevatedCardWithStatusPill() {
+    fun overdueReminderAppearsBetweenVehicleAndMonthlyCost() {
         val dueReminder = ReminderEntity(
             id = "rem-1",
             vehicleId = testVehicle.id,
@@ -251,13 +261,18 @@ class HomeScreenRobolectricTest {
         compose.onNodeWithText("تعویض روغن موتور").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("سررسیدشده").performScrollTo().assertIsDisplayed()
 
+        val vehicle = compose.onNodeWithTag("homeSelectedVehicleCard").getUnclippedBoundsInRoot()
+        val reminder = compose.onNodeWithTag("homeDue:rem-1").getUnclippedBoundsInRoot()
+        val cost = compose.onNodeWithTag("homeMonthlyCostCard").getUnclippedBoundsInRoot()
+        assertTrue(vehicle.bottom < reminder.top && reminder.bottom < cost.top)
+
         // Clicking the alert navigates to reminders
         compose.onNodeWithTag("homeDue:rem-1").performClick()
         assertTrue(remindersOpened)
     }
 
     @Test
-    fun quickActionChipsAreDisplayedWithAdequateTouchTargetAndAreClickable() {
+    fun monthlyReportAndAllExpensesLinksAreVisibleAndOpenTheirDestinations() {
         val state = HomeUiState(
             vehicles = listOf(testVehicle),
             selectedVehicleId = testVehicle.id,
@@ -266,26 +281,24 @@ class HomeScreenRobolectricTest {
         )
 
         var dashboardOpened = false
+        var historyOpened = false
         renderHomeScreen(
             state = state,
             onOpenDashboard = { dashboardOpened = true },
+            onOpenHistory = { historyOpened = true },
         )
 
-        compose.onNodeWithTag("homeQuickActionChips").performScrollTo()
-        compose.onNodeWithTag("homeChip:overview").assertIsDisplayed()
-        compose.onNodeWithTag("homeChip:monthly").assertIsDisplayed()
-
-        // Minimum 48dp touch target
-        compose.onNodeWithTag("homeChip:overview").assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithTag("homeChip:monthly").assertHeightIsAtLeast(48.dp)
-
-        // Click quick action chip
-        compose.onNodeWithTag("homeChip:monthly").performClick()
+        compose.onNodeWithTag("homeOpenDashboard")
+            .performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(dashboardOpened)
+        compose.onNodeWithTag("homeOpenHistory")
+            .performScrollTo().assertIsDisplayed().assertTextContains("همهٔ هزینه‌ها")
+            .assertHeightIsAtLeast(48.dp).performClick()
+        assertTrue(historyOpened)
     }
 
     @Test
-    fun topBarPhotoFollowsSelectedVehicleAndFallsBackWhenUnavailable() {
+    fun cardPhotoFollowsSelectedVehicleAndFallsBackWhenUnavailable() {
         val localPhoto = Uri.parse("content://vehicle-test/available")
         val imageBytes = ByteArrayOutputStream().also { output ->
             ImageIO.write(BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", output)
@@ -308,7 +321,7 @@ class HomeScreenRobolectricTest {
         renderHomeScreen()
 
         fun awaitTag(tag: String) {
-            compose.waitUntil(tag, 5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(tag, 5_000) { compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         }
         fun select(expected: VehicleEntity) {
             compose.onNodeWithTag("homeOpenVehicleSwitcher").performClick()
@@ -319,19 +332,20 @@ class HomeScreenRobolectricTest {
                 homeVm.state.value.selectedVehicle?.id == expected.id
             }
         }
-        awaitTag("vehicleTopBarPhoto")
-        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(first.displayLabel)
-        compose.onNodeWithTag("vehicleTopBarPhoto").assertIsDisplayed()
+        awaitTag("homeVehiclePhoto")
+        compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true).assertTextContains(first.displayLabel)
+        compose.onNodeWithTag("homeVehiclePhoto", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText(first.displayLabel, useUnmergedTree = true).fetchSemanticsNodes().size == 1)
 
         select(second)
-        awaitTag("vehicleTopBarFallback")
-        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(second.displayLabel)
-        compose.onNodeWithTag("vehicleTopBarFallback").assertIsDisplayed()
-        compose.onNodeWithTag("vehicleTopBarPhoto").assertDoesNotExist()
+        awaitTag("homeVehicleFallback")
+        compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true).assertTextContains(second.displayLabel)
+        compose.onNodeWithTag("homeVehicleFallback", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("homeVehiclePhoto", useUnmergedTree = true).assertDoesNotExist()
 
         select(first)
-        awaitTag("vehicleTopBarPhoto")
-        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(first.displayLabel)
+        awaitTag("homeVehiclePhoto")
+        compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true).assertTextContains(first.displayLabel)
     }
 
     @Test
@@ -394,11 +408,17 @@ class HomeScreenRobolectricTest {
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
 
+        compose.onNodeWithTag("homeUpdateMileage").assertHeightIsAtLeast(48.dp)
+        val cost = compose.onNodeWithTag("homeMonthlyCostCard").getUnclippedBoundsInRoot()
+        val consumption = compose.onNodeWithTag("homeConsumptionCard").getUnclippedBoundsInRoot()
+        assertTrue(cost.left == consumption.left && cost.right == consumption.right && cost.bottom < consumption.top)
+
         // 4. Switch to the second vehicle, verify its distinguishing text is displayed
-        compose.onNodeWithTag("homeOpenVehicleSwitcher").performClick()
+        compose.onNodeWithTag("homeOpenVehicleSwitcher").assertHeightIsAtLeast(48.dp).performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("switchVehicle:${vehicle2.id}").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("switchVehicle:${vehicle1.id}").assertIsSelected()
         compose.onNodeWithTag("switchVehicle:${vehicle2.id}").performClick()
 
         compose.waitUntil(5_000) {

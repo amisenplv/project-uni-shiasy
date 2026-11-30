@@ -1386,6 +1386,14 @@ Implemented on `feature/graphite-mint-theme`. The [color system and implementati
 - **Debug artifact.** `apksigner verify` passed for version 0.1.0 (1), package `org.mewlog.vehiclelog.debug`, SHA-256 `f757d8fceaf2584311620a0d996390caa6f337d7dce97ada7621c2cd7fb90b28`.
 - **Device checks open.** The isolated Medium Phone API 37 emulator remained offline after software and hardware-accelerated boot attempts. Both attempts were stopped. No physical device participated, so startup transitions and screenshots remain unverified on Android hardware.
 
+### Approved Home dashboard · 2026-11-30
+
+Home now identifies the selected vehicle once, with its image, odometer, and switcher in the same card. Mileage registration and vehicle editing remain available in that card. Due maintenance appears above the monthly total when present. The report link sits on the right inside the total card to clear the floating action button. Fuel consumption uses a compact row. The full expenses link appears next to recent entries. The existing bottom dock and icon-only FAB are unchanged.
+
+- **PASS · Host.** JBR 25 built both Debug APKs and passed all 23 selected tests from `HomeScreenRobolectricTest`, `FloatingDockTest`, and `AppJourneyRobolectricTest` in a fresh source copy. Coverage includes 320dp and 150% text, the active-vehicle photo fallback, monthly and history totals, and the FAB scroll interaction.
+- **PASS · Manual emulator.** On Android API 37, registered a sample odometer reading and confirmed the display of ۸۶٬۴۲۰ km in the [dark Home](build/farmoon-home-approved/home-dark.png). Opened the monthly report from its card and inspected [light Home at 320dp and 150% text](build/farmoon-home-approved/home-light-320dp-150.png). Physical Android was not used for this pass.
+- **Local debug artifact.** The validation APK used the local 0.4.0 metadata. [Farmoon 0.4.0 (6)](build/farmoon-home-approved/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `8a0f845732e16cfd08a6806496403d26b3e49ca2e888a86de5cbb451333f5d3a`.
+
 ## M5. Optional cloud snapshot recovery
 
 **Status as of 2026-11-16: M5 DEVELOPMENT COMPLETE FOR ISOLATED LOCAL TESTING.** M5.0–M5.4 are complete for the approved synthetic scope. The Android cloud flow is opt-in debug only and uses a loopback backend. Option A approval covers the limited-pilot design. External staging remains unapproved and unverified, a real-data pilot remains unauthorized and unverified, and public release readiness remains unestablished. The separate M4 physical release gate remains **DEFERRED / NOT VERIFIED** and open. **Provisional effort:** 13–20 days under the baseline estimate. Re-estimate if client-side encryption is approved.
