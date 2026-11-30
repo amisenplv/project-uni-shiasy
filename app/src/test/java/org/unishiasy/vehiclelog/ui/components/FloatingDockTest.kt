@@ -86,7 +86,7 @@ class FloatingDockTest {
         // Select HISTORY tab
         compose.onNodeWithTag("dockTab:history").performClick()
         assertEquals(MainTab.HISTORY, selectedTab)
-        compose.onNodeWithText("تایم‌لاین").assertIsDisplayed()
+        compose.onNodeWithText("هزینه‌ها").assertIsDisplayed()
     }
 
     @Test
