@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +58,8 @@ import org.unishiasy.vehiclelog.domain.PersianDigits
 import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
 import org.unishiasy.vehiclelog.domain.withPersianDigits
 import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
+
+private val tripFuelRatePresets = listOf(1_500L, 3_000L, 10_000L)
 
 /**
  * State holding inputs and computed results for the trip cost calculator.
@@ -185,6 +190,7 @@ fun TripCalculatorScreen(
  * Uses semantic MaterialTheme.colorScheme tokens to properly support both dark
  * and light modes.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TripCalculatorScreen(
     state: TripCalculatorState,
@@ -344,44 +350,20 @@ fun TripCalculatorScreen(
                         shape = RoundedCornerShape(12.dp),
                     )
 
-                    // Quick Rate Presets
-                    Row(
+                    val currentRate = TripCalculatorState.parseInput(state.ratePerLiterToman)
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        OutlinedButton(
-                            onClick = { onRateChange("1500") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("ratePreset:1500"),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = colors.primary,
-                            ),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.trip_preset_ration),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = { onRateChange("3000") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("ratePreset:3000"),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = colors.primary,
-                            ),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.trip_preset_free),
-                                style = MaterialTheme.typography.bodyMedium,
+                        for (rate in tripFuelRatePresets) {
+                            FilterChip(
+                                selected = currentRate == rate.toDouble(),
+                                onClick = { onRateChange(rate.toString()) },
+                                label = { Text(rate.toPersianGroupedDigits()) },
+                                modifier = Modifier
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .testTag("ratePreset:$rate"),
                             )
                         }
                     }

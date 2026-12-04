@@ -292,8 +292,6 @@
     <string name="trip_consumption_hint">مثال: ۸٫۰</string>
     <string name="trip_rate_label">قیمت هر لیتر بنزین (تومان)</string>
     <string name="trip_rate_hint">مثال: ۳۰۰۰</string>
-    <string name="trip_preset_ration">سهمیه‌ای (۱٬۵۰۰)</string>
-    <string name="trip_preset_free">آزاد (۳٬۰۰۰)</string>
     <string name="trip_total_fuel_label">سوخت مورد نیاز</string>
     <string name="trip_total_cost_label">هزینه تقریبی سوخت</string>
     <string name="trip_unit_liter">لیتر</string>

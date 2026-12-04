@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -199,19 +201,21 @@ class TripCalculatorScreenTest {
         compose.onNodeWithTag("tripDistanceInput").performTextReplacement("100")
         compose.onNodeWithTag("tripConsumptionInput").performTextReplacement("10")
 
-        // Click preset 1500 (سهمیه‌ای)
-        compose.onNodeWithTag("ratePreset:1500").performScrollTo().performClick()
-        compose.waitForIdle()
+        val presets = listOf(
+            Triple(1500, "۱٬۵۰۰", "۱۵٬۰۰۰"),
+            Triple(3000, "۳٬۰۰۰", "۳۰٬۰۰۰"),
+            Triple(10000, "۱۰٬۰۰۰", "۱۰۰٬۰۰۰"),
+        )
+        for ((rate, label, expectedCost) in presets) {
+            val chip = compose.onNodeWithTag("ratePreset:$rate")
+            chip.performScrollTo().assertTextContains(label).performClick()
+            chip.assertIsSelected()
+            compose.onNodeWithTag("tripTotalCost").assertTextContains(expectedCost, substring = true)
+        }
 
-        // 100km * 10L/100km = 10L -> 10 * 1500 = 15,000 Toman
-        compose.onNodeWithTag("tripTotalCost").assertTextContains("۱۵٬۰۰۰", substring = true)
-
-        // Click preset 3000 (آزاد)
-        compose.onNodeWithTag("ratePreset:3000").performScrollTo().performClick()
-        compose.waitForIdle()
-
-        // 10L * 3000 = 30,000 Toman
-        compose.onNodeWithTag("tripTotalCost").assertTextContains("۳۰٬۰۰۰", substring = true)
+        compose.onNodeWithTag("tripRateInput").performScrollTo().performTextReplacement("۷۵۰۰")
+        compose.onNodeWithTag("ratePreset:10000").assertIsNotSelected()
+        compose.onNodeWithTag("tripTotalCost").assertTextContains("۷۵٬۰۰۰", substring = true)
     }
 
     @Test
@@ -225,6 +229,7 @@ class TripCalculatorScreenTest {
         compose.onNodeWithTag("tripConsumptionInput").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("ratePreset:1500").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("ratePreset:3000").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("ratePreset:10000").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("tripResetButton").assertHeightIsAtLeast(48.dp)
     }
 
