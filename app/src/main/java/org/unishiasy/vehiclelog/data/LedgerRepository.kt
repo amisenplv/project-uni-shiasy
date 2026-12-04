@@ -90,6 +90,7 @@ class LedgerRepository internal constructor(
             policyType = input.policyType,
             policyExpiresOn = input.policyExpiresOn,
             policyReminder = input.policyReminder,
+            policyInsurer = input.policyInsurer?.trim()?.takeIf { it.isNotEmpty() },
         )
         val existing = dao.findById(entry.id)
         if (existing != null) {
@@ -151,6 +152,7 @@ class LedgerRepository internal constructor(
             policyType = input.policyType,
             policyExpiresOn = input.policyExpiresOn,
             policyReminder = input.policyReminder,
+            policyInsurer = input.policyInsurer?.trim()?.takeIf { it.isNotEmpty() },
         )
         if (updated == 0) return@saveEntry EntrySaveResult.NotFound
         syncPolicyReminder(id, existing, input)
@@ -285,7 +287,9 @@ class LedgerRepository internal constructor(
         if (!isValidOccurrenceDate(input.occurredOn) || input.occurredAtMinute?.let { it !in 0..1439 } == true) {
             return EntrySaveResult.InvalidOccurrenceDate
         }
-        if (!isValidPolicy(input.category, input.occurredOn, input.policyType, input.policyExpiresOn, input.policyReminder)) {
+        if (!isValidPolicy(input.category, input.occurredOn, input.policyType, input.policyExpiresOn, input.policyReminder) ||
+            (input.category != "insurance" && !input.policyInsurer.isNullOrBlank())
+        ) {
             return EntrySaveResult.InvalidOccurrenceDate
         }
         val amount = input.amountRials

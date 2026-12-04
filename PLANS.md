@@ -1410,6 +1410,51 @@ The expenses list now applies the Scaffold bottom clearance as scrollable conten
 - **PASS · Emulator.** On Android API 37 in dark mode, 28 synthetic entries continued [alongside the floating dock](build/farmoon-expenses-dock-fix/expenses-at-dock.png). The [oldest entry was fully visible above the FAB](build/farmoon-expenses-dock-fix/expenses-scroll-end.png), and tapping it opened its details. Physical Android was not used for this pass.
 - **Debug artifact.** [Farmoon 0.4.0 (6)](build/farmoon-expenses-dock-fix/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `ffc7b5309a861be00bd909630216f7433a180110609f7cb7573c47b73ed219ce`.
 
+### Trip calculator fuel rate presets · 2026-12-01
+
+The trip calculator offers 1,500, 3,000, and 10,000 toman per liter as numeric quick choices. The active value tracks the editable rate field. Drivers can still enter a different rate directly.
+
+- **PASS · Host.** On JBR 25, ran `./gradlew --offline --max-workers=2 :app:assembleDebug :app:testDebugUnitTest --tests '*TripCalculator*'` in an isolated source copy. All 11 tests passed, including all three estimates, manual override, and 48dp touch targets.
+- **Debug artifact.** [Farmoon APK](build/farmoon-trip-rate-presets/farmoon-debug.apk), SHA-256 `23bf1c6147e1e079747cf2d88b635ca4daf538f391e8ac4cd4569851c7697b3f`. APK signing verified. Device checks were outside this pass.
+
+### Fuel entry date and time wheels · 2026-12-01
+
+Fuel entry is labeled «ثبت سوخت‌گیری». The new form keeps the existing Tehran-date default and places equally sized date and optional time controls side by side. Each opens a Persian wheel dialog. Fuel entry omits the quick date buttons. The time dialog edits both hour and minute, supports clearing the optional value, and leaves the draft unchanged on dismissal.
+
+- **PASS · Host.** On JBR 25, `:app:assembleDebug` and 19 focused accessibility, draft, and journey tests passed. Coverage includes aligned fields at 150% text, the Jalali leap day, cancel and clear, and persisting the selected fuel-entry time.
+- **PASS · Emulator.** Android API 37 at 320dp in dark mode with 150% text showed the [aligned form controls](build/farmoon-fuel-date-time/fuel-fields-dark-150.png), [date wheel](build/farmoon-fuel-date-time/date-wheel-dark-150.png), and [time wheel](build/farmoon-fuel-date-time/time-wheel-dark-150.png). A swipe changed the minute and confirmation displayed the result in the form. Physical Android was not used in this pass.
+- **Debug artifact.** [Farmoon APK](build/farmoon-fuel-date-time/farmoon-debug.apk), SHA-256 `c3c314807e85c244285ce848871a646e4bd7eadfdf0fc88012e484d0b5593035`. APK signing verified.
+
+### Fuel entry optional fields · 2026-12-01
+
+Fuel entry shows optional odometer mileage before the optional station name. The bottom disclosure contains only notes. Existing odometer validation, removal, and storage continue to use the same field.
+
+- **PASS · Host.** JBR 25 built `:app:assembleDebug` and passed all 20 focused ledger, journey, and accessibility tests. Coverage includes field order, saving with both values present or omitted, mileage conflict with notes collapsed, and retaining notes after closing and reopening the disclosure.
+- **Debug artifact.** [Farmoon APK](build/farmoon-fuel-optional-fields/farmoon-debug.apk), SHA-256 `eefac31d4b0f8d90d230bd4c5e23057e17ddb93e6bda79673953dc94ddb97d18`. APK signing verified. This pass did not exercise a device.
+
+### Expense entry category and wheel controls · 2026-12-01
+
+New ordinary expenses begin with no category and require an explicit selection. Category ordering is unchanged. The form places optional mileage below the category and above the amount, then uses the shared side-by-side date and optional time controls without the quick date buttons. The disclosure contains only notes. Existing entry data and the dedicated insurance form retain their existing behavior.
+
+- **PASS · Host.** On JBR 25, `:app:assembleDebug` and `:app:assembleDebugAndroidTest` built successfully. All 34 selected ledger, journey, date-picker, draft, and saved-state tests passed. Coverage includes the missing-category error, option order, saved date/time and mileage, and restoration of an unselected draft.
+- **PASS · Manual emulator.** Android API 37 at 320dp and 150% text showed the [expense form](build/farmoon-expense-form/expense-form-dark-150.png). Tapping Save with no category displayed the [inline required-category error](build/farmoon-expense-form/category-required-dark-150.png). Physical Android was not used.
+- **Debug artifact.** [Farmoon APK](build/farmoon-expense-form/farmoon-debug.apk), SHA-256 `bf8eb5d20a6d6a3fbd9f36b486f64d3426e2245df3535ff052f61e45d89ece25`. APK signing verified.
+
+### Insurance form and insurer persistence · 2026-12-01
+
+Insurance entry places optional insurer and the two policy types below the amount. Optional mileage is visible in the main form. The issue date uses the Jalali wheel without date shortcuts. The time and station inputs are absent, and the disclosure contains only notes. Room v7 adds a nullable insurer, preserved in local JSON backup and available on detail and edit.
+
+- **PASS · Host.** JBR 25 built both Debug APKs and passed 55 focused migration, backup, state restoration, ledger, and journey tests. Checks cover a populated v6 policy, older backup decoding, insurer create/update/backup restore, and the insurance edit journey.
+- **PASS · Emulator.** Android API 37 opened a v6 sample database and showed the [insurance form](build/farmoon-insurance-form/insurance-form-dark.png), including the [optional notes at 320dp and 150% text](build/farmoon-insurance-form/insurance-notes-dark-150.png). Physical Android and optional cloud recovery were outside this pass.
+- **Debug artifact.** [Farmoon APK](build/farmoon-insurance-form/farmoon-debug.apk), SHA-256 `e73178a27d89fc80c090d27275350714f4e12481cf5d0628de72bc0ce81b4ba9`. APK signing verified.
+
+### Fuel rate choice spacing · 2026-12-01
+
+The fuel form now arranges the four rate choices in two equal-width columns with 8dp gutters in both directions. The custom price input still appears below the choices when selected.
+
+- **PASS · Host.** JBR 25 built `:app:assembleDebug` and passed 20 focused ledger, journey, and accessibility tests. The large-text regression checks the row gap, alignment, widths, and minimum touch height. This pass did not exercise a device.
+- **Debug artifact.** [Farmoon APK](build/farmoon-fuel-price-layout/farmoon-debug.apk), SHA-256 `56c04e75d7ecfbac8c2320a46ee22a292ebb4c56f7e9f3720feb5f8e2ca03d6b`. APK signing verified.
+
 ## M5. Optional cloud snapshot recovery
 
 **Status as of 2026-11-16: M5 DEVELOPMENT COMPLETE FOR ISOLATED LOCAL TESTING.** M5.0–M5.4 are complete for the approved synthetic scope. The Android cloud flow is opt-in debug only and uses a loopback backend. Option A approval covers the limited-pilot design. External staging remains unapproved and unverified, a real-data pilot remains unauthorized and unverified, and public release readiness remains unestablished. The separate M4 physical release gate remains **DEFERRED / NOT VERIFIED** and open. **Provisional effort:** 13–20 days under the baseline estimate. Re-estimate if client-side encryption is approved.

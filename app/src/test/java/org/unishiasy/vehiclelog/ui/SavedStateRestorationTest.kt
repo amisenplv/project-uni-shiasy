@@ -143,6 +143,20 @@ class SavedStateRestorationTest {
     }
 
     @Test
+    fun ledgerViewModelRestoresAnExpenseWithNoCategorySelected() = runBlocking<Unit> {
+        database.vehicleDao().insert(vehicle)
+        val repo = LedgerRepository(database)
+        val handle = SavedStateHandle()
+        val first = LedgerViewModel(repo, clock, handle)
+        first.openQuickAdd(vehicle, initialCategory = null)
+        first.changeField(EntryField.Amount, "۸۵۰۰۰۰")
+
+        val restored = checkNotNull(LedgerViewModel(repo, clock, handle.recreateViaBundle()).state.value.draft)
+        assertEquals(null, restored.category)
+        assertEquals("۸۵۰۰۰۰", restored.amount)
+    }
+
+    @Test
     fun ledgerViewModelRestoresCustomFuelPriceAndCalculatedTotal() = runBlocking<Unit> {
         database.vehicleDao().insert(vehicle)
         val repo = LedgerRepository(database)

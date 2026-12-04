@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
@@ -333,18 +335,32 @@ class AppJourneyRobolectricTest {
     }
 
     @Test
-    fun registersPolicyFromNewEntrySheetWithOptionalTime() {
+    fun registersPolicyWithInsurerAndKeepsOnlyNotesInTheDisclosure() {
         mountHost()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("entryFab").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("entryFab").performClick()
         compose.onNodeWithTag("selectorOption:insurance").performScrollTo().performClick()
-        compose.onNodeWithTag("ledgerAmount").performScrollTo().performTextReplacement("۷۰٬۰۰۰")
+        val amount = compose.onNodeWithTag("ledgerAmount")
+        val insurer = compose.onNodeWithTag("ledgerPolicyInsurer")
+        val typeChoices = compose.onNodeWithTag("policyTypeChoices")
+        assertTrue(amount.getUnclippedBoundsInRoot().bottom <= insurer.getUnclippedBoundsInRoot().top)
+        assertTrue(insurer.getUnclippedBoundsInRoot().bottom <= typeChoices.getUnclippedBoundsInRoot().top)
+        compose.onNodeWithTag("ledgerDateToday").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerDateYesterday").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerTime").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerTimePickerOpen").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerMileage").assertExists()
+        compose.onNodeWithTag("ledgerStationName").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
+        amount.performScrollTo().performTextReplacement("۷۰٬۰۰۰")
+        insurer.performScrollTo().performTextReplacement("بیمهٔ نمونه")
         compose.onNodeWithText("شخص ثالث").performScrollTo().performClick()
-        compose.onNodeWithTag("ledgerTime").performScrollTo().performTextReplacement("۱۴:۳۰")
+        compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo().performClick()
+        compose.onNodeWithTag("ledgerNotes").performScrollTo().performTextReplacement("تمدید شد")
+        compose.onNodeWithTag("ledgerStationName").assertDoesNotExist()
         assertEquals("third_party", ledgerVm.state.value.draft?.policyType)
-        assertEquals("۱۴:۳۰", ledgerVm.state.value.draft?.time)
         compose.onNodeWithTag("ledgerSave").performSemanticsAction(SemanticsActions.OnClick) { it() }
 
         compose.waitUntil(5_000) {
@@ -359,8 +375,31 @@ class AppJourneyRobolectricTest {
         assertEquals("insurance", entry.category)
         assertEquals("third_party", entry.policyType)
         assertEquals(700_000L, entry.amountRials)
-        assertEquals(870, entry.occurredAtMinute)
+        assertEquals(null, entry.occurredAtMinute)
+        assertEquals(null, entry.linkedOdometerKm)
         assertEquals(null, entry.policyExpiresOn)
+        assertEquals("بیمهٔ نمونه", entry.policyInsurer)
+        assertEquals("تمدید شد", entry.notes)
+
+        val entryTag = "ledgerRecent:${entry.id}"
+        compose.waitUntil(5_000) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag(entryTag).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag(entryTag))
+        compose.onNodeWithTag(entryTag).performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.waitUntil(5_000) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag("entryDetailEdit").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("بیمهٔ نمونه").assertExists()
+        compose.onNodeWithTag("entryDetailEdit").performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.waitUntil(5_000) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            ledgerVm.state.value.draft?.editing == true
+        }
+        insurer.performScrollTo().assertTextContains("بیمهٔ نمونه")
     }
 
     @Test
@@ -463,7 +502,7 @@ class AppJourneyRobolectricTest {
     }
 
     @Test
-    fun entryFormCollapsesOptionalDetailsByDefaultAndExpandsOnMileageConflict() {
+    fun fuelMileageStaysAvailableOnConflictWhileNotesStayCollapsed() {
         val entryId = UUID.randomUUID()
         mountHost { ledger, _ ->
             ledger.createStandaloneReading(UUID.randomUUID(), OdometerInput(vehicle.id, "2026-03-22", 20_000L))
@@ -487,21 +526,20 @@ class AppJourneyRobolectricTest {
             ledgerVm.state.value.draft?.id == entryId
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("ledgerMileage").assertDoesNotExist()
-        compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo().performClick()
         compose.onNodeWithTag("ledgerMileage").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
 
-        // Navigate back to new entry and confirm optional details start collapsed
+        // In a new fuel entry, the notes stay collapsed while mileage is directly editable
         compose.activity.runOnUiThread {
             ledgerVm.back()
             ledgerVm.newEntry()
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("ledgerMileage").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerMileage").assertExists()
         compose.onNodeWithTag("ledgerVolume").performTextReplacement("۳۰")
         compose.onNodeWithTag("fuelPrice:custom").performScrollTo().performClick()
         compose.onNodeWithTag("ledgerUnitPrice").performScrollTo().performTextReplacement("۴۰۰۰")
-        compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo().performClick()
         compose.onNodeWithTag("ledgerMileage").performScrollTo().performTextReplacement("۲۵۰۰۰")
         compose.onNodeWithTag("ledgerSave").assertIsDisplayed().performClick()
 
@@ -512,6 +550,7 @@ class AppJourneyRobolectricTest {
         }
         assertEquals(EntrySaveResult.MileageConflict, ledgerVm.state.value.result)
         compose.onNodeWithTag("ledgerMileage").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
     }
 
     @Test
@@ -544,6 +583,10 @@ class AppJourneyRobolectricTest {
         awaitTag("ledgerVolume")
         compose.onNodeWithTag("ledgerVolume").performScrollTo().performTextReplacement("۳۰")
         compose.onNodeWithTag("fuelPrice:5000").performScrollTo().performClick()
+        compose.onNodeWithTag("ledgerTimePickerOpen").performScrollTo().performClick()
+        compose.onNodeWithTag("timePickerHourWheel").performScrollToIndex(14)
+        compose.onNodeWithTag("timePickerMinuteWheel").performScrollToIndex(30)
+        compose.onNodeWithTag("timePickerConfirm").performClick()
         saveEntry(1)
         compose.activity.runOnUiThread { ledgerVm.back() }
 
@@ -551,11 +594,37 @@ class AppJourneyRobolectricTest {
         compose.onNodeWithTag("entryFab").performClick()
         compose.onNodeWithTag("selectorOption:expense").performClick()
         awaitTag("ledgerCategory")
-        compose.onNodeWithTag("ledgerCategory").performScrollTo().performClick()
+        val category = compose.onNodeWithTag("ledgerCategory").assertTextContains("انتخاب دسته‌بندی")
+        val mileage = compose.onNodeWithTag("ledgerMileage")
+        val amount = compose.onNodeWithTag("ledgerAmount")
+        assertTrue(category.getUnclippedBoundsInRoot().bottom <= mileage.getUnclippedBoundsInRoot().top)
+        assertTrue(mileage.getUnclippedBoundsInRoot().bottom <= amount.getUnclippedBoundsInRoot().top)
+        compose.onNodeWithTag("ledgerDateToday").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerDateYesterday").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerStationName").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerSave").performClick()
+        compose.onNodeWithText(context.getString(R.string.ledger_category_invalid)).assertIsDisplayed()
+        assertEquals(null, ledgerVm.state.value.draft?.category)
+
+        category.performScrollTo().performClick()
+        val categoryPositions = listOf("oil_change", "repair", "wash", "parts", "other").map { key ->
+            compose.onNodeWithTag("ledgerCategory:$key").getUnclippedBoundsInRoot().top
+        }
+        assertTrue(categoryPositions.zipWithNext().all { (before, after) -> before < after })
         compose.onNodeWithTag("ledgerCategory:oil_change").performClick()
-        compose.onNodeWithTag("ledgerAmount").performScrollTo().performTextReplacement("۸۵۰٬۰۰۰")
+        amount.performScrollTo().performTextReplacement("۸۵۰٬۰۰۰")
+        mileage.performScrollTo().performTextReplacement("۵۶۰۰۰")
+        compose.onNodeWithTag("ledgerDatePickerOpen").performScrollTo().performClick()
+        compose.onNodeWithTag("jalaliPickerToday").assertDoesNotExist()
+        compose.onNodeWithTag("jalaliPickerConfirm").performClick()
+        compose.onNodeWithTag("ledgerTimePickerOpen").performScrollTo().performClick()
+        compose.onNodeWithTag("timePickerHourWheel").performScrollToIndex(16)
+        compose.onNodeWithTag("timePickerMinuteWheel").performScrollToIndex(45)
+        compose.onNodeWithTag("timePickerConfirm").performClick()
         compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo().performClick()
-        compose.onNodeWithTag("ledgerMileage").performScrollTo().performTextReplacement("۵۶۰۰۰")
+        compose.onNodeWithTag("ledgerNotes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ledgerStationName").assertDoesNotExist()
         saveEntry(2)
 
         val entries = checkNotNull(ledgerVm.state.value.entries).associateBy { it.category }
@@ -565,12 +634,16 @@ class AppJourneyRobolectricTest {
         val oil = entries.getValue("oil_change")
         assertEquals(30_000L, fuel.fuelVolumeMl)
         assertEquals(1_500_000L, fuel.amountRials)
+        assertEquals(14 * 60 + 30, fuel.occurredAtMinute)
+        assertEquals(null, fuel.linkedOdometerKm)
+        assertEquals(null, fuel.stationName)
         assertEquals(8_500_000L, oil.amountRials)
         assertEquals(56_000L, oil.linkedOdometerKm)
+        assertEquals(16 * 60 + 45, oil.occurredAtMinute)
         val oilTag = "ledgerRecent:${oil.id}"
         compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag(oilTag))
         compose.onNodeWithTag(oilTag).assertIsDisplayed()
-            .assertTextContains(checkNotNull(JalaliDates.formatGregorian(oil.occurredOn)))
+            .assertTextContains(checkNotNull(JalaliDates.formatGregorian(oil.occurredOn)), substring = true)
             .assertTextContains("۵۶٬۰۰۰", substring = true)
 
         val total = "۱٬۰۰۰٬۰۰۰ تومان"

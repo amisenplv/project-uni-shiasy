@@ -24,6 +24,7 @@ internal interface LedgerDao {
             entries.policyType,
             entries.policyExpiresOn,
             entries.policyReminder,
+            entries.policyInsurer,
             odometer_readings.kilometers AS linkedOdometerKm
         FROM entries
         LEFT JOIN odometer_readings ON odometer_readings.entryId = entries.id
@@ -54,7 +55,8 @@ internal interface LedgerDao {
         UPDATE entries SET vehicleId = :vehicleId, category = :category, occurredOn = :occurredOn,
             notes = :notes, amountRials = :amountRials, fuelVolumeMl = :fuelVolumeMl,
             station_name = :stationName, is_full_tank = :isFullTank, occurredAtMinute = :occurredAtMinute,
-            policyType = :policyType, policyExpiresOn = :policyExpiresOn, policyReminder = :policyReminder
+            policyType = :policyType, policyExpiresOn = :policyExpiresOn, policyReminder = :policyReminder,
+            policyInsurer = :policyInsurer
         WHERE id = :id
     """)
     suspend fun update(
@@ -71,6 +73,7 @@ internal interface LedgerDao {
         policyType: String? = null,
         policyExpiresOn: String? = null,
         policyReminder: Boolean = false,
+        policyInsurer: String? = null,
     ): Int
 
     @Query("DELETE FROM entries WHERE id = :id")

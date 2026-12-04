@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -69,13 +70,15 @@ internal class LedgerViewModel(
 
     fun todayDate(): LocalDate = JalaliDates.captureDefaultDate(clock)
 
+    fun currentTime(): LocalTime = JalaliDates.currentTehranTime(clock)
+
     fun openVehicle(vehicle: VehicleEntity) {
         if (state.value.vehicle != null) return
         setState(LedgerUiState(vehicle = vehicle))
         observe(vehicle.id)
     }
 
-    fun openQuickAdd(vehicle: VehicleEntity, initialCategory: EntryCategory = EntryCategory.Fuel) {
+    fun openQuickAdd(vehicle: VehicleEntity, initialCategory: EntryCategory? = EntryCategory.Fuel) {
         val current = state.value
         if (current.vehicle != null && current.vehicle.id != vehicle.id ||
             current.draft != null || current.dashboard != null || current.openingEntry ||
@@ -331,7 +334,7 @@ internal class LedgerViewModel(
         }
     }
 
-    fun changeCategory(category: EntryCategory) = change(setOf(EntryField.Amount, EntryField.Volume, EntryField.UnitPrice)) {
+    fun changeCategory(category: EntryCategory) = change(setOf(EntryField.Category, EntryField.Amount, EntryField.Volume, EntryField.UnitPrice)) {
         it.copy(category = category)
     }
 
@@ -341,6 +344,7 @@ internal class LedgerViewModel(
 
     fun changeField(field: EntryField, value: String) = change(setOf(field)) {
         when (field) {
+            EntryField.Category -> it
             EntryField.Amount -> it.copy(amount = value)
             EntryField.Date -> it.copy(date = value)
             EntryField.Volume -> it.copy(volume = value)
@@ -351,6 +355,7 @@ internal class LedgerViewModel(
             EntryField.Time -> it.copy(time = value)
             EntryField.PolicyType -> it.copy(policyType = value)
             EntryField.PolicyExpiry -> it.copy(policyExpiry = value)
+            EntryField.PolicyInsurer -> it.copy(policyInsurer = value)
         }
     }
 
@@ -473,6 +478,7 @@ internal class LedgerViewModel(
         handle[KEY_DRAFT_STATION_NAME] = draft?.stationName
         handle[KEY_DRAFT_TIME] = draft?.time
         handle[KEY_POLICY_TYPE] = draft?.policyType
+        handle[KEY_POLICY_INSURER] = draft?.policyInsurer
         handle[KEY_POLICY_EXPIRY] = draft?.policyExpiry
         handle[KEY_POLICY_REMINDER] = draft?.policyReminder
         handle[KEY_DRAFT_IS_FULL_TANK] = draft?.isFullTank
@@ -522,6 +528,7 @@ internal class LedgerViewModel(
         private const val KEY_DRAFT_OMIT_MILEAGE = "ledger_vm_draft_omit_mileage"
         private const val KEY_DRAFT_NOTES = "ledger_vm_draft_notes"
         private const val KEY_POLICY_TYPE = "ledger_vm_policy_type"
+        private const val KEY_POLICY_INSURER = "ledger_vm_policy_insurer"
         private const val KEY_POLICY_EXPIRY = "ledger_vm_policy_expiry"
         private const val KEY_POLICY_REMINDER = "ledger_vm_policy_reminder"
         private const val KEY_DRAFT_TIME = "ledger_vm_draft_time"
@@ -565,12 +572,14 @@ internal class LedgerViewModel(
                 val createdAt = handle.get<Long>(KEY_DRAFT_CREATED_AT)
                 val categoryKey = handle.get<String>(KEY_DRAFT_CATEGORY)
                 val category = EntryCategory.entries.firstOrNull { it.key == categoryKey }
-                if (draftVehicleId != null && draftId != null && createdAt != null && category != null) {
+                val editing = handle.get<Boolean>(KEY_DRAFT_EDITING) == true
+                val categoryRestorable = category != null || (categoryKey == null && !editing)
+                if (draftVehicleId != null && draftId != null && createdAt != null && categoryRestorable) {
                     EntryDraft(
                         vehicleId = draftVehicleId,
                         id = draftId,
                         createdAt = createdAt,
-                        editing = handle.get<Boolean>(KEY_DRAFT_EDITING) == true,
+                        editing = editing,
                         category = category,
                         amount = handle.get<String>(KEY_DRAFT_AMOUNT).orEmpty(),
                         date = handle.get<String>(KEY_DRAFT_DATE).orEmpty(),
@@ -587,6 +596,7 @@ internal class LedgerViewModel(
                         stationName = handle.get<String>(KEY_DRAFT_STATION_NAME).orEmpty(),
                         time = handle.get<String>(KEY_DRAFT_TIME).orEmpty(),
                         policyType = handle.get<String>(KEY_POLICY_TYPE),
+                        policyInsurer = handle.get<String>(KEY_POLICY_INSURER).orEmpty(),
                         policyExpiry = handle.get<String>(KEY_POLICY_EXPIRY).orEmpty(),
                         policyReminder = handle.get<Boolean>(KEY_POLICY_REMINDER) ?: false,
                         isFullTank = handle.get<Boolean>(KEY_DRAFT_IS_FULL_TANK) == true,

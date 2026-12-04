@@ -16,6 +16,7 @@ data class EntryInput(
     val policyType: String? = null,
     val policyExpiresOn: String? = null,
     val policyReminder: Boolean = false,
+    val policyInsurer: String? = null,
 )
 
 internal fun isValidPolicy(category: String, issuedOn: String, type: String?, expiry: String?, reminder: Boolean): Boolean {

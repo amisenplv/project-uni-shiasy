@@ -49,7 +49,8 @@ internal fun validateSnapshot(snapshot: BackupSnapshot) {
             isValidPolicy(entry.category, entry.occurredOn, entry.policyType, entry.policyExpiresOn, entry.policyReminder),
             BackupError.InvalidEntry,
         )
-        validateText(entry.notes, entry.stationName)
+        checkSnapshot(entry.policyInsurer == null || entry.category == "insurance", BackupError.InvalidEntry)
+        validateText(entry.notes, entry.stationName, entry.policyInsurer)
     }
     val entries = snapshot.entries.associateBy { it.id }
     val linkedEntries = HashSet<String>()

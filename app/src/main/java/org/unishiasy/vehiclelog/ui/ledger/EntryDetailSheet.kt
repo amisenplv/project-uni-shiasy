@@ -161,6 +161,9 @@ internal fun EntryDetailSheet(
                 value = dateStr,
             )
 
+            entry.policyInsurer?.takeIf { it.isNotBlank() }?.let { name ->
+                DetailFieldRow(stringResource(R.string.ledger_policy_insurer), name)
+            }
             entry.policyType?.let { type ->
                 val typeLabel = if (type == "body") R.string.ledger_policy_body else R.string.ledger_policy_third_party
                 DetailFieldRow(stringResource(R.string.ledger_policy_options), stringResource(typeLabel))

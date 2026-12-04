@@ -39,6 +39,7 @@
     <string name="ledger_loading_recent">در حال بارگذاری ثبت‌ها…</string>
     <string name="ledger_loading_entry">در حال باز کردن ثبت…</string>
     <string name="ledger_category">دسته‌بندی</string>
+    <string name="ledger_select_category">انتخاب دسته‌بندی</string>
     <string name="ledger_fuel">سوخت</string>
     <string name="ledger_oil_change">تعویض روغن</string>
     <string name="ledger_repair">تعمیر</string>
@@ -98,6 +99,7 @@
     <string name="ledger_full_tank">باک پر</string>
     <string name="ledger_full_tank_desc">محاسبهٔ مصرف سوخت بر اساس باک پر</string>
     <string name="ledger_station_name">نام جایگاه</string>
+    <string name="ledger_optional_station_name">نام جایگاه (اختیاری)</string>
     <string name="ledger_station_name_hint">نمونه: جایگاه آزادی</string>
     <string name="ledger_rate_per_liter">%1$s تومان/لیتر</string>
     <string name="ledger_fuel_rate_breakdown">%1$s لیتر ← %2$s تومان/لیتر</string>
@@ -191,7 +193,7 @@
     <string name="home_empty_description">برای ثبت هزینه‌ها، مصرف سوخت و کارکرد، ابتدا مشخصات خودروی خود را وارد کنید.</string>
     <string name="home_empty_backup_title">قبلاً پشتیبان گرفته‌اید؟</string>
     <string name="home_empty_backup_description">اگر قبلاً از فرمون فایل پشتیبان تهیه کرده‌اید، می‌توانید آن را بازیابی کنید.</string>
-    <string name="home_log_fuel">ثبت سوخت</string>
+    <string name="home_log_fuel">ثبت سوخت‌گیری</string>
     <string name="home_log_expense">ثبت هزینه</string>
     <string name="home_all_history">همهٔ سوابق</string>
     <string name="home_notebook_report">گزارش ماهانه</string>
@@ -324,6 +326,11 @@
     <string name="tools_settings_backup_title">تنظیمات و پشتیبان‌گیری</string>
     <string name="tools_settings_backup_desc">پشتیبان‌گیری دستی، تم و حریم خصوصی</string>
     <string name="ledger_time">ساعت</string>
+    <string name="ledger_time_optional">اختیاری</string>
+    <string name="time_picker_title">انتخاب ساعت</string>
+    <string name="time_picker_hour">ساعت</string>
+    <string name="time_picker_minute">دقیقه</string>
+    <string name="time_picker_clear">حذف ساعت</string>
     <string name="ledger_time_hint">اختیاری، مانند ۱۴:۳۰</string>
     <string name="ledger_time_invalid">ساعت را به صورت ۲۴ ساعته وارد کنید، مانند ۱۴:۳۰.</string>
     <string name="ledger_vehicle_kilometers">کیلومتر خودرو (اختیاری)</string>
@@ -342,6 +349,8 @@
     <string name="ledger_policy_third_party">شخص ثالث</string>
     <string name="ledger_policy_body">بدنه</string>
     <string name="ledger_policy_cost">هزینه بیمه</string>
+    <string name="ledger_policy_insurer">شرکت بیمه‌گر</string>
+    <string name="ledger_policy_optional_insurer">شرکت بیمه‌گر (اختیاری)</string>
     <string name="ledger_policy_issue_date">تاریخ صدور بیمه‌نامه</string>
     <string name="ledger_policy_expiry">تاریخ انقضا</string>
     <string name="ledger_policy_expiry_summary">تاریخ انقضا · %1$s</string>

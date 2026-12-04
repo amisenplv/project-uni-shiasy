@@ -19,6 +19,7 @@ import org.unishiasy.vehiclelog.data.local.MIGRATION_2_3
 import org.unishiasy.vehiclelog.data.local.MIGRATION_3_4
 import org.unishiasy.vehiclelog.data.local.MIGRATION_4_5
 import org.unishiasy.vehiclelog.data.local.MIGRATION_5_6
+import org.unishiasy.vehiclelog.data.local.MIGRATION_6_7
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.reminderConstraints
 import org.unishiasy.vehiclelog.reminders.ReminderNotifications
@@ -31,7 +32,7 @@ class AppContainer(context: Context) {
     private val applicationContext = context.applicationContext
     private val database by lazy {
         Room.databaseBuilder(applicationContext, VehicleDatabase::class.java, "vehicle-ledger.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .addCallback(reminderConstraints)
             .build()
     }

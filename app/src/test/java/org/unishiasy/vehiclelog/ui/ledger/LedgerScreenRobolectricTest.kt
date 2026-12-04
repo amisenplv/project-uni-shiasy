@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -34,6 +35,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -248,7 +250,7 @@ class LedgerScreenRobolectricTest {
     }
 
     @Test
-    fun entryFormSupportsFullTankToggleAndStationName(): Unit = runBlocking {
+    fun fuelEntryStoresOptionalMileageAndStationName(): Unit = runBlocking {
         ledgerVm.openQuickAdd(testVehicle, EntryCategory.Fuel)
         renderLedgerHost()
 
@@ -263,7 +265,8 @@ class LedgerScreenRobolectricTest {
         fullTankSwitch.performClick()
         fullTankSwitch.assertIsOn()
 
-        // Station name field should be present
+        val mileage = compose.onNodeWithTag("ledgerMileage").performScrollTo().assertIsDisplayed()
+        mileage.performTextInput("61641")
         val stationField = compose.onNodeWithTag("ledgerStationName").performScrollTo()
         stationField.assertIsDisplayed()
         stationField.performTextInput("پمپ بنزین آزادی")
@@ -282,64 +285,38 @@ class LedgerScreenRobolectricTest {
         val saved = history.firstOrNull()
         assertNotNull("Entry should be saved", saved)
         assertEquals("پمپ بنزین آزادی", saved?.stationName)
+        assertEquals(61_641L, saved?.linkedOdometerKm)
         assertEquals(true, saved?.isFullTank)
     }
 
     @Test
-    fun optionalMileageDisclosureExposesAccessibilityStateAndPersistsInputAcrossToggle(): Unit = runBlocking {
+    fun fuelMileagePrecedesStationAndTheDisclosureOnlyShowsNotes(): Unit = runBlocking {
         ledgerVm.openQuickAdd(testVehicle, EntryCategory.Fuel)
         renderLedgerHost()
 
-        val toggle = compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo()
-        toggle.assertIsDisplayed()
-
-        // 1. Initially collapsed: exposes Role.Button and stateDescription «بسته‌شده»
+        val toggle = compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo().assertIsDisplayed()
+        val mileage = compose.onNodeWithTag("ledgerMileage")
+        val station = compose.onNodeWithTag("ledgerStationName")
+        assertTrue(mileage.getUnclippedBoundsInRoot().bottom <= station.getUnclippedBoundsInRoot().top)
+        assertTrue(station.getUnclippedBoundsInRoot().bottom <= toggle.getUnclippedBoundsInRoot().top)
+        mileage.assertTextContains("کیلومتر خودرو (اختیاری)")
+        station.assertTextContains("نام جایگاه (اختیاری)")
+        toggle.assertTextContains("یادداشت (اختیاری)")
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بسته‌شده"))
-        toggle.assertTextContains("کارکرد و یادداشت (اختیاری)")
-
-        // 2. Triangle indicator is decorative (no separate accessibility node with "▼" or "▲")
-        compose.onNodeWithText("▼").assertDoesNotExist()
-        compose.onNodeWithText("▲").assertDoesNotExist()
-
-        // 3. Collapsed fields leave the accessibility hierarchy
-        compose.onNodeWithTag("ledgerMileage").assertDoesNotExist()
         compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
 
-        // 4. Expand disclosure
         toggle.performClick()
-        compose.waitForIdle()
-
-        // Exposes stateDescription «بازشده» when expanded
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بازشده"))
-
-        // Triangle still decorative
-        compose.onNodeWithText("▼").assertDoesNotExist()
         compose.onNodeWithText("▲").assertDoesNotExist()
-
-        // Fields are now in the accessibility hierarchy
-        compose.onNodeWithTag("ledgerMileage").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ledgerNotes").performScrollTo().assertIsDisplayed()
-
-        // 5. Enter mileage
-        compose.onNodeWithTag("ledgerMileage").performScrollTo().performTextInput("123456")
-        compose.waitForIdle()
-        assertEquals("123456", ledgerVm.state.value.draft?.mileage)
-
-        // 6. Collapse and verify hidden fields leave accessibility hierarchy
+        val notes = compose.onNodeWithTag("ledgerNotes")
+        notes.performScrollTo().performTextInput("یادداشت نمونه")
         toggle.performScrollTo().performClick()
-        compose.waitForIdle()
-
-        toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بسته‌شده"))
-        compose.onNodeWithTag("ledgerMileage").assertDoesNotExist()
         compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
+        mileage.assertExists()
+        station.assertExists()
 
-        // 7. Reopen and verify value persists across collapse and reopen
-        toggle.performScrollTo().performClick()
-        compose.waitForIdle()
-
-        toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بازشده"))
-        compose.onNodeWithTag("ledgerMileage").performScrollTo().assertIsDisplayed().assertTextContains("123456")
-        assertEquals("123456", ledgerVm.state.value.draft?.mileage)
+        toggle.performClick()
+        notes.performScrollTo().assertIsDisplayed().assertTextContains("یادداشت نمونه")
     }
 }

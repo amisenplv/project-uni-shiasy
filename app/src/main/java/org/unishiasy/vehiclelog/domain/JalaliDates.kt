@@ -2,6 +2,7 @@ package org.unishiasy.vehiclelog.domain
 
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
@@ -163,6 +164,8 @@ internal object JalaliDates {
 
     // Call once at draft creation and retain the returned civil date with the draft.
     fun captureDefaultDate(clock: Clock): LocalDate = clock.instant().atZone(tehran).toLocalDate()
+
+    fun currentTehranTime(clock: Clock): LocalTime = LocalTime.now(clock.withZone(tehran))
 
     private fun daysBeforeMonth(month: Int): Int =
         if (month <= 6) (month - 1) * 31 else daysInFirstSixMonths + (month - 7) * 30

@@ -33,14 +33,14 @@ internal enum class FuelPrice(val rialsPerLiter: Long?) {
     Custom(null),
 }
 
-internal enum class EntryField { Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time, PolicyType, PolicyExpiry }
+internal enum class EntryField { Category, Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time, PolicyType, PolicyExpiry, PolicyInsurer }
 
 internal data class EntryDraft(
     val vehicleId: String,
     val id: UUID,
     val createdAt: Long,
     val editing: Boolean = false,
-    val category: EntryCategory = EntryCategory.Fuel,
+    val category: EntryCategory? = EntryCategory.Fuel,
     val amount: String = "",
     val date: String = "",
     val originalGregorianDate: String? = null,
@@ -55,6 +55,7 @@ internal data class EntryDraft(
     val policyType: String? = null,
     val policyExpiry: String = "",
     val policyReminder: Boolean = false,
+    val policyInsurer: String = "",
     val originalFuelAmountRials: Long? = null,
     val originalFuelVolumeMl: Long? = null,
     val fuelPrice: FuelPrice? = null,
@@ -97,6 +98,7 @@ internal data class EntryDraft(
                 policyType = entry.policyType,
                 policyExpiry = entry.policyExpiresOn?.let(JalaliDates::formatJalaliInput).orEmpty(),
                 policyReminder = entry.policyReminder,
+                policyInsurer = entry.policyInsurer.orEmpty(),
                 originalFuelAmountRials = entry.amountRials.takeIf { category == EntryCategory.Fuel },
                 originalFuelVolumeMl = entry.fuelVolumeMl,
             )
@@ -124,6 +126,9 @@ internal data class EntryDraft(
     }
 
     fun validate(): DraftValidation {
+        val category = category ?: return DraftValidation.Invalid(
+            mapOf(EntryField.Category to R.string.ledger_category_invalid),
+        )
         val errors = mutableMapOf<EntryField, Int>()
         val liters = volume.takeIf { category == EntryCategory.Fuel }
         val rials = if (liters != null) {
@@ -198,6 +203,7 @@ internal data class EntryDraft(
                 policyType = policyType.takeIf { isPolicy },
                 policyExpiresOn = expiry,
                 policyReminder = isPolicy && policyReminder,
+                policyInsurer = policyInsurer.trim().takeIf { isPolicy && it.isNotEmpty() },
             ),
             kilometers,
             edit,

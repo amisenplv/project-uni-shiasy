@@ -39,7 +39,7 @@ class VehicleDatabaseRobolectricTest {
     )
 
     @Test
-    fun migratesPopulatedV1ThroughV6AndMatchesFreshV6Schema() = runBlocking<Unit> {
+    fun migratesPopulatedV1ThroughV7AndMatchesFreshV7Schema() = runBlocking<Unit> {
         val dbName = "robolectric-migration-${UUID.randomUUID()}.db"
         val dbFile = context.getDatabasePath(dbName)
         dbFile.parentFile?.mkdirs()
@@ -140,6 +140,30 @@ class VehicleDatabaseRobolectricTest {
     }
 
     @Test
+    fun migratesExistingVersionSixPolicyWithNoInsurer() = runBlocking<Unit> {
+        val name = "migration-v6-${UUID.randomUUID()}.db"
+        val id = UUID.randomUUID()
+        try {
+            createFixtureFromSchema(name, version = 6)
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
+                db.execSQL(
+                    "INSERT INTO entries (id, vehicleId, category, occurredOn, createdAtEpochMillis, amountRials, occurredAtMinute, policyType) VALUES (?, ?, 'insurance', '2026-03-21', 1, 700000, 870, 'body')",
+                    arrayOf(id.toString(), vehicles[0].id),
+                )
+            }
+            openLatest(name).useDatabase { db ->
+                val entry = checkNotNull(LedgerRepository(db).findById(id))
+                assertEquals("body", entry.policyType)
+                assertEquals(870, entry.occurredAtMinute)
+                assertEquals(700_000L, entry.amountRials)
+                assertEquals(null, entry.policyInsurer)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun policyReminderTracksChangesWithoutDuplicateCostsAndRoundTrips() = runBlocking<Unit> {
         val vehicle = VehicleEntity(
             UUID.randomUUID().toString(), "car", "سمند", tankCapacityMl = 52_500,
@@ -149,6 +173,7 @@ class VehicleDatabaseRobolectricTest {
         val policy = EntryInput(
             vehicle.id, "insurance", "2026-03-21", 700_000L, occurredAtMinute = 870,
             policyType = "third_party", policyExpiresOn = "2027-03-21", policyReminder = true,
+            policyInsurer = "بیمهٔ نمونه",
         )
         val exported = ByteArrayOutputStream()
         freshDatabase().useDatabase { db ->
@@ -157,7 +182,7 @@ class VehicleDatabaseRobolectricTest {
             assertEquals(EntrySaveResult.Saved, ledger.create(id, 1, policy))
             assertEquals(EntrySaveResult.Saved, ledger.create(id, 1, policy))
             val original = db.reminderDao().activeDateReminders().single()
-            assertEquals(EntrySaveResult.Saved, ledger.update(id, policy.copy(policyExpiresOn = "2027-04-01")))
+            assertEquals(EntrySaveResult.Saved, ledger.update(id, policy.copy(policyExpiresOn = "2027-04-01", policyInsurer = "بیمهٔ دوم")))
             val changed = db.reminderDao().activeDateReminders().single()
             assertEquals(original.id, changed.id)
             assertEquals("2027-04-01", changed.dueOn)
@@ -167,6 +192,7 @@ class VehicleDatabaseRobolectricTest {
             assertEquals(1, totals.entryCount)
             assertEquals(700_000L, totals.totalRialsAsLongOrNull())
             assertEquals(870, activity.occurredAtMinute)
+            assertEquals("بیمهٔ دوم", activity.policyInsurer)
             assertEquals(emptyList<HistoryEntry>(), ledger.observeHistoryForVehicle("another-vehicle").first())
             val backup = BackupRepository(db, ReminderNotifications(context, { emptyList() }), {})
             assertEquals(BackupOutcome.Exported, backup.export { exported })
@@ -181,6 +207,7 @@ class VehicleDatabaseRobolectricTest {
             assertEquals(BackupOutcome.Restored, backup.restore { ByteArrayInputStream(exported.toByteArray()) })
             assertEquals(vehicle.copy(photoUri = null), db.vehicleDao().findById(vehicle.id))
             assertEquals(870, LedgerRepository(db).findById(id)?.occurredAtMinute)
+            assertEquals("بیمهٔ دوم", LedgerRepository(db).findById(id)?.policyInsurer)
             assertEquals("2027-04-01", db.reminderDao().activeDateReminders().single().dueOn)
         }
     }
@@ -192,7 +219,7 @@ class VehicleDatabaseRobolectricTest {
 
     private fun openLatest(name: String) = Room.databaseBuilder(context, VehicleDatabase::class.java, name)
         .allowMainThreadQueries()
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
         .addCallback(reminderConstraints)
         .build()
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -109,7 +110,7 @@ class P13AccessibilityAndDatePickerRobolectricTest {
     }
 
     @Test
-    fun highFontScaleStacksSelectorAndFuelFieldsAndEntryPickerSelectsLeapEsfand30() {
+    fun highFontScaleKeepsFuelDateAndTimeAlignedAndSupportsWheelEdits() {
         mountHost(fontScale = 1.5f)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("entryFab").fetchSemanticsNodes().isNotEmpty() }
 
@@ -129,18 +130,38 @@ class P13AccessibilityAndDatePickerRobolectricTest {
         val volumeBounds = compose.onNodeWithTag("ledgerVolume").getUnclippedBoundsInRoot()
         assertTrue("Expected stacked fuel inputs at 1.5x fontScale", priceBounds.top >= volumeBounds.bottom)
 
-        // Quick chip Yesterday selects 1404/12/29
-        compose.onNodeWithTag("ledgerDateYesterday").performScrollTo().performClick()
-        compose.waitForIdle()
-        assertEquals("۱۴۰۴/۱۲/۲۹", ledgerVm.state.value.draft?.date)
+        val firstRate = compose.onNodeWithTag("fuelPrice:1500").getUnclippedBoundsInRoot()
+        val higherRate = compose.onNodeWithTag("fuelPrice:10000").getUnclippedBoundsInRoot()
+        val customRate = compose.onNodeWithTag("fuelPrice:custom").getUnclippedBoundsInRoot()
+        assertTrue(higherRate.top - firstRate.bottom >= 8.dp)
+        assertTrue(higherRate.top == customRate.top && higherRate.bottom == customRate.bottom)
+        val higherWidth = higherRate.right - higherRate.left
+        val customWidth = customRate.right - customRate.left
+        assertTrue(kotlin.math.abs((higherWidth - customWidth).value) <= 1f)
+        assertTrue(customRate.bottom - customRate.top >= 48.dp)
 
-        // Open Jalali calendar picker, step back 1 year from 1404/12 -> 1403/12 (leap year), select day 30
-        compose.onNodeWithTag("ledgerDatePickerOpen").performScrollTo().performClick()
+        compose.onNodeWithText("ثبت سوخت‌گیری").assertIsDisplayed()
+        assertEquals("۱۴۰۵/۰۱/۰۱", ledgerVm.state.value.draft?.date)
+        assertEquals("", ledgerVm.state.value.draft?.time)
+        compose.onNodeWithTag("ledgerDateToday").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerDateYesterday").assertDoesNotExist()
+
+        compose.onNodeWithTag("entryDateTimeFields").performScrollTo()
+        val date = compose.onNodeWithTag("ledgerDatePickerOpen").getUnclippedBoundsInRoot()
+        val time = compose.onNodeWithTag("ledgerTimePickerOpen").getUnclippedBoundsInRoot()
+        assertTrue(date.left >= time.right && date.top == time.top && date.bottom == time.bottom)
+        assertTrue(date.bottom - date.top >= 48.dp)
+
+        // Select leap Esfand 30 using the date wheels.
+        compose.onNodeWithTag("ledgerDatePickerOpen").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("jalaliDatePickerDialog").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("jalaliPickerToday").assertDoesNotExist()
         compose.onNodeWithTag("jalaliPickerYearWheel").performScrollToIndex(1403 - 1300)
+        compose.onNodeWithTag("jalaliPickerMonthWheel").performScrollToIndex(11)
+        compose.onNodeWithTag("jalaliPickerDayWheel").performScrollToIndex(28)
         compose.onNodeWithTag("jalaliPickerDayWheel").performTouchInput { swipeUp() }
         compose.onNodeWithTag("jalaliPickerDay:30").assertIsDisplayed().assertIsSelected()
-        assertEquals("۱۴۰۴/۱۲/۲۹", ledgerVm.state.value.draft?.date)
+        assertEquals("۱۴۰۵/۰۱/۰۱", ledgerVm.state.value.draft?.date)
         compose.onNodeWithTag("jalaliPickerConfirm").performClick()
         assertEquals("۱۴۰۳/۱۲/۳۰", ledgerVm.state.value.draft?.date)
 
@@ -153,6 +174,24 @@ class P13AccessibilityAndDatePickerRobolectricTest {
         compose.onNodeWithTag("jalaliPickerYearWheel").performScrollToIndex(1404 - 1300)
         compose.onNodeWithTag("jalaliPickerConfirm").performClick()
         assertEquals("۱۴۰۴/۱۲/۲۹", ledgerVm.state.value.draft?.date)
+
+        compose.onNodeWithTag("ledgerTimePickerOpen").performScrollTo().performClick()
+        compose.onNodeWithTag("timePickerHourWheel").performScrollToIndex(23)
+        compose.onNodeWithTag("timePickerMinuteWheel").performScrollToIndex(59)
+        assertEquals("", ledgerVm.state.value.draft?.time)
+        compose.onNodeWithTag("timePickerConfirm").performScrollTo().performClick()
+        assertEquals("۲۳:۵۹", ledgerVm.state.value.draft?.time)
+
+        compose.onNodeWithTag("ledgerTimePickerOpen").performClick()
+        compose.onNodeWithTag("timePickerHour:23").assertIsSelected()
+        compose.onNodeWithTag("timePickerMinute:59").assertIsSelected()
+        compose.onNodeWithTag("timePickerMinuteWheel").performScrollToIndex(0)
+        compose.onNodeWithTag("timePickerDismiss").performClick()
+        assertEquals("۲۳:۵۹", ledgerVm.state.value.draft?.time)
+
+        compose.onNodeWithTag("ledgerTimePickerOpen").performClick()
+        compose.onNodeWithTag("timePickerClear").performScrollTo().performClick()
+        assertEquals("", ledgerVm.state.value.draft?.time)
     }
 
     @Test

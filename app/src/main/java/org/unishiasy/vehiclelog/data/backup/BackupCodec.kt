@@ -72,7 +72,9 @@ internal object BackupCodec {
                 "occurredAtMinute" to JsonPrimitive(it.occurredAtMinute),
                 "policyType" to JsonPrimitive(it.policyType), "policyExpiresOn" to JsonPrimitive(it.policyExpiresOn),
                 "policyReminder" to JsonPrimitive(it.policyReminder),
-            )
+            ).let { fields ->
+                it.policyInsurer?.let { name -> JsonObject(fields + ("policyInsurer" to JsonPrimitive(name))) } ?: fields
+            }
         }
         output.appendRows("readings", snapshot.readings.sortedBy { it.id }) {
             record(
@@ -107,7 +109,7 @@ internal object BackupCodec {
         val f = Fields(
             row.asObject(),
             required = setOf("id", "vehicleId", "category", "occurredOn", "createdAtEpochMillis", "notes", "amountRials", "fuelVolumeMl"),
-            optional = setOf("stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn", "policyReminder"),
+            optional = setOf("stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn", "policyReminder", "policyInsurer"),
         )
         val minute = f.optionalInteger("occurredAtMinute")
         checkSnapshot(minute == null || minute in 0L..1439L, BackupError.InvalidEntry)
@@ -116,6 +118,7 @@ internal object BackupCodec {
             f.integer("createdAtEpochMillis"), f.optionalText("notes"), f.optionalInteger("amountRials"), f.optionalInteger("fuelVolumeMl"),
             f.optionalText("stationName"), f.boolean("isFullTank", default = false), minute?.toInt(),
             f.optionalText("policyType"), f.optionalText("policyExpiresOn"), f.boolean("policyReminder"),
+            f.optionalText("policyInsurer"),
         )
     }
 

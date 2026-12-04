@@ -279,7 +279,7 @@ class HomeScreenTest {
         compose.onNodeWithTag("selectorOption:expense").assertIsDisplayed().performClick()
         compose.onNodeWithTag("ledgerCategory").assertIsDisplayed()
         compose.onNodeWithTag("ledgerVolume").assertDoesNotExist()
-        assertEquals("other", ledgerVm.state.value.draft?.category?.key)
+        assertEquals(null, ledgerVm.state.value.draft?.category)
         instrumentation.runOnMainSync {
             ledgerVm.back()
             ledgerVm.back()

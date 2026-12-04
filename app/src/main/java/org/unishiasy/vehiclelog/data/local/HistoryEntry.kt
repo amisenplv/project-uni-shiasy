@@ -16,4 +16,5 @@ data class HistoryEntry(
     val policyType: String? = null,
     val policyExpiresOn: String? = null,
     val policyReminder: Boolean = false,
+    val policyInsurer: String? = null,
 )
