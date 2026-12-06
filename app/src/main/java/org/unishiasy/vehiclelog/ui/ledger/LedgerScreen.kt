@@ -88,6 +88,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -906,7 +907,7 @@ private fun EntryFormScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             StickyFormFooter(
-                actionLabel = stringResource(if (draft.editing) R.string.vehicle_save else R.string.ledger_save),
+                actionLabel = stringResource(R.string.ledger_save),
                 onAction = ledger::save,
                 modifier = Modifier.navigationBarsPadding(),
                 isActionBusy = state.saving,
@@ -993,6 +994,7 @@ private fun EntryForm(
         FuelPriceFields(draft, state, ledger, amountVisualTransformation)
 
         // Full Tank toggle
+        val fullTankLabel = stringResource(R.string.ledger_full_tank)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = VehicleLogShapes.medium,
@@ -1008,7 +1010,7 @@ private fun EntryForm(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.ledger_full_tank),
+                        text = fullTankLabel,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -1021,7 +1023,7 @@ private fun EntryForm(
                 Switch(
                     checked = draft.isFullTank,
                     onCheckedChange = ledger::changeFullTank,
-                    modifier = Modifier.testTag("ledgerFullTankSwitch"),
+                    modifier = Modifier.testTag("ledgerFullTankSwitch").semantics { contentDescription = fullTankLabel },
                     enabled = enabled,
                 )
             }
@@ -1038,16 +1040,17 @@ private fun EntryForm(
             CategoryField(draft.category, enabled, allowFuel = true, onSelect = ledger::changeCategory, error = null)
         }
     } else {
-        if (!isPolicy) EntryMileageFields(draft, state, ledger)
         val amountLabel = when {
             isPolicy -> R.string.ledger_policy_cost
-            draft.category?.key?.let(::allowsUnpricedEntry) == true -> R.string.ledger_optional_amount
-            else -> R.string.ledger_amount
+            draft.category == null -> R.string.ledger_amount
+            allowsUnpricedEntry(draft.category.key) -> R.string.ledger_optional_amount
+            else -> R.string.ledger_required_amount
         }
         EntryTextField(
             draft.amount, EntryField.Amount, amountLabel, state, ledger,
             keyboard = KeyboardType.Decimal,
-            imeAction = ImeAction.Next,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { ledger.save() }),
             visualTransformation = amountVisualTransformation,
         )
         if (isPolicy) {
@@ -1055,8 +1058,8 @@ private fun EntryForm(
                 draft.policyInsurer, EntryField.PolicyInsurer, R.string.ledger_policy_optional_insurer, state, ledger,
             )
             PolicyTypeChoices(draft, state, ledger)
-            EntryMileageFields(draft, state, ledger)
         }
+        EntryMileageFields(draft, state, ledger)
     }
 
     // Gregorian Date warning if present
@@ -1330,7 +1333,8 @@ private fun FuelPriceFields(
     EntryTextField(
         draft.volume, EntryField.Volume, R.string.ledger_volume, state, ledger,
         keyboard = KeyboardType.Decimal,
-        imeAction = ImeAction.Next,
+        imeAction = if (draft.fuelPrice == FuelPrice.Custom) ImeAction.Next else ImeAction.Done,
+        keyboardActions = KeyboardActions(onDone = { ledger.save() }),
     )
     val priceGroup = remember { BringIntoViewRequester() }
     val firstError = state.fieldErrors.keys.minByOrNull { it.ordinal }
@@ -1338,7 +1342,9 @@ private fun FuelPriceFields(
     LaunchedEffect(revealPriceGroup) {
         if (revealPriceGroup) priceGroup.bringIntoView()
     }
-    Text(stringResource(R.string.ledger_fuel_unit_cost), style = MaterialTheme.typography.titleSmall)
+    val rateLabel = if (draft.editing && draft.savedFuelRate != null) R.string.ledger_fuel_unit_cost_edit
+    else R.string.ledger_fuel_unit_cost
+    Text(stringResource(rateLabel), style = MaterialTheme.typography.titleSmall)
     Column(
         modifier = Modifier.fillMaxWidth().bringIntoViewRequester(priceGroup).testTag("fuelPriceChoices"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1368,7 +1374,8 @@ private fun FuelPriceFields(
         EntryTextField(
             draft.customFuelPrice, EntryField.UnitPrice, R.string.ledger_fuel_custom_unit_cost, state, ledger,
             keyboard = KeyboardType.Decimal,
-            imeAction = ImeAction.Next,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { ledger.save() }),
             visualTransformation = amountTransformation,
         )
     } else {
@@ -1398,18 +1405,29 @@ private fun FuelPriceFields(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PolicyTypeChoices(draft: EntryDraft, state: LedgerUiState, ledger: LedgerViewModel) {
-    FlowRow(Modifier.testTag("policyTypeChoices"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((type, label) in listOf("third_party" to R.string.ledger_policy_third_party, "body" to R.string.ledger_policy_body)) {
-            LedgerFilterChip(
-                selected = draft.policyType == type,
-                onClick = { ledger.changeField(EntryField.PolicyType, type) },
-                label = { Text(stringResource(label)) },
-                enabled = !state.saving,
-                modifier = Modifier.heightIn(min = 48.dp),
-            )
-        }
+    val policySection = remember { BringIntoViewRequester() }
+    val revealType = state.fieldErrors.keys.minByOrNull { it.ordinal } == EntryField.PolicyType
+    LaunchedEffect(revealType) {
+        if (revealType) policySection.bringIntoView()
     }
-    state.fieldErrors[EntryField.PolicyType]?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+    Column(Modifier.bringIntoViewRequester(policySection), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(if (draft.editing) R.string.ledger_policy_type else R.string.ledger_policy_type_new),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        FlowRow(Modifier.testTag("policyTypeChoices"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((type, label) in listOf("third_party" to R.string.ledger_policy_third_party, "body" to R.string.ledger_policy_body)) {
+                LedgerFilterChip(
+                    selected = draft.policyType == type,
+                    onClick = { ledger.changeField(EntryField.PolicyType, type) },
+                    label = { Text(stringResource(label)) },
+                    enabled = !state.saving,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
+        }
+        state.fieldErrors[EntryField.PolicyType]?.let { StatusText(it, error = true) }
+    }
 }
 
 @Composable
@@ -1426,7 +1444,10 @@ private fun PolicyExpiryFields(
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("policyExpiry"),
     ) {
-        Text(stringResource(R.string.ledger_policy_expiry_summary, draft.policyExpiry.ifBlank { "—" }))
+        Text(
+            if (draft.policyExpiry.isBlank()) stringResource(R.string.ledger_policy_expiry_optional)
+            else stringResource(R.string.ledger_policy_expiry_summary, draft.policyExpiry),
+        )
     }
     if (draft.policyExpiry.isNotBlank()) {
         TextButton(
@@ -1475,7 +1496,8 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
             keyboard = KeyboardType.Number,
             enabled = !state.saving && !draft.omitMileage,
             hint = if (draft.originalMileage != null && !draft.omitMileage) R.string.ledger_keep_mileage else null,
-            imeAction = ImeAction.Next,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { ledger.save() }),
         )
 
         if (draft.originalMileage != null || draft.omitMileage) {
@@ -1511,8 +1533,9 @@ private fun EntryTextField(
         PersianNumericTransformation
     },
 ) {
-    val error = state.fieldErrors[field]
-    val supportingText = error ?: hint
+    val errorRes = state.fieldErrors[field]
+    val errorMessage = errorRes?.let { stringResource(it) }
+    val supportingText = errorRes ?: hint
     val bringIntoView = remember { BringIntoViewRequester() }
     val firstInvalidField = state.fieldErrors.keys.minByOrNull { it.ordinal }
     LaunchedEffect(firstInvalidField == field) {
@@ -1521,10 +1544,14 @@ private fun EntryTextField(
     OutlinedTextField(
         value = value,
         onValueChange = { ledger.changeField(field, it) },
-        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView).testTag("ledger${field.name}"),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoView)
+            .testTag("ledger${field.name}")
+            .semantics { if (errorMessage != null) error(errorMessage) },
         label = { Text(stringResource(label)) },
         enabled = enabled,
-        isError = error != null,
+        isError = errorRes != null,
         shape = VehicleLogShapes.medium,
         supportingText = supportingText?.let { { Text(stringResource(it)) } },
         singleLine = singleLine,

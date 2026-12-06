@@ -89,7 +89,7 @@ class VehicleSetupTest {
         compose.onNodeWithTag("vehicleName").performTextInput(originalName)
         compose.onNodeWithTag("vehicleYear").performScrollTo().performTextInput("۱٤0۲")
         click(R.string.vehicle_solar_hijri)
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_saved)
 
         val original = runBlocking { database.vehicleDao().observeAll().first().single() }
@@ -104,7 +104,7 @@ class VehicleSetupTest {
 
         val editedName = "سمند LX شخصی"
         compose.onNodeWithTag("vehicleName").performScrollTo().performTextReplacement(editedName)
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_saved)
         val edited = runBlocking { database.vehicleDao().observeAll().first().single() }
         assertEquals(original.copy(displayLabel = editedName), edited)
@@ -114,16 +114,16 @@ class VehicleSetupTest {
     fun showsPersianValidationAndKeepsDraftAtLargerFontScale() {
         openScreen(fontScale = 1.5f)
         click(R.string.vehicle_add)
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_name_required)
 
         val name = "پژو ۲۰۶"
         compose.onNodeWithTag("vehicleName").performScrollTo().performTextInput(name)
         compose.onNodeWithTag("vehicleYear").performScrollTo().performTextInput("۱۴۰")
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_calendar_required)
         click(R.string.vehicle_gregorian)
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_year_invalid)
 
         compose.onNodeWithTag("vehicleName").assertTextContains(name)
@@ -141,7 +141,7 @@ class VehicleSetupTest {
         name.performTextInput("خودروی دستی")
         compose.onNodeWithTag("vehicleYear").performScrollTo().performTextInput("۱۴۰")
         click(R.string.vehicle_solar_hijri)
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_year_invalid)
 
         click(R.string.vehicle_catalog_select)
@@ -157,7 +157,7 @@ class VehicleSetupTest {
         name.assertTextContains("آزمایشی خیال‌گرد بادبادک ۲۰۳ VX")
         assertVisible(R.string.vehicle_year_invalid)
         compose.onNodeWithTag("vehicleYear").performTextReplacement("۱۴۰۲")
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_saved)
 
         val saved = runBlocking { database.vehicleDao().observeAll().first().single() }
@@ -177,7 +177,7 @@ class VehicleSetupTest {
         name.assertTextContains(saved.displayLabel)
         val newLabel = "نام دلخواه VX"
         name.performTextReplacement(newLabel)
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_saved)
 
         val updated = runBlocking { database.vehicleDao().observeAll().first().single() }
@@ -200,7 +200,7 @@ class VehicleSetupTest {
         openScreen(fontScale = acceptanceFontScale)
         click(R.string.vehicle_add)
         compose.onNodeWithText(context.getString(R.string.vehicle_catalog_select)).assertDoesNotExist()
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_name_required)
         capture("manual-name-error")
 
@@ -210,16 +210,16 @@ class VehicleSetupTest {
         name.performScrollTo().performTouchInput { click() }.performTextInput(label)
         year.performScrollTo().performTouchInput { click() }.performTextInput("۱۴۰")
         compose.waitUntil(5_000) { keyboardShown(year) }
-        assertTouchTarget(R.string.vehicle_save)
+        assertTouchTarget(R.string.vehicle_save, scroll = false)
         assertTrue(keyboardShown(year))
         assertTouchTarget(compose.onNodeWithTag("vehicleCancel"), scroll = false)
         assertTrue(keyboardShown(year))
         capture("manual-actions")
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_calendar_required)
         assertTouchTarget(R.string.vehicle_solar_hijri)
         click(R.string.vehicle_solar_hijri)
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_year_invalid)
         name.assertTextContains(label)
         year.assertTextContains("۱۴۰")
@@ -228,7 +228,7 @@ class VehicleSetupTest {
         capture("manual-year-error")
 
         year.performScrollTo().performTextReplacement("۱۴۰۲")
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_saved)
         val saved = runBlocking { database.vehicleDao().observeAll().first().single() }
         assertEquals(label, saved.displayLabel)
@@ -241,7 +241,7 @@ class VehicleSetupTest {
         year.assertTextContains("۱۴۰۲")
         capture("manual-edit")
         name.performScrollTo().performTextReplacement("$label ویرایش")
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_saved)
         assertEquals(saved.copy(displayLabel = "$label ویرایش"), runBlocking {
             database.vehicleDao().observeAll().first().single()
@@ -259,7 +259,7 @@ class VehicleSetupTest {
         name.assertTextContains(retired.displayLabel)
         capture("catalog-retired-edit")
         name.performTextReplacement("نام دلخواه VX")
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_saved)
         assertEquals(retired.copy(displayLabel = "نام دلخواه VX"), runBlocking {
             database.vehicleDao().observeAll().first().single()
@@ -269,7 +269,7 @@ class VehicleSetupTest {
         name.performTextInput("خودروی دستی")
         year.performScrollTo().performTextInput("۱۴۰")
         click(R.string.vehicle_solar_hijri)
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_year_invalid)
         click(R.string.vehicle_catalog_select)
         val search = compose.onNodeWithTag("vehicleCatalogQuery")
@@ -308,7 +308,7 @@ class VehicleSetupTest {
         result.performTouchInput { click() }
         assertPickerDraft(entry.displayLabel)
         year.performScrollTo().performTextReplacement("۱۴۰۲")
-        click(R.string.vehicle_save)
+        saveVehicle()
         assertVisible(R.string.vehicle_saved)
         val saved = runBlocking { database.vehicleDao().observeAll().first().single { it.id != retired.id } }
         assertEquals(entry.displayLabel, saved.displayLabel)
@@ -403,6 +403,10 @@ class VehicleSetupTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText(visibleText).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun saveVehicle() {
+        compose.onNodeWithTag("vehicleSave").assertIsDisplayed().performClick()
     }
 
     private fun click(id: Int) {

@@ -8,7 +8,8 @@
     <string name="vehicle_retry">تلاش دوباره</string>
     <string name="vehicle_add">افزودن خودرو</string>
     <string name="vehicle_edit">ویرایش خودرو</string>
-    <string name="vehicle_name">نام خودرو</string>
+    <string name="vehicle_name">نام خودرو (الزامی)</string>
+    <string name="vehicle_optional_details">مشخصات اختیاری خودرو</string>
     <string name="vehicle_catalog_select">انتخاب خودرو از فهرست مدل‌ها</string>
     <string name="vehicle_catalog_search">جست‌وجوی نام یا مدل خودرو</string>
     <string name="vehicle_catalog_no_matches">خودرویی پیدا نشد. عبارت دیگری را جست‌وجو کنید یا نام خودرو را دستی وارد کنید.</string>
@@ -55,11 +56,12 @@
     <string name="home_full_report">گزارش کامل</string>
     <string name="home_month_spending">هزینه‌های %1$s</string>
     <string name="ledger_amount">مبلغ (تومان)</string>
+    <string name="ledger_required_amount">مبلغ (تومان، الزامی)</string>
     <string name="ledger_date">تاریخ</string>
     <string name="ledger_date_example">نمونه ۱۴۰۵/۰۸/۱۹</string>
     <string name="ledger_original_date">تاریخ فعلی %1$s</string>
     <string name="ledger_replace_date">برای تغییر تاریخ، تاریخ شمسی وارد کنید.</string>
-    <string name="ledger_volume">حجم سوخت (لیتر)</string>
+    <string name="ledger_volume">حجم سوخت (لیتر، الزامی)</string>
     <string name="ledger_notes">یادداشت (اختیاری)</string>
     <string name="ledger_mileage">کارکرد خودرو (کیلومتر، اختیاری)</string>
     <string name="ledger_mileage_reference">آخرین کارکرد ثبت‌شده %1$s کیلومتر</string>
@@ -70,7 +72,7 @@
     <string name="ledger_restore_mileage">بازگرداندن کارکرد</string>
     <string name="ledger_omit_mileage_hint">این مورد بدون کارکرد ذخیره می‌شود.</string>
     <string name="ledger_amount_required">مبلغ را به تومان وارد کنید.</string>
-    <string name="ledger_amount_invalid">مبلغ باید مثبت و حداکثر با یک رقم اعشار باشد.</string>
+    <string name="ledger_amount_invalid">مبلغ را به تومان، بیشتر از صفر و با حداکثر یک رقم اعشار وارد کنید. مبلغ خیلی بزرگ قابل ثبت نیست.</string>
     <string name="ledger_date_invalid">یک تاریخ شمسی معتبر از سال ۱۳۰۰ تا ۱۴۹۸ وارد کنید.</string>
     <string name="ledger_volume_invalid">حجم باید بیشتر از صفر باشد و تا ۳ رقم اعشار داشته باشد.</string>
     <string name="ledger_mileage_invalid">کارکرد را به کیلومتر و به‌صورت عدد صحیح از صفر به بالا وارد کنید.</string>
@@ -190,11 +192,11 @@
     <string name="backup_file_unavailable">خواندن یا ذخیرهٔ فایل انجام نشد. فایل یا محل دیگری انتخاب کنید.</string>
     <string name="backup_storage_failure">دسترسی به اطلاعات فرمون ممکن نشد. دوباره تلاش کنید.</string>
     <string name="home_empty_title">اولین خودرو را اضافه کنید</string>
-    <string name="home_empty_description">برای ثبت هزینه‌ها، مصرف سوخت و کارکرد، ابتدا مشخصات خودروی خود را وارد کنید.</string>
+    <string name="home_empty_description">برای شروع، فقط نام خودرو را وارد کنید.</string>
     <string name="home_empty_backup_title">قبلاً پشتیبان گرفته‌اید؟</string>
     <string name="home_empty_backup_description">اگر قبلاً از فرمون فایل پشتیبان تهیه کرده‌اید، می‌توانید آن را بازیابی کنید.</string>
     <string name="home_log_fuel">ثبت سوخت‌گیری</string>
-    <string name="home_log_expense">ثبت هزینه</string>
+    <string name="home_log_expense">ثبت هزینه و سرویس</string>
     <string name="home_all_history">همهٔ سوابق</string>
     <string name="home_notebook_report">گزارش ماهانه</string>
     <string name="home_notebook_reminders">یادآورها</string>
@@ -223,8 +225,8 @@
     <string name="entry_type_fuel">سوخت</string>
     <string name="entry_type_expense">هزینه</string>
     <string name="entry_type_service">سرویس</string>
-    <string name="entry_type_fuel_desc">مبلغ پرداختی و حجم سوخت</string>
-    <string name="entry_type_expense_desc">سرویس، تعمیر و سایر هزینه‌ها</string>
+    <string name="entry_type_fuel_desc">با حجم سوخت و قیمت هر لیتر</string>
+    <string name="entry_type_expense_desc">تعویض روغن، تعمیر، قطعات و سایر هزینه‌ها</string>
     <string name="entry_type_service_desc">تعویض روغن، تعمیر و تعویض قطعات</string>
     <string name="entry_type_selector_title">نوع ثبت</string>
     <string name="vehicle_select_title">انتخاب خودرو</string>
@@ -310,7 +312,8 @@
     <!-- Home Screen Redesign -->
     <string name="home_average_consumption">میانگین مصرف</string>
     <string name="home_consumption_unit">در ۱۰۰ کیلومتر</string>
-    <string name="home_consumption_insufficient">ثبت ۲ باک پر</string>
+    <string name="home_consumption_insufficient">دادهٔ کافی برای محاسبه نیست</string>
+    <string name="home_consumption_below_display_precision">کمتر از ۰٫۱ لیتر</string>
     <string name="home_all_expenses">همهٔ هزینه‌ها</string>
     <string name="home_monthly_expense">هزینه این ماه</string>
 
@@ -334,7 +337,8 @@
     <string name="ledger_time_hint">اختیاری، مانند ۱۴:۳۰</string>
     <string name="ledger_time_invalid">ساعت را به صورت ۲۴ ساعته وارد کنید، مانند ۱۴:۳۰.</string>
     <string name="ledger_vehicle_kilometers">کیلومتر خودرو (اختیاری)</string>
-    <string name="ledger_fuel_unit_cost">هزینه هر لیتر</string>
+    <string name="ledger_fuel_unit_cost">قیمت هر لیتر (تومان، الزامی)</string>
+    <string name="ledger_fuel_unit_cost_edit">قیمت هر لیتر (تومان)</string>
     <string name="vehicle_tank_capacity">ظرفیت باک به لیتر (اختیاری)</string>
     <string name="vehicle_tank_capacity_summary">ظرفیت باک %1$s لیتر</string>
     <string name="vehicle_tank_capacity_invalid">ظرفیت باک را به لیتر و بیشتر از صفر وارد کنید.</string>
@@ -348,12 +352,15 @@
     <string name="ledger_policy_options">نوع بیمه</string>
     <string name="ledger_policy_third_party">شخص ثالث</string>
     <string name="ledger_policy_body">بدنه</string>
-    <string name="ledger_policy_cost">هزینه بیمه</string>
+    <string name="ledger_policy_cost">هزینه بیمه (تومان، الزامی)</string>
+    <string name="ledger_policy_type">نوع بیمه</string>
+    <string name="ledger_policy_type_new">نوع بیمه (الزامی)</string>
     <string name="ledger_policy_insurer">شرکت بیمه‌گر</string>
     <string name="ledger_policy_optional_insurer">شرکت بیمه‌گر (اختیاری)</string>
     <string name="ledger_policy_issue_date">تاریخ صدور بیمه‌نامه</string>
     <string name="ledger_policy_expiry">تاریخ انقضا</string>
     <string name="ledger_policy_expiry_summary">تاریخ انقضا · %1$s</string>
+    <string name="ledger_policy_expiry_optional">تاریخ انقضا (اختیاری)</string>
     <string name="ledger_policy_clear_expiry">پاک کردن تاریخ انقضا</string>
     <string name="ledger_policy_reminder">یادآور انقضای بیمه</string>
     <string name="ledger_policy_type_required">نوع بیمه را انتخاب کنید.</string>

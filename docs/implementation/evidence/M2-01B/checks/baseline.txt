@@ -1,0 +1,16 @@
+Money: 150000 toman = 1500000 rials; 300000.1 = 3000001; zero/negative/precision/overflow rejected
+Entry draft: exact amount typed, rejected with Volume and UnitPrice errors
+Backup v1: supported older detailed row read and encoded, exact 3000001 rials and 10000 ml
+Backup v1: null and zero volume rejected as InvalidEntry, extra tariff key rejected
+Backup v2: current reader rejects as UnsupportedVersion before restore
+M1-03 baseline: v1 decodes an enabled insurance expiry with no associated reminder
+A both APIs: 10.0 L/100 km
+B both APIs: unavailable
+C both APIs: unavailable
+D both APIs: 10.0 L/100 km
+E before both APIs: unavailable
+E after synthetic row replacement both APIs: 10.0 L/100 km
+F both APIs: 4.0 L/100 km
+G both APIs: 10.0 L/100 km
+Room entry exports v2–7: nullable fuelVolumeMl; no persisted rate column
+v7 exported DDL / raw SQLite reopen: 1500000 rials + null and 3000001 rials + 10000 ml; fuel sum 4500001; FK and integrity clean

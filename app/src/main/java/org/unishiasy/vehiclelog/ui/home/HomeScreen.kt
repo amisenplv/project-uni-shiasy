@@ -280,7 +280,7 @@ internal fun HomeScreen(
                     onOpenReport = { onOpenDashboard(selectedVehicle, displayedMonth) },
                 )
 
-                val historyEntries = state.allHistory ?: state.recentHistory.orEmpty()
+                val historyEntries = state.allHistory.orEmpty()
                 val avgConsumption = remember(historyEntries, selectedVehicle.id) {
                     FuelConsumptionCalculator.calculateAverageL100Km(
                         entries = historyEntries,
@@ -317,10 +317,10 @@ internal fun HomeScreen(
                         }
                         Column {
                             Text(
-                                if (avgConsumption != null) {
-                                    "${String.format(Locale.US, "%.1f", avgConsumption).replace('.', '٫').withPersianDigits()} ${stringResource(R.string.trip_unit_liter)}"
-                                } else {
-                                    stringResource(R.string.home_consumption_insufficient)
+                                when {
+                                    avgConsumption == null -> stringResource(R.string.home_consumption_insufficient)
+                                    avgConsumption < 0.05 -> stringResource(R.string.home_consumption_below_display_precision)
+                                    else -> "${String.format(Locale.US, "%.1f", avgConsumption).replace('.', '٫').withPersianDigits()} ${stringResource(R.string.trip_unit_liter)}"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

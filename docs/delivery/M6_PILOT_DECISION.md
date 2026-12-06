@@ -1,5 +1,7 @@
 # M6.0 closed-pilot decision record
 
+The owner approved a free offline-only closed pilot on 2026-12-05. The [current pilot decision](../implementation/01-approved-pilot-scope.md) and [release gates](../implementation/08-release-gate-tracker.md) govern that track. This record retains the historical cloud-enabled proposal and its approval requirements for any future reopening.
+
 Prepared 2026-11-16. **Planning complete. Product-owner decisions pending.**
 
 **External staging: BLOCKED. Real-data pilot: BLOCKED.** Option A is approved for the limited-pilot design. The running service can read snapshots. M5.0–M5.4 are accepted for isolated synthetic testing. External staging requires explicit authorization and provider eligibility. A real-data pilot additionally requires policy approval, operational controls, and the acceptance evidence below. Public release readiness remains unestablished. The [M4 physical release gate](BACKLOG.md#deferred-m4-physical-release-acceptance) remains **DEFERRED / NOT VERIFIED** and open.

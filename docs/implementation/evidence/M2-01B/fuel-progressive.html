@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ثبت سوخت‌گیری · نمونهٔ فرمون</title>
+<style>
+  :root { color-scheme: light; font: 100%/1.6 system-ui, sans-serif; background: #edf4f1; color: #162922; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 29rem; margin-inline: auto; padding: 1rem; }
+  h1 { font-size: 1.45rem; margin-block: .3rem; }
+  small, .hint { display: block; color: #43584f; }
+  .hint { margin-block: .4rem 1rem; }
+  .card { background: white; border: 1px solid #bccfc7; border-radius: 1rem; padding: 1rem; }
+  .field { margin-block-end: .85rem; }
+  label, summary, dt { font-weight: 650; }
+  input:not([type=checkbox]), textarea, button { display: block; width: 100%; min-height: 2.85rem; font: inherit; border-radius: .65rem; }
+  input:not([type=checkbox]), textarea { border: 1px solid #567268; padding: .45rem .65rem; margin-block-start: .2rem; }
+  textarea { resize: vertical; }
+  details { border-block-start: 1px solid #bccfc7; }
+  summary { cursor: pointer; min-height: 2.85rem; padding-block: .55rem; color: #00574a; }
+  button { cursor: pointer; font-weight: 700; border: 1px solid #00574a; background: #00574a; color: white; padding: .4rem; }
+  button.secondary { background: white; color: #00574a; }
+  .actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: .55rem; position: sticky; bottom: 0; background: white; padding-block: .55rem; }
+  .choice { display: flex; gap: .6rem; align-items: center; min-height: 2.85rem; }
+  .choice input { accent-color: #00574a; }
+  .error, [aria-invalid=true] { color: #98251c; }
+  .error { display: block; margin-block: .2rem; }
+  :focus-visible { outline: 3px solid #006c5c; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  dd { margin-inline-start: 0; margin-block-end: .7rem; }
+  dialog { max-width: min(26rem, 90vw); padding: 1.25rem; border: 1px solid #567268; border-radius: 1rem; }
+  dialog h2 { margin-block-start: 0; }
+</style>
+<main>
+  <small>نمونهٔ پژوهشی · داده‌ها فقط در همین صفحه می‌مانند.</small>
+  <h1 id="title">ثبت سوخت‌گیری</h1>
+  <p>پژو آزمایشی · <bdi>۱۴۰۵/۰۹/۱۵</bdi></p>
+  <form id="fuel" class="card" aria-labelledby="title" novalidate>
+    <div class="field">
+      <label for="amount">مبلغ پرداختی (تومان)</label>
+      <input id="amount" required dir="ltr" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-describedby="amount-hint amount-error">
+      <small id="amount-hint">برای ثبت هزینه، همین مبلغ کافی است. اگر مبلغ را ندارید، آن را از حجم و قیمت هر لیتر حساب کنید.</small>
+      <span class="error" id="amount-error" hidden></span>
+    </div>
+    <details id="details">
+      <summary>جزئیات سوخت‌گیری (اختیاری)</summary>
+      <div class="field">
+        <label for="volume">حجم سوخت (لیتر)</label>
+        <input id="volume" dir="ltr" inputmode="decimal" autocomplete="off" aria-describedby="volume-error">
+        <span class="error" id="volume-error" hidden></span>
+      </div>
+      <div class="field">
+        <label for="rate">قیمت هر لیتر (تومان)</label>
+        <input id="rate" dir="ltr" inputmode="decimal" autocomplete="off" aria-describedby="rate-error">
+        <span class="error" id="rate-error" hidden></span>
+        <p id="estimate" aria-live="polite" hidden></p>
+        <button type="button" id="use-estimate" class="secondary" hidden>استفاده از مبلغ محاسبه‌شده</button>
+      </div>
+      <div class="field">
+        <label for="odometer">کارکرد خودرو (کیلومتر)</label>
+        <input id="odometer" dir="ltr" inputmode="numeric" autocomplete="off" aria-describedby="odometer-error">
+        <span class="error" id="odometer-error" hidden></span>
+      </div>
+      <label class="choice"><input type="checkbox" id="full"> باک پر شد</label>
+      <div class="field">
+        <label for="station">نام جایگاه</label>
+        <input id="station" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="time">زمان سوخت‌گیری (ساعت و دقیقه)</label>
+        <input id="time" dir="ltr" autocomplete="off" aria-describedby="time-error">
+        <span class="error" id="time-error" hidden></span>
+      </div>
+      <div class="field">
+        <label for="notes">یادداشت</label>
+        <textarea id="notes" rows="2"></textarea>
+      </div>
+    </details>
+    <small class="hint">هزینه ثبت می‌شود. برای محاسبهٔ مصرف، حجم همهٔ سوخت‌گیری‌های بین دو باک پر و کارکرد در آغاز و پایان لازم است.</small>
+    <div class="actions">
+      <button type="submit">ثبت سوخت‌گیری</button>
+      <button type="button" id="cancel" class="secondary">انصراف</button>
+    </div>
+  </form>
+  <section id="record" class="card" aria-labelledby="result-title" hidden>
+    <h2 id="result-title" tabindex="-1">سوخت‌گیری ثبت شد</h2>
+    <dl id="record-values"></dl>
+    <div class="actions">
+      <button type="button" id="edit">ویرایش ثبت</button>
+      <button type="button" id="new" class="secondary">ثبت جدید</button>
+    </div>
+  </section>
+  <dialog id="confirmation" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-copy"></p>
+    <form method="dialog" class="actions">
+      <button id="confirm" value="confirm"></button>
+      <button class="secondary" value="back" autofocus>بازگشت به فرم</button>
+    </form>
+  </dialog>
+</main>
+<script>
+  const field = (id) => document.getElementById(id);
+  const form = field("fuel");
+  const details = field("details");
+  const confirmation = field("confirmation");
+  const formatter = new Intl.NumberFormat("fa-IR");
+  const max = 9223372036854775807n;
+  const fieldIds = ["amount", "volume", "rate", "odometer", "station", "time", "notes"];
+  const numericFields = ["amount", "volume", "rate", "odometer", "time"];
+  let record = null;
+  let originalDraft;
+  let onConfirm;
+
+  function normalize(value) {
+    return value.trim().replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 15)).replaceAll("٫", ".");
+  }
+
+  function scaled(value, pattern, precision, allowZero = false) {
+    const text = normalize(value);
+    if (!text) return null;
+    const match = text.match(pattern);
+    if (!match) return undefined;
+    const units = BigInt(match[1].replace(/[,٬]/g, "") + (match[2] ?? "").padEnd(precision, "0"));
+    return units <= max && (allowZero || units > 0n) ? units : undefined;
+  }
+
+  const tomans = (value) => scaled(value, /^([0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?:٬[0-9]{3})+)(?:\.([0-9]))?$/, 1);
+  const liters = (value) => scaled(value, /^([0-9]+)(?:\.([0-9]{1,3}))?$/, 3);
+  const kilometers = (value) => scaled(value, /^([0-9]+)$/, 0, true);
+
+  function display(value, scale, unit) {
+    const base = 10n ** BigInt(scale);
+    const decimals = String(value % base).padStart(scale, "0").replace(/0+$/, "");
+    const suffix = decimals ? "٫" + Array.from(decimals, (digit) => formatter.format(Number(digit))).join("") : "";
+    return formatter.format(value / base) + suffix + " " + unit;
+  }
+
+  const paymentLabel = (amountRials) => display(amountRials, 1, "تومان");
+
+  function impliedPayment(volume, rate) {
+    if (typeof volume !== "bigint" || typeof rate !== "bigint") return null;
+    const product = volume * rate;
+    const whole = product / 1000n;
+    const remainder = product % 1000n;
+    const rounded = whole + (remainder > 500n || (remainder === 500n && whole % 2n === 1n) ? 1n : 0n);
+    return rounded > 0n && rounded <= max ? rounded : undefined;
+  }
+
+  function draft() {
+    return { ...Object.fromEntries(fieldIds.map((id) => [id, field(id).value])), full: field("full").checked };
+  }
+
+  function showEstimate() {
+    const estimate = impliedPayment(liters(field("volume").value), tomans(field("rate").value));
+    const canUse = typeof estimate === "bigint";
+    field("estimate").hidden = estimate === null;
+    field("estimate").textContent = canUse ? "مبلغ محاسبه‌شده " + paymentLabel(estimate) :
+      "مبلغ محاسبه‌شده قابل ثبت نیست. حجم و قیمت هر لیتر را بررسی کنید.";
+    field("use-estimate").hidden = !canUse || field("amount").value.trim() !== "";
+  }
+
+  function showError(id, message) {
+    const label = field(id + "-error");
+    label.textContent = message;
+    label.hidden = !message;
+    if (message) field(id).setAttribute("aria-invalid", "true");
+    else field(id).removeAttribute("aria-invalid");
+  }
+
+  function ask(title, copy, action, callback) {
+    field("confirm-title").textContent = title;
+    field("confirm-copy").textContent = copy;
+    field("confirm").textContent = action;
+    onConfirm = callback;
+    confirmation.showModal();
+  }
+
+  confirmation.querySelector("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const callback = onConfirm;
+    onConfirm = null;
+    confirmation.close();
+    if (event.submitter?.value === "confirm") callback?.();
+  });
+
+  confirmation.addEventListener("cancel", () => { onConfirm = null; });
+
+  function showRecord() {
+    form.hidden = true;
+    field("record").hidden = false;
+    field("record-values").replaceChildren();
+    for (const [label, value] of [
+      ["مبلغ پرداختی", paymentLabel(record.amount)],
+      ["حجم سوخت", record.volume === null ? "ثبت نشده" : display(record.volume, 3, "لیتر")],
+      ["قیمت هر لیتر", record.rate === null ? "ثبت نشده" : display(record.rate, 1, "تومان")],
+      ["کارکرد خودرو", record.odometer === null ? null : display(record.odometer, 0, "کیلومتر")],
+      ["وضعیت باک", record.draft.full ? "باک پر شد" : null],
+      ["نام جایگاه", record.draft.station.trim()],
+      ["زمان سوخت‌گیری", record.draft.time.trim()],
+      ["یادداشت", record.draft.notes.trim()],
+    ]) {
+      if (!value) continue;
+      const heading = document.createElement("dt");
+      const description = document.createElement("dd");
+      heading.textContent = label;
+      description.textContent = value;
+      field("record-values").append(heading, description);
+    }
+    field("result-title").focus();
+  }
+
+  function openForm(values) {
+    form.reset();
+    if (values) fieldIds.forEach((id) => { field(id).value = values[id]; });
+    field("full").checked = values?.full ?? false;
+    details.open = !!values && (fieldIds.slice(1).some((id) => values[id].trim()) || values.full);
+    numericFields.forEach((id) => showError(id, ""));
+    originalDraft = draft();
+    field("title").textContent = record ? "ویرایش سوخت‌گیری" : "ثبت سوخت‌گیری";
+    field("record").hidden = true;
+    form.hidden = false;
+    showEstimate();
+  }
+
+  form.addEventListener("input", (event) => {
+    if (numericFields.includes(event.target.id)) showError(event.target.id, "");
+    showEstimate();
+  });
+
+  field("use-estimate").addEventListener("click", () => {
+    const estimate = impliedPayment(liters(field("volume").value), tomans(field("rate").value));
+    if (field("amount").value.trim() || typeof estimate !== "bigint") return;
+    field("amount").value = paymentLabel(estimate).replace(/ تومان$/, "");
+    showError("amount", "");
+    showEstimate();
+    field("amount").focus();
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    numericFields.forEach((id) => showError(id, ""));
+    const values = draft();
+    const amount = tomans(values.amount);
+    const volume = liters(values.volume);
+    const rate = tomans(values.rate);
+    const odometer = kilometers(values.odometer);
+    const time = normalize(values.time);
+    const estimate = impliedPayment(volume, rate);
+    const errors = new Map();
+    if (typeof amount !== "bigint") errors.set("amount", "مبلغی مثبت به تومان با حداکثر یک رقم اعشار وارد کنید.");
+    if (volume === undefined) errors.set("volume", "حجمی مثبت به لیتر با حداکثر سه رقم اعشار وارد کنید.");
+    if (rate === undefined) errors.set("rate", "قیمت هر لیتر را به تومان با حداکثر یک رقم اعشار وارد کنید.");
+    if (odometer === undefined) errors.set("odometer", "کارکرد را به کیلومتر و بدون اعشار وارد کنید.");
+    if (time && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) errors.set("time", "زمان را مانند ۰۹:۳۰ وارد کنید.");
+    if (estimate === undefined && typeof amount === "bigint") errors.set("rate", "مبلغ محاسبه‌شده قابل ثبت نیست. حجم و قیمت هر لیتر را بررسی کنید.");
+    if (errors.size) {
+      if ([...errors.keys()].some((id) => id !== "amount")) details.open = true;
+      for (const [id, message] of errors) showError(id, message);
+      field(errors.keys().next().value).focus();
+      return;
+    }
+    const save = () => {
+      record = { amount, volume, rate, odometer, draft: values };
+      showRecord();
+    };
+    if (typeof estimate === "bigint" && estimate !== amount) {
+      ask("مبلغ پرداختی ثبت شود؟",
+        "مبلغ پرداختی " + paymentLabel(amount) + " است. مبلغ محاسبه‌شده " + paymentLabel(estimate) + " است.",
+        "ثبت مبلغ پرداختی", save);
+    } else save();
+  });
+
+  field("cancel").addEventListener("click", () => {
+    const leave = () => {
+      if (record) showRecord();
+      else {
+        openForm();
+        field("amount").focus();
+      }
+    };
+    if (JSON.stringify(draft()) !== JSON.stringify(originalDraft)) {
+      ask("از تغییرات صرف‌نظر شود؟", "تغییرات این فرم ذخیره نمی‌شود.", "انصراف", leave);
+    } else leave();
+  });
+
+  field("edit").addEventListener("click", () => {
+    openForm(record.draft);
+    field("amount").focus();
+  });
+
+  field("new").addEventListener("click", () => {
+    record = null;
+    openForm();
+    field("amount").focus();
+  });
+
+  openForm();
+</script>

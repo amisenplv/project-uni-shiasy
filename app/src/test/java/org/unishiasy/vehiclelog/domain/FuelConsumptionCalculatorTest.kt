@@ -2,154 +2,187 @@ package org.unishiasy.vehiclelog.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 
 class FuelConsumptionCalculatorTest {
+    private val opening = fill("01", 1_000L, ml = 40_000L)
+    private val partial = fill("02", 1_100L, full = false)
+    private val closing = fill("04", 1_200L)
+    private val mixedFills = listOf(opening, partial, closing)
 
-    private fun createEntry(
-        id: String = "entry-1",
-        vehicleId: String = "veh-1",
-        odometerKm: Long? = 10_000L,
-        fuelVolumeMl: Long? = 40_000L,
-        isFullTank: Boolean = true,
-        occurredOn: String = "2026-03-01",
-        category: String = "fuel",
-    ): HistoryEntry {
-        return HistoryEntry(
-            id = id,
-            vehicleId = vehicleId,
-            category = category,
-            occurredOn = occurredOn,
-            createdAtEpochMillis = 1700000000000L,
-            notes = null,
-            amountRials = 1_200_000L,
-            fuelVolumeMl = fuelVolumeMl,
-            linkedOdometerKm = odometerKm,
-            isFullTank = isFullTank,
-        )
+    @Test
+    fun mixedFillsAverageIncludesPartialPurchase() {
+        assertEquals(10.0, FuelConsumptionCalculator.calculateAverageL100Km(mixedFills)!!, 0.001)
     }
 
     @Test
-    fun returnsNullWhenEntriesEmpty() {
-        val result = FuelConsumptionCalculator.calculateAverageL100Km(emptyList())
-        assertNull(result)
+    fun mixedFillsIntervalIncludesPartialPurchase() {
+        val interval = FuelConsumptionCalculator.calculateIntervals(mixedFills).single()
+        assertEquals(10.0, interval.consumptionL100Km, 0.001)
+        assertEquals(20.0, interval.fuelLiters, 0.001)
+        assertEquals(200L, interval.distanceKm)
     }
 
     @Test
-    fun returnsNullWhenLessThanTwoFullTankEntries() {
-        val singleEntry = listOf(createEntry(odometerKm = 10_000L, fuelVolumeMl = 40_000L, isFullTank = true))
-        assertNull(FuelConsumptionCalculator.calculateAverageL100Km(singleEntry))
-
-        val twoEntriesOneNotFull = listOf(
-            createEntry(id = "1", odometerKm = 10_000L, fuelVolumeMl = 40_000L, isFullTank = true),
-            createEntry(id = "2", odometerKm = 10_500L, fuelVolumeMl = 30_000L, isFullTank = false),
-        )
-        assertNull(FuelConsumptionCalculator.calculateAverageL100Km(twoEntriesOneNotFull))
+    fun consecutiveFullTanksExcludeTheOpeningPurchase() {
+        assertSingleInterval(listOf(closing, opening.copy(fuelVolumeMl = null)), 5.0, 10.0)
     }
 
     @Test
-    fun returnsNullWhenOdometerOrVolumeIsNull() {
-        val nullOdometer = listOf(
-            createEntry(id = "1", odometerKm = null, fuelVolumeMl = 40_000L, isFullTank = true),
-            createEntry(id = "2", odometerKm = 10_500L, fuelVolumeMl = 40_000L, isFullTank = true),
+    fun includesMultiplePartialFillsEvenWithoutOdometerReadings() {
+        val fills = mixedFills + listOf(
+            partial.copy(id = "second-partial", linkedOdometerKm = null, fuelVolumeMl = 5_000L),
+            fill("03", null, full = false, ml = 5_000L),
         )
-        assertNull(FuelConsumptionCalculator.calculateAverageL100Km(nullOdometer))
-
-        val nullVolume = listOf(
-            createEntry(id = "1", odometerKm = 10_000L, fuelVolumeMl = 40_000L, isFullTank = true),
-            createEntry(id = "2", odometerKm = 10_500L, fuelVolumeMl = null, isFullTank = true),
-        )
-        assertNull(FuelConsumptionCalculator.calculateAverageL100Km(nullVolume))
+        assertSingleInterval(fills.reversed(), 15.0, 30.0)
     }
 
     @Test
-    fun calculatesAverageForConsecutiveFullTankFillUps() {
-        // 40L over 500km = 8.0 L/100km
-        val entries = listOf(
-            createEntry(id = "1", odometerKm = 10_000L, fuelVolumeMl = 50_000L, isFullTank = true),
-            createEntry(id = "2", odometerKm = 10_500L, fuelVolumeMl = 40_000L, isFullTank = true),
-        )
-        val result = FuelConsumptionCalculator.calculateAverageL100Km(entries)
-        assertEquals(8.0, result!!, 0.001)
+    fun fullPurchaseWithoutMileageContributesBetweenUsableEndpoints() {
+        val middle = partial.copy(isFullTank = true, linkedOdometerKm = null)
+        assertSingleInterval(listOf(opening, middle, closing), 10.0, 20.0)
+        assertUnavailable(listOf(opening, middle, closing.copy(isFullTank = false)))
     }
 
     @Test
-    fun calculatesAverageAcrossMultipleIntervals() {
-        // Interval 1: 500km, 40L
-        // Interval 2: 500km, 50L
-        // Total: 1000km, 90L -> 9.0 L/100km
-        val entries = listOf(
-            createEntry(id = "1", odometerKm = 10_000L, fuelVolumeMl = 40_000L, isFullTank = true),
-            createEntry(id = "2", odometerKm = 10_500L, fuelVolumeMl = 40_000L, isFullTank = true),
-            createEntry(id = "3", odometerKm = 11_000L, fuelVolumeMl = 50_000L, isFullTank = true),
-        )
-        val result = FuelConsumptionCalculator.calculateAverageL100Km(entries)
-        assertEquals(9.0, result!!, 0.001)
+    fun requiresTwoFullTanksWithReadings() {
+        assertUnavailable(emptyList())
+        assertUnavailable(listOf(opening))
+        assertUnavailable(listOf(opening, partial))
+        assertUnavailable(listOf(opening.copy(linkedOdometerKm = null), closing))
     }
 
     @Test
-    fun sortsUnorderedEntriesCorrectly() {
-        val entries = listOf(
-            createEntry(id = "2", odometerKm = 10_500L, fuelVolumeMl = 40_000L, isFullTank = true),
-            createEntry(id = "1", odometerKm = 10_000L, fuelVolumeMl = 50_000L, isFullTank = true),
-        )
-        val result = FuelConsumptionCalculator.calculateAverageL100Km(entries)
-        assertEquals(8.0, result!!, 0.001)
+    fun rejectsEqualReversedAndNegativeOdometers() {
+        for (closingKm in listOf(1_000L, 900L, Long.MIN_VALUE)) {
+            assertUnavailable(listOf(opening, closing.copy(linkedOdometerKm = closingKm)))
+        }
+        assertUnavailable(listOf(opening, partial.copy(linkedOdometerKm = 1_201L), closing))
     }
 
     @Test
-    fun returnsNullWhenTotalDistanceDeltaIsZeroOrNegative() {
-        val entries = listOf(
-            createEntry(id = "1", odometerKm = 10_500L, fuelVolumeMl = 40_000L, isFullTank = true),
-            createEntry(id = "2", odometerKm = 10_500L, fuelVolumeMl = 40_000L, isFullTank = true),
+    fun withholdsIntervalsTouchingAmbiguousFullTanksAndRecoversAtLaterAnchors() {
+        val sameDay = opening.occurredOn
+        val laterClosing = fill("06", 1_400L)
+        val earlierOpening = fill("01", 800L).copy(occurredOn = "2026-02-28")
+        val unknownTime = partial.copy(occurredOn = sameDay, linkedOdometerKm = null)
+        assertUnavailable(listOf(earlierOpening, opening, unknownTime, closing))
+        assertSingleInterval(listOf(opening, unknownTime, closing, laterClosing), 5.0, 10.0)
+
+        val equalMinute = listOf(opening, partial, closing).map {
+            it.copy(occurredOn = sameDay, occurredAtMinute = 720)
+        }
+        assertUnavailable(equalMinute.reversed())
+    }
+
+    @Test
+    fun ordersSameDayPurchasesByOccurrenceMinuteRatherThanCreationOrMileage() {
+        val sameDay = listOf(opening, partial.copy(linkedOdometerKm = null), closing)
+            .mapIndexed { index, fill ->
+                fill.copy(
+                    occurredOn = opening.occurredOn,
+                    occurredAtMinute = 540 + 60 * index,
+                    createdAtEpochMillis = 3L - index,
+                )
+            }
+        assertSingleInterval(sameDay.reversed(), 10.0, 20.0)
+        assertUnavailable(sameDay.map {
+            if (it.id == closing.id) it.copy(occurredAtMinute = 480) else it
+        })
+        assertUnavailable(sameDay.map {
+            if (it.id == partial.id) it.copy(occurredAtMinute = 1440) else it
+        })
+    }
+
+    @Test
+    fun rejectsUndatedFuelRatherThanAssumingItIsOutsideAValidInterval() {
+        assertUnavailable(listOf(opening, partial.copy(occurredOn = "2026-02-30"), closing))
+    }
+
+    @Test
+    fun withholdsUnknownZeroAndNegativeVolumeWithoutBridgingOverABadClosingFill() {
+        for (invalidMl in listOf(null, 0L, -1L)) {
+            assertUnavailable(listOf(opening, partial.copy(fuelVolumeMl = invalidMl), closing))
+            assertUnavailable(listOf(opening, closing.copy(fuelVolumeMl = invalidMl)))
+            assertSingleInterval(
+                listOf(opening, closing.copy(fuelVolumeMl = invalidMl), fill("06", 1_400L)),
+                5.0,
+                10.0,
+            )
+        }
+    }
+
+    @Test
+    fun isolatesVehiclesAndIgnoresNonFuelEntries() {
+        val otherOpening = fill("02", 5_000L, vehicle = "other")
+        val otherClosing = fill("03", 5_100L, vehicle = "other", ml = 20_000L)
+        val service = fill("03", null, ml = null).copy(category = "repair")
+        val records = listOf(otherOpening, opening, service, otherClosing, closing)
+        assertSingleInterval(records, 5.0, 10.0, vehicle = "vehicle")
+        assertSingleInterval(records, 20.0, 20.0, vehicle = "other")
+        assertTrue(FuelConsumptionCalculator.calculateIntervals(records, "missing").isEmpty())
+        assertNull(FuelConsumptionCalculator.calculateAverageL100Km(records, "missing"))
+        assertEquals(2, FuelConsumptionCalculator.calculateIntervals(records).size)
+        assertEquals(10.0, FuelConsumptionCalculator.calculateAverageL100Km(records)!!, 0.001)
+    }
+
+    @Test
+    fun aggregatesTheVolumeOverTheDistanceRatherThanAveragingIntervalRates() {
+        val fills = mixedFills + fill("05", 1_800L, ml = 30_000L)
+        val intervals = FuelConsumptionCalculator.calculateIntervals(fills)
+        assertEquals(listOf(200L, 600L), intervals.map { it.distanceKm })
+        assertEquals(listOf(10.0, 5.0), intervals.map { it.consumptionL100Km })
+        assertEquals(6.25, FuelConsumptionCalculator.calculateAverageL100Km(fills)!!, 0.001)
+    }
+
+    @Test
+    fun volumeAndDistanceCanExceedLongAcrossIntervalsAndVolumeWithinAnInterval() {
+        val records = listOf(
+            fill("01", 0L), fill("02", null, full = false, ml = Long.MAX_VALUE),
+            fill("03", Long.MAX_VALUE, ml = Long.MAX_VALUE),
+            fill("01", 0L, vehicle = "other"),
+            fill("03", Long.MAX_VALUE, vehicle = "other", ml = Long.MAX_VALUE),
         )
+        val intervals = FuelConsumptionCalculator.calculateIntervals(records)
+        assertEquals(listOf(0.2, 0.1), intervals.map { it.consumptionL100Km })
+        assertEquals(0.15, FuelConsumptionCalculator.calculateAverageL100Km(records)!!, 1e-12)
+    }
+
+    private fun assertSingleInterval(
+        entries: List<HistoryEntry>,
+        rate: Double,
+        liters: Double,
+        vehicle: String? = null,
+    ) {
+        val interval = FuelConsumptionCalculator.calculateIntervals(entries, vehicle).single()
+        assertEquals(rate, interval.consumptionL100Km, 0.001)
+        assertEquals(liters, interval.fuelLiters, 0.001)
+        assertEquals(rate, FuelConsumptionCalculator.calculateAverageL100Km(entries, vehicle)!!, 0.001)
+    }
+
+    private fun assertUnavailable(entries: List<HistoryEntry>) {
+        assertTrue(FuelConsumptionCalculator.calculateIntervals(entries).isEmpty())
         assertNull(FuelConsumptionCalculator.calculateAverageL100Km(entries))
     }
 
-    @Test
-    fun mixedVehiclesDoNotInterleaveOdometers() {
-        // Vehicle 1: 10,000km -> 10,500km (delta 500km, 40L -> 8.0 L/100km)
-        // Vehicle 2: 50,000km -> 50,500km (delta 500km, 40L -> 8.0 L/100km)
-        // If odometers were sorted globally without grouping by vehicleId,
-        // it would calculate delta 10,500 -> 50,000 (39,500km) which would corrupt calculations.
-        val entries = listOf(
-            createEntry(id = "v1-1", vehicleId = "veh-1", odometerKm = 10_000L, fuelVolumeMl = 50_000L),
-            createEntry(id = "v2-1", vehicleId = "veh-2", odometerKm = 50_000L, fuelVolumeMl = 50_000L),
-            createEntry(id = "v1-2", vehicleId = "veh-1", odometerKm = 10_500L, fuelVolumeMl = 40_000L),
-            createEntry(id = "v2-2", vehicleId = "veh-2", odometerKm = 50_500L, fuelVolumeMl = 40_000L),
-        )
-
-        val average = FuelConsumptionCalculator.calculateAverageL100Km(entries)
-        // Total distance = 500 + 500 = 1000km, Total fuel = 40L + 40L = 80L -> 8.0 L/100km
-        assertEquals(8.0, average!!, 0.001)
-
-        val intervals = FuelConsumptionCalculator.calculateIntervals(entries)
-        assertEquals(2, intervals.size)
-        assertEquals(500L, intervals[0].distanceKm)
-        assertEquals(8.0, intervals[0].consumptionL100Km, 0.001)
-        assertEquals(500L, intervals[1].distanceKm)
-        assertEquals(8.0, intervals[1].consumptionL100Km, 0.001)
-    }
-
-    @Test
-    fun filtersByTargetVehicleIdWhenSpecified() {
-        val entries = listOf(
-            // veh-1: 500km delta, 40L -> 8.0 L/100km
-            createEntry(id = "v1-1", vehicleId = "veh-1", odometerKm = 10_000L, fuelVolumeMl = 50_000L),
-            createEntry(id = "v1-2", vehicleId = "veh-1", odometerKm = 10_500L, fuelVolumeMl = 40_000L),
-            // veh-2: 500km delta, 50L -> 10.0 L/100km
-            createEntry(id = "v2-1", vehicleId = "veh-2", odometerKm = 50_000L, fuelVolumeMl = 50_000L),
-            createEntry(id = "v2-2", vehicleId = "veh-2", odometerKm = 50_500L, fuelVolumeMl = 50_000L),
-        )
-
-        val veh1Result = FuelConsumptionCalculator.calculateAverageL100Km(entries, targetVehicleId = "veh-1")
-        assertEquals(8.0, veh1Result!!, 0.001)
-
-        val veh2Result = FuelConsumptionCalculator.calculateAverageL100Km(entries, targetVehicleId = "veh-2")
-        assertEquals(10.0, veh2Result!!, 0.001)
-
-        val nonExistentResult = FuelConsumptionCalculator.calculateAverageL100Km(entries, targetVehicleId = "veh-999")
-        assertNull(nonExistentResult)
-    }
+    private fun fill(
+        day: String,
+        km: Long?,
+        full: Boolean = true,
+        ml: Long? = 10_000L,
+        vehicle: String = "vehicle",
+    ) = HistoryEntry(
+        id = "$vehicle-$day",
+        vehicleId = vehicle,
+        category = "fuel",
+        occurredOn = "2026-03-$day",
+        createdAtEpochMillis = 1L,
+        notes = null,
+        amountRials = 1_200_001L,
+        fuelVolumeMl = ml,
+        linkedOdometerKm = km,
+        isFullTank = full,
+    )
 }

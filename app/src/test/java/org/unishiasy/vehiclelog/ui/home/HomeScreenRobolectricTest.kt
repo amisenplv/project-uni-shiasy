@@ -167,8 +167,7 @@ class HomeScreenRobolectricTest {
     }
 
     @Test
-    fun fuelConsumptionMetricCardShowsCalculatedAverageWhenSufficientData() {
-        // 2 full tank entries: delta = 500 km, fuel = 40.0 L -> (40.0 / 500) * 100 = 8.0 L/100km
+    fun fuelConsumptionMetricCardUsesCompleteHistoryAndIncludesPartialPurchase() {
         val entry1 = HistoryEntry(
             id = "entry-1",
             vehicleId = testVehicle.id,
@@ -178,7 +177,7 @@ class HomeScreenRobolectricTest {
             notes = null,
             amountRials = 120_000_000L,
             fuelVolumeMl = 40_000L,
-            linkedOdometerKm = 60_000L,
+            linkedOdometerKm = 1_000L,
             isFullTank = true,
         )
         val entry2 = HistoryEntry(
@@ -189,41 +188,63 @@ class HomeScreenRobolectricTest {
             createdAtEpochMillis = 2000L,
             notes = null,
             amountRials = 120_000_000L,
-            fuelVolumeMl = 40_000L,
-            linkedOdometerKm = 60_500L,
+            fuelVolumeMl = 10_000L,
+            linkedOdometerKm = 1_200L,
             isFullTank = true,
+        )
+        val partial = entry1.copy(
+            id = "partial",
+            occurredOn = "2026-11-05",
+            fuelVolumeMl = 10_000L,
+            linkedOdometerKm = null,
+            isFullTank = false,
         )
 
         val state = HomeUiState(
             vehicles = listOf(testVehicle),
             selectedVehicleId = testVehicle.id,
-            selectedVehicleMileage = 60_500L,
+            selectedVehicleMileage = 1_200L,
             mileageLoaded = true,
-            recentHistory = listOf(entry2, entry1),
+            recentHistory = listOf(entry2, partial),
+            allHistory = listOf(entry2, partial, entry1),
         )
 
         renderHomeScreen(state = state)
 
         compose.onNodeWithText("میانگین مصرف").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("۸٫۰ لیتر").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("۱۰٫۰ لیتر").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("در ۱۰۰ کیلومتر").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
-    fun fuelConsumptionMetricCardShowsPlaceholderWhenLessThanTwoFullTanks() {
+    fun fuelConsumptionMetricCardShowsUnavailableForAmbiguousFullTanks() {
+        val opening = HistoryEntry(
+            id = "opening",
+            vehicleId = testVehicle.id,
+            category = "fuel",
+            occurredOn = "2026-11-01",
+            createdAtEpochMillis = 1000L,
+            notes = null,
+            amountRials = 120_000_001L,
+            fuelVolumeMl = 10_000L,
+            linkedOdometerKm = 1_000L,
+            isFullTank = true,
+        )
         val state = HomeUiState(
             vehicles = listOf(testVehicle),
             selectedVehicleId = testVehicle.id,
             selectedVehicleMileage = 60_000L,
             mileageLoaded = true,
-            recentHistory = emptyList(),
+            allHistory = listOf(opening, opening.copy(id = "closing", linkedOdometerKm = 1_200L)),
         )
 
         renderHomeScreen(state = state, widthDp = 400)
 
         compose.onNodeWithText("میانگین مصرف").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("ثبت ۲ باک پر").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("دادهٔ کافی برای محاسبه نیست").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("۵٫۰ لیتر").assertDoesNotExist()
+        compose.onNodeWithText("در ۱۰۰ کیلومتر").assertDoesNotExist()
         val cost = compose.onNodeWithTag("homeMonthlyCostCard").getUnclippedBoundsInRoot()
         val consumption = compose.onNodeWithTag("homeConsumptionCard").getUnclippedBoundsInRoot()
         assertTrue(

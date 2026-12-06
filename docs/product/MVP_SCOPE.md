@@ -11,7 +11,7 @@ M4 development is complete. Signed migration and emulator acceptance passed. The
 
 ## M6 market-ready closed pilot
 
-Add optional invite-only cloud recovery, a tested distribution and signed update path, local and cloud privacy controls, support, and voluntary aggregate pilot measurement. Cloud recovery restores the last successfully uploaded snapshot. It does not provide real-time multi-device synchronization or merge. Logging remains available offline.
+On 2026-12-05 the product owner approved a free, offline-only closed pilot for vehicle management, recorded expenses and fuel, maintenance, insurance, reminders, reports, and tested manual file backup and recovery. Qualify signed distribution and updates, local privacy controls, support, and approved voluntary measurement before exposing the pilot. Cloud recovery, accounts and online services are deferred. The separate public scope decision and all applicable release gates remain open. [Approved pilot scope](../implementation/01-approved-pilot-scope.md) · [Release gates](../implementation/08-release-gate-tracker.md)
 
 ## Production target · Cafe Bazaar
 

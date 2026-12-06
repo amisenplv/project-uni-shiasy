@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.math.BigInteger
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -27,6 +28,7 @@ import org.unishiasy.vehiclelog.data.ReminderRepository
 import org.unishiasy.vehiclelog.data.ReminderWriteResult
 import org.unishiasy.vehiclelog.data.backup.BackupOutcome
 import org.unishiasy.vehiclelog.data.backup.BackupRepository
+import org.unishiasy.vehiclelog.domain.FuelConsumptionCalculator
 import org.unishiasy.vehiclelog.reminders.ReminderNotifications
 
 @RunWith(RobolectricTestRunner::class)
@@ -110,6 +112,61 @@ class VehicleDatabaseRobolectricTest {
             assertEquals(BackupOutcome.Restored, backup.restore { ByteArrayInputStream(exported.toByteArray()) })
             assertEquals(listOf(canonicalVehicle), targetDb.vehicleDao().observeAll().first())
             assertEquals(45_000L, targetDb.odometerDao().observeCurrentMileage(canonicalVehicle.id).first())
+        }
+    }
+
+    @Test
+    fun fuelAnalyticsRecalculateAfterEditAndDeleteAndPreserveExactExpensesThroughRestore() = runBlocking<Unit> {
+        val vehicle = VehicleEntity(UUID.randomUUID().toString(), "car", "پژو ۲۰۶")
+        val opening = EntryInput(vehicle.id, "fuel", "2026-04-02", 120_000_001L, "40", isFullTank = true)
+        val partial = opening.copy(
+            occurredOn = "2026-04-03", amountRials = 30_000_002L, fuelVolumeLiters = "10", isFullTank = false,
+        )
+        val closing = opening.copy(occurredOn = "2026-04-04", amountRials = 30_000_003L, fuelVolumeLiters = "10")
+        val openingId = UUID.randomUUID()
+        val partialId = UUID.randomUUID()
+        val closingId = UUID.randomUUID()
+        val exported = ByteArrayOutputStream()
+        val originalHistory = freshDatabase().useDatabase { source ->
+            source.vehicleDao().insert(vehicle)
+            val ledger = LedgerRepository(source)
+            assertEquals(EntrySaveResult.Saved, ledger.create(openingId, 1L, opening, kilometers = 1_000L))
+            assertEquals(EntrySaveResult.Saved, ledger.create(partialId, 2L, partial))
+            assertEquals(EntrySaveResult.Saved, ledger.create(closingId, 3L, closing, kilometers = 1_200L))
+
+            suspend fun assertHistory(rate: Double, expenses: Map<String, Long?>, totalRials: Long): List<HistoryEntry> {
+                val history = ledger.observeHistoryForVehicle(vehicle.id).first()
+                assertEquals(rate, FuelConsumptionCalculator.calculateAverageL100Km(history)!!, 0.001)
+                assertEquals(rate, FuelConsumptionCalculator.calculateIntervals(history).single().consumptionL100Km, 0.001)
+                assertEquals(expenses, history.associate { it.id to it.amountRials })
+                val total = ledger.observeMonthlyReport(vehicle.id).first().months.single().totals.totalRials
+                assertEquals(BigInteger.valueOf(totalRials), total)
+                return history
+            }
+
+            val expenses = mapOf(
+                openingId.toString() to opening.amountRials,
+                partialId.toString() to partial.amountRials,
+                closingId.toString() to closing.amountRials,
+            )
+            val history = assertHistory(10.0, expenses, 180_000_006L)
+            val backup = BackupRepository(source, ReminderNotifications(context, { emptyList() }), {})
+            assertEquals(BackupOutcome.Exported, backup.export { exported })
+
+            assertEquals(EntrySaveResult.Saved, ledger.update(partialId, partial.copy(fuelVolumeLiters = "15")))
+            assertHistory(12.5, expenses, 180_000_006L)
+            assertEquals(EntrySaveResult.Saved, ledger.deleteEntry(partialId))
+            assertHistory(5.0, expenses - partialId.toString(), 150_000_004L)
+            history
+        }
+
+        freshDatabase().useDatabase { target ->
+            val backup = BackupRepository(target, ReminderNotifications(context, { emptyList() }), {})
+            assertEquals(BackupOutcome.Restored, backup.restore { ByteArrayInputStream(exported.toByteArray()) })
+            val restoredHistory = LedgerRepository(target).observeHistoryForVehicle(vehicle.id).first()
+            assertEquals(originalHistory, restoredHistory)
+            assertEquals(10.0, FuelConsumptionCalculator.calculateAverageL100Km(restoredHistory)!!, 0.001)
+            assertEquals(10.0, FuelConsumptionCalculator.calculateIntervals(restoredHistory).single().consumptionL100Km, 0.001)
         }
     }
 
@@ -265,11 +322,10 @@ class VehicleDatabaseRobolectricTest {
         }
     }
 
-    private inline fun VehicleDatabase.useDatabase(block: (VehicleDatabase) -> Unit) {
+    private inline fun <T> VehicleDatabase.useDatabase(block: (VehicleDatabase) -> T): T =
         try {
             block(this)
         } finally {
             close()
         }
-    }
 }

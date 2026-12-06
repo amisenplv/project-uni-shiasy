@@ -11,6 +11,36 @@ All effort ranges are provisional and count focused engineering person-days. Bus
 
 For each milestone, record actual time, test commands and results, physical device model and OS, APK version, blockers, and the completion decision. The next milestone opens only after the applicable automated and physical checks pass.
 
+**2026-12-05 QA evidence.** The [second-pass reliability and performance audit](docs/pre-launch-audit/deep-review/E-qa-performance.md) records 3/183 JVM failures, 18/99 instrumentation failures and 26 passing isolated server tests. The current signed physical upgrade gate remains open.
+
+## Farmoon pre-launch implementation plan
+
+**5 December 2026 — planning and scope recorded.** The owner approved a free, offline-only closed pilot with manual backup and recovery. Public scope requires a separate decision. Existing backend work remains available for future authorization. The [execution plan](docs/implementation/00-start-here.md) uses full board task IDs distinct from this file's historical milestones.
+
+Begin with [M0-01A](docs/implementation/prompts/M0-01.md), documenting the candidate inputs and supported-origin inventory. [M0-02](docs/implementation/prompts/M0-02.md) synthetic test triage can start in parallel. Record task implementation and independent evidence in the [progress ledger](docs/implementation/09-progress-ledger.md) and here. The [release gate tracker](docs/implementation/08-release-gate-tracker.md) records the current hold on all external stages. This planning entry supplies no new test, physical-device, signing or milestone acceptance evidence.
+
+### M0-01A · Offline pilot and candidate lineage
+
+**5 December 2026 · Ready for independent review.** Recorded the approved offline scope, the pending public decision, and the origin inventory. Verified legacy M3/M4/RC5 package and signer continuity. Found a separate signed `org.mewlog.vehiclelog` code-1/Room-4 APK with the legacy test certificate. Its distribution history and support status await owner confirmation. Reproduced the 203-file Room 7 source manifest in an isolated directory, rejected an omitted drawable and exercised release version preflight. The inspection produced no new build or device evidence. The release lead and product owner own O3 decisions in M0-01B. Independent PASS is pending and gate dispositions stand. [Evidence and reproduction](docs/implementation/M0-01A-evidence.md) · [Progress ledger](docs/implementation/09-progress-ledger.md#m0-01a--5-december-2026)
+
+### M0-02 · Android test failure triage
+
+**5 December 2026 · Triage ready for independent review.** Two isolated full JVM runs passed 181/183 and 180/183. Two API 35 debug runs each recorded 57 passes, 20 failures and 22 assumption skips. Equal counts concealed a different device failure in each run. Native touch confirmed the Home History hit-target overlap. Focused controls also verified a false-empty mileage interval, the notification permission prerequisite and the conditional v4 fixture constraint gap. Android QA owns the grouped follow-up and unresolved checks. Independent PASS, test repairs and integrated green reruns remain open. [Method matrix and commands](docs/implementation/M0-02-evidence.md) · [Progress ledger](docs/implementation/09-progress-ledger.md#m0-02--5-december-2026)
+
+### M1-01 · Fuel consumption correctness
+
+**5 December 2026 · Ready for independent review.** The product owner approved O4 Option B for the offline pilot. Both consumption APIs now count recorded purchases after the opening full tank through the closing full tank and aggregate by distance. Home withholds the metric when no trustworthy interval is available. The mixed-fill fixture changed from 5.0 to 10.0 L/100 km. All 27 focused JVM tests passed, including Persian Home rendering and an exact-expense Room edit, deletion and backup round trip. The full JVM suite passed 187 of 189 with the two known M0-02 navigation timeouts. Both debug APKs built. Release lint reported zero errors and 42 warnings, including the known detector-loading issue. Device verification remains open. Total-only fuel capture remains open. Independent M0-01A and M1-01 dispositions remain pending. G1 stays open. [Decision](docs/implementation/11-human-decisions.md) · [Verification and review evidence](docs/implementation/09-progress-ledger.md#m1-01--5-december-2026)
+
+**6 December 2026 · Independent review requires remediation.** Both APIs returned 10.0 L/100 km for the mandatory mixed-fill fixture and all 27 focused tests passed. A same-day mileage reversal allowed both conflicted endpoints to contribute overlapping distance, producing 8.25 L/100 km where the unaffected interval alone gives 4.0. The full rerun reproduced both M0-02 baseline navigation timeouts. The Android domain lead owns the fix and re-review. M1-01 remains open, M0-01A independent approval remains pending, and G1 remains open. [Independent review](docs/implementation/M1-01-independent-review.md) · [Progress ledger](docs/implementation/09-progress-ledger.md#m1-01--independent-review--6-december-2026)
+
+### M2-01 · Payment entry and unit clarity
+
+**6 December 2026 · Ready for independent review.** The product owner authorized starting M2-01 while M0-01A independent review is pending. Insurance shows تومان in the amount field, vehicle setup identifies the required name, and the selector names expense and service together. The exact ۳۰۰٬۰۰۰ تومان fixture stored 3,000,000 rials and matched detail and reporting. The decimal correction and backup restore preserved the exact edited value. Both APKs assembled. The full JVM suite passed 188/190 with the two baseline timeouts. All four focused API 35 tests passed, and release lint had zero errors and the baseline's 42 warnings. The evidence includes the separate total-only fuel prototype. O4 production approval, physical checks, spoken TalkBack output and independent acceptance remain pending. G1 remains open and G3 remains on hold. [Evidence](docs/implementation/evidence/M2-01/README.md) · [Progress ledger](docs/implementation/09-progress-ledger.md#m2-01--6-december-2026) · [O4 decision](docs/implementation/11-human-decisions.md)
+
+#### M2-01B · Total-only fuel capture and progressive entry
+
+**6 December 2026 · Product scope approved, production implementation blocked.** The owner approved exact amount-only fuel capture alongside detailed entry for the free offline pilot. M1-01 requires independent re-review after the chronology fix. M1-03 and M1-05A contract review have no recorded completion, and M2-01 acceptance is pending. Synthetic baseline probes and the standalone progressive-entry prototype are complete. Room accepts null volume, but the production save path and v1 backup validation reject it. An independently recorded unit price has no storage field. The proposed additive Room migration and versioned manual backup contract await prerequisite evidence and review before implementation. G1 and G2 remain open. G3 remains on hold. [Follow-up card](docs/implementation/prompts/M2-01.md#m2-01b--total-only-fuel-capture-and-progressive-entry) · [Evidence](docs/implementation/evidence/M2-01B/README.md)
+
 ## Android build maintenance
 
 **2026-11-20.** Fixed debug signing after reproducing `:app:validateSigningDebug` failing on a missing repository-local `debug.keystore`. A checkout without that file now uses the standard Android debug signing configuration. Migrated the build to AGP 9.5.2's built-in Kotlin and public DSL with Gradle 9.6.0 and a JDK 25 daemon. Java and Kotlin still target JVM 17. See the [local setup guide](docs/delivery/ANDROID_SETUP.md).
@@ -1386,13 +1416,40 @@ Implemented on `feature/graphite-mint-theme`. The [color system and implementati
 - **Debug artifact.** `apksigner verify` passed for version 0.1.0 (1), package `org.mewlog.vehiclelog.debug`, SHA-256 `f757d8fceaf2584311620a0d996390caa6f337d7dce97ada7621c2cd7fb90b28`.
 - **Device checks open.** The isolated Medium Phone API 37 emulator remained offline after software and hardware-accelerated boot attempts. Both attempts were stopped. No physical device participated, so startup transitions and screenshots remain unverified on Android hardware.
 
+### Farmoon 0.4.0 release build · 2026-11-26
+
+Set the Gradle defaults to version `0.4.0` and code `6`. The APK uses `org.mewlog.vehiclelog`. Version allocation continues from the highest recorded code, `5`, for the earlier package. Android treats the two application IDs as separate installations. [Versioning procedure](docs/delivery/ANDROID_RELEASE.md#versioning)
+
+- **Build passed.** JBR 25 and Gradle 9.6.0 ran `./gradlew --offline --no-daemon --console=plain --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease` from an isolated copy of commit `e66b817` plus the Gradle version change. R8 and release vital lint completed. The JDK 25 signing-script preflight passed. [Build log](build/release-candidates/0.4.0-code6/build.log) · [Version patch](build/release-candidates/0.4.0-code6/version.patch)
+- **Artifact verified.** AAPT2 confirmed code 6, version 0.4.0, API 26–36 minimum and target, the Farmoon launcher resources, and a non-debuggable manifest without the debug networking configuration. `zipalign -c -P 16 4` and `sha256sum --strict -c SHA256SUMS` passed. [Aligned unsigned APK](build/release-candidates/0.4.0-code6/farmoon-0.4.0-code6-unsigned.apk) · [Checksum](build/release-candidates/0.4.0-code6/SHA256SUMS)
+- **Signing and device acceptance pending.** An approved signing identity is required for an installable APK. This build did not use a keystore or run on a device.
+- **Physical debug update passed.** Built `:app:assembleDebug` from the same release inputs and verified the APK signer matched the installed Farmoon debug app. On Redmi Note 9S with Android 12 (API 31), `adb install --user 0 -r` updated `org.mewlog.vehiclelog.debug` from `0.1.0` (1) to `0.4.0` (6). The installed APK matched the build checksum. The app UID, first-install time, and user-0 data directory inode matched before and after. The signed pilot app still reported `0.3.1` (5). Farmoon debug cold-launched and its main activity resumed. [Debug APK](build/release-candidates/0.4.0-code6/farmoon-0.4.0-code6-debug.apk) · [Install log](build/release-candidates/0.4.0-code6/redmi-install.txt) · [Cold start](build/release-candidates/0.4.0-code6/redmi-debug-cold-start.txt)
+
+### Home FAB scroll viewport follow-up · 2026-11-28
+
+The Home layout on `codex/farmoon-latest` still applied the FAB clearance outside the vertical scroll modifier. The follow-up moves the clearance into the scrollable content, where it can keep the final row above the FAB without clipping the viewport above the navigation dock.
+
+- **PASS · Build and focused tests.** A fresh source copy built both Debug APKs using JBR 25 and passed all eight selected Robolectric tests. The Home regression checks the viewport and the last recent entry after scrolling to the end. Incremental compilation in the original checkout failed with unresolved symbols before the fresh build.
+- **Debug artifact.** [Farmoon 0.4.0 (6)](build/farmoon-home-scroll/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `8ee14cff95092b69e8ae14f4fa19953c0a9d98c6e9a78b4ae2801c4c443cdded`.
+
+- **PASS · Manual emulator check.** On the isolated Android API 37 emulator in dark mode at 1080×1700, ADB touch gestures scrolled the Home content down to the dock. At the end, the [last card cleared the FAB](build/farmoon-home-scroll/home-dark-scroll-end.png). The [initial viewport](build/farmoon-home-scroll/home-dark-before-scroll.png) reached the dock.
+- **NOT VERIFIED · Device instrumentation and physical Android.** Espresso failed before exercising the UI because API 37 could not resolve `InputManager.getInstance`. The connected Redmi Note 9S on Android 12 retained its installed build.
+
+### Home dashboard alignment and expenses tab · 2026-11-28
+
+The Home metrics now place monthly spend on the right in RTL and match card height when displayed side by side. Narrow or large-text layouts stack the cards at their natural heights. Shortcuts wrap and the duplicate report shortcut is removed. The vehicle selector has a dedicated chevron and the sheet exposes the selected vehicle. The existing history route uses the Persian expenses label and a receipt icon.
+
+- **PASS · Host.** On JBR 25, `:app:assembleDebug` and 12 focused JVM tests passed in the isolated build copy. Coverage includes both card layouts, the 320dp vehicle switcher at 150% text, dock selection, and Home/Timeline FAB scroll clearance.
+- **PASS · Manual emulator.** Android API 37 showed the [aligned dark dashboard](build/farmoon-dashboard-review/home-dark.png), the [light dashboard at 320dp and 150% text](build/farmoon-dashboard-review/home-light-320dp-150.png), the [vehicle-selection sheet](build/farmoon-dashboard-review/vehicle-switcher.png), and the [expenses destination activated from the dock](build/farmoon-dashboard-review/expenses-tab.png). Physical Android was not exercised for this pass.
+- **Debug artifact.** [Farmoon 0.4.0 (6)](build/farmoon-dashboard-review/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `6ca5aebc1fc284641cc7f66d7d1157f85899a39d8a26825afd52bb5565804548`.
+
 ### Approved Home dashboard · 2026-11-30
 
 Home now identifies the selected vehicle once, with its image, odometer, and switcher in the same card. Mileage registration and vehicle editing remain available in that card. Due maintenance appears above the monthly total when present. The report link sits on the right inside the total card to clear the floating action button. Fuel consumption uses a compact row. The full expenses link appears next to recent entries. The existing bottom dock and icon-only FAB are unchanged.
 
 - **PASS · Host.** JBR 25 built both Debug APKs and passed all 23 selected tests from `HomeScreenRobolectricTest`, `FloatingDockTest`, and `AppJourneyRobolectricTest` in a fresh source copy. Coverage includes 320dp and 150% text, the active-vehicle photo fallback, monthly and history totals, and the FAB scroll interaction.
 - **PASS · Manual emulator.** On Android API 37, registered a sample odometer reading and confirmed the display of ۸۶٬۴۲۰ km in the [dark Home](build/farmoon-home-approved/home-dark.png). Opened the monthly report from its card and inspected [light Home at 320dp and 150% text](build/farmoon-home-approved/home-light-320dp-150.png). Physical Android was not used for this pass.
-- **Local debug artifact.** The validation APK used the local 0.4.0 metadata. [Farmoon 0.4.0 (6)](build/farmoon-home-approved/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `8a0f845732e16cfd08a6806496403d26b3e49ca2e888a86de5cbb451333f5d3a`.
+- **Debug artifact.** [Farmoon 0.4.0 (6)](build/farmoon-home-approved/farmoon-debug.apk). `apksigner verify` passed. SHA-256 `8a0f845732e16cfd08a6806496403d26b3e49ca2e888a86de5cbb451333f5d3a`.
 
 ### Home content around the floating dock · 2026-11-30
 

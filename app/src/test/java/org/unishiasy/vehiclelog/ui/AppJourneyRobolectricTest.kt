@@ -8,6 +8,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -20,8 +22,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -33,6 +37,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -59,6 +65,8 @@ import org.unishiasy.vehiclelog.data.OdometerInput
 import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.ReminderRepository
 import org.unishiasy.vehiclelog.data.VehicleRepository
+import org.unishiasy.vehiclelog.data.backup.BackupOutcome
+import org.unishiasy.vehiclelog.data.backup.BackupRepository
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.data.local.reminderConstraints
@@ -67,6 +75,7 @@ import org.unishiasy.vehiclelog.ui.home.HomeViewModel
 import org.unishiasy.vehiclelog.ui.ledger.LedgerHost
 import org.unishiasy.vehiclelog.ui.ledger.LedgerViewModel
 import org.unishiasy.vehiclelog.ui.reminders.RemindersViewModel
+import org.unishiasy.vehiclelog.reminders.ReminderNotifications
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.vehicle.VehicleViewModel
 
@@ -78,7 +87,13 @@ class AppJourneyRobolectricTest {
 
     private val context: Context = RuntimeEnvironment.getApplication()
     private val clock = Clock.fixed(Instant.parse("2026-03-21T10:00:00Z"), ZoneOffset.UTC)
-    private val vehicle = VehicleEntity("test-v-1", "car", "سمند LX", productionYear = 1400, productionYearCalendar = "solar_hijri")
+    private val vehicle = VehicleEntity(
+        id = "00000000-0000-4000-8000-000000000001",
+        kind = "car",
+        displayLabel = "سمند LX",
+        productionYear = 1400,
+        productionYearCalendar = "solar_hijri",
+    )
     private lateinit var database: VehicleDatabase
     private lateinit var ledgerRepo: LedgerRepository
     private lateinit var reminderRepo: ReminderRepository
@@ -313,7 +328,7 @@ class AppJourneyRobolectricTest {
             compose.onNodeWithTag("vehicleModelYear:$yearNumber").performClick()
             assertEquals(expectedCalendar, vehicleVm.state.value.draft?.input?.productionYearCalendar)
             assertEquals(year, vehicleVm.state.value.draft?.input?.productionYear)
-            compose.onNodeWithTag("vehicleSave").performScrollTo()
+            compose.onNodeWithTag("vehicleSave").assertIsDisplayed()
                 .performSemanticsAction(SemanticsActions.OnClick) { it() }
             compose.waitUntil(5_000) {
                 org.robolectric.shadows.ShadowLooper.idleMainLooper()
@@ -335,6 +350,27 @@ class AppJourneyRobolectricTest {
     }
 
     @Test
+    fun createsVehicleWithOnlyItsNameFromTheIme() {
+        mountHost(seedVehicle = false)
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("vehicleAddButton").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("vehicleAddButton").performScrollTo().performClick()
+        val name = compose.onNodeWithTag("vehicleName").assertTextContains("نام خودرو (الزامی)")
+        compose.onNodeWithText("مشخصات اختیاری خودرو").assertIsDisplayed()
+        compose.onNodeWithTag("vehicleSave").assertIsDisplayed()
+        name.performTextReplacement("سمند LX")
+        name.performImeAction()
+        compose.waitUntil(5_000) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            vehicleVm.state.value.draft == null && vehicleVm.state.value.vehicles?.size == 1
+        }
+        val saved = runBlocking { database.vehicleDao().observeAll().first().single() }
+        assertEquals(VehicleEntity(saved.id, "car", "سمند LX"), saved)
+        compose.onNodeWithTag("homeScreen").assertIsDisplayed()
+    }
+
+    @Test
     fun registersPolicyWithInsurerAndKeepsOnlyNotesInTheDisclosure() {
         mountHost()
         compose.waitUntil(5_000) {
@@ -342,7 +378,8 @@ class AppJourneyRobolectricTest {
         }
         compose.onNodeWithTag("entryFab").performClick()
         compose.onNodeWithTag("selectorOption:insurance").performScrollTo().performClick()
-        val amount = compose.onNodeWithTag("ledgerAmount")
+        val currencyLabel = "هزینه بیمه (تومان، الزامی)"
+        val amount = compose.onNodeWithTag("ledgerAmount").assertTextContains(currencyLabel)
         val insurer = compose.onNodeWithTag("ledgerPolicyInsurer")
         val typeChoices = compose.onNodeWithTag("policyTypeChoices")
         assertTrue(amount.getUnclippedBoundsInRoot().bottom <= insurer.getUnclippedBoundsInRoot().top)
@@ -354,14 +391,31 @@ class AppJourneyRobolectricTest {
         compose.onNodeWithTag("ledgerMileage").assertExists()
         compose.onNodeWithTag("ledgerStationName").assertDoesNotExist()
         compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
-        amount.performScrollTo().performTextReplacement("۷۰٬۰۰۰")
+        amount.performScrollTo().performClick()
+        amount.assertIsFocused().assertTextContains(currencyLabel)
+        amount.performImeAction()
+        amount.assertTextContains(currencyLabel).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.Error,
+            context.getString(R.string.ledger_amount_required),
+        ))
         insurer.performScrollTo().performTextReplacement("بیمهٔ نمونه")
         compose.onNodeWithText("شخص ثالث").performScrollTo().performClick()
         compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo().performClick()
         compose.onNodeWithTag("ledgerNotes").performScrollTo().performTextReplacement("تمدید شد")
         compose.onNodeWithTag("ledgerStationName").assertDoesNotExist()
         assertEquals("third_party", ledgerVm.state.value.draft?.policyType)
-        compose.onNodeWithTag("ledgerSave").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        amount.performScrollTo().performTextReplacement("۹۲۲۳۳۷۲۰۳۶۸۵۴۷۷۵۸۰٫۸")
+        amount.performImeAction()
+        amount.assertTextContains(currencyLabel).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.Error,
+            context.getString(R.string.ledger_amount_invalid),
+        ))
+        assertEquals("۹۲۲۳۳۷۲۰۳۶۸۵۴۷۷۵۸۰٫۸", ledgerVm.state.value.draft?.amount)
+        assertEquals("بیمهٔ نمونه", ledgerVm.state.value.draft?.policyInsurer)
+        assertTrue(runBlocking { ledgerRepo.observeHistoryForVehicle(vehicle.id).first().isEmpty() })
+        amount.performTextReplacement("۳۰۰٬۰۰۰")
+        amount.assertTextContains(currencyLabel)
+        amount.performImeAction()
 
         compose.waitUntil(5_000) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
@@ -374,12 +428,24 @@ class AppJourneyRobolectricTest {
         val entry = history.single()
         assertEquals("insurance", entry.category)
         assertEquals("third_party", entry.policyType)
-        assertEquals(700_000L, entry.amountRials)
+        assertEquals(3_000_000L, entry.amountRials)
         assertEquals(null, entry.occurredAtMinute)
         assertEquals(null, entry.linkedOdometerKm)
         assertEquals(null, entry.policyExpiresOn)
         assertEquals("بیمهٔ نمونه", entry.policyInsurer)
         assertEquals("تمدید شد", entry.notes)
+        fun verifyMonthlyTotal(formatted: String) {
+            compose.onNodeWithTag("ledgerOpenDashboard").performClick()
+            compose.waitUntil(5_000) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                compose.onAllNodesWithTag("dashboardTotal").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("dashboardTotal").assertTextContains(formatted)
+            compose.onNodeWithTag("monthlyDashboard").performScrollToNode(hasTestTag("dashboardCategory:insurance"))
+            compose.onNodeWithTag("dashboardCategory:insurance").assertTextContains(formatted)
+            compose.onNodeWithContentDescription(context.getString(R.string.dashboard_back)).performClick()
+        }
+        verifyMonthlyTotal("۳۰۰٬۰۰۰ تومان")
 
         val entryTag = "ledgerRecent:${entry.id}"
         compose.waitUntil(5_000) {
@@ -393,6 +459,7 @@ class AppJourneyRobolectricTest {
             compose.onAllNodesWithTag("entryDetailEdit").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("بیمهٔ نمونه").assertExists()
+        compose.onNode(hasText("۳۰۰٬۰۰۰ تومان") and hasAnyAncestor(hasTestTag("entryDetailSheet"))).assertExists()
         compose.onNodeWithTag("entryDetailEdit").performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick) { it() }
         compose.waitUntil(5_000) {
@@ -400,6 +467,34 @@ class AppJourneyRobolectricTest {
             ledgerVm.state.value.draft?.editing == true
         }
         insurer.performScrollTo().assertTextContains("بیمهٔ نمونه")
+        amount.performScrollTo().assertTextContains(currencyLabel).assertTextContains("۳۰۰٬۰۰۰")
+        amount.performTextReplacement("٣٠٠٬٠٠٠٫١")
+        amount.performImeAction()
+        compose.waitUntil(5_000) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            ledgerVm.state.value.draft == null
+        }
+        val updated = runBlocking { ledgerRepo.observeHistoryForVehicle(vehicle.id).first().single() }
+        assertEquals(entry.copy(amountRials = 3_000_001L), updated)
+        verifyMonthlyTotal("۳۰۰٬۰۰۰٫۱ تومان")
+
+        runBlocking {
+            val exported = ByteArrayOutputStream()
+            val notifications = ReminderNotifications(context, { emptyList() })
+            assertEquals(BackupOutcome.Exported, BackupRepository(database, notifications, {}).export { exported })
+            val target = Room.inMemoryDatabaseBuilder(context, VehicleDatabase::class.java)
+                .addCallback(reminderConstraints).allowMainThreadQueries().build()
+            try {
+                val backup = BackupRepository(target, notifications, {})
+                assertEquals(BackupOutcome.Restored, backup.restore { ByteArrayInputStream(exported.toByteArray()) })
+                val restored = LedgerRepository(target)
+                assertEquals(updated, restored.observeHistoryForVehicle(vehicle.id).first().single())
+                assertEquals(3_000_001L, restored.observeMonthlyReport(vehicle.id).first()
+                    .months.single().totals.totalRialsAsLongOrNull())
+            } finally {
+                target.close()
+            }
+        }
     }
 
     @Test
@@ -412,7 +507,7 @@ class AppJourneyRobolectricTest {
         compose.onNodeWithTag("selectorOption:expense").performClick()
 
         val close = compose.onNodeWithContentDescription(context.getString(R.string.ledger_close_new_entry))
-        val title = compose.onNodeWithText(context.getString(R.string.home_log_expense))
+        val title = compose.onNodeWithText("ثبت هزینه و سرویس")
         close.assertIsDisplayed()
         assertTrue(close.fetchSemanticsNode().boundsInRoot.right <= title.fetchSemanticsNode().boundsInRoot.left)
         compose.onNodeWithText("انصراف").assertDoesNotExist()
@@ -597,8 +692,8 @@ class AppJourneyRobolectricTest {
         val category = compose.onNodeWithTag("ledgerCategory").assertTextContains("انتخاب دسته‌بندی")
         val mileage = compose.onNodeWithTag("ledgerMileage")
         val amount = compose.onNodeWithTag("ledgerAmount")
-        assertTrue(category.getUnclippedBoundsInRoot().bottom <= mileage.getUnclippedBoundsInRoot().top)
-        assertTrue(mileage.getUnclippedBoundsInRoot().bottom <= amount.getUnclippedBoundsInRoot().top)
+        assertTrue(category.getUnclippedBoundsInRoot().bottom <= amount.getUnclippedBoundsInRoot().top)
+        assertTrue(amount.getUnclippedBoundsInRoot().bottom <= mileage.getUnclippedBoundsInRoot().top)
         compose.onNodeWithTag("ledgerDateToday").assertDoesNotExist()
         compose.onNodeWithTag("ledgerDateYesterday").assertDoesNotExist()
         compose.onNodeWithTag("ledgerStationName").assertDoesNotExist()
@@ -613,6 +708,7 @@ class AppJourneyRobolectricTest {
         }
         assertTrue(categoryPositions.zipWithNext().all { (before, after) -> before < after })
         compose.onNodeWithTag("ledgerCategory:oil_change").performClick()
+        amount.assertTextContains("مبلغ (تومان، اختیاری)")
         amount.performScrollTo().performTextReplacement("۸۵۰٬۰۰۰")
         mileage.performScrollTo().performTextReplacement("۵۶۰۰۰")
         compose.onNodeWithTag("ledgerDatePickerOpen").performScrollTo().performClick()
