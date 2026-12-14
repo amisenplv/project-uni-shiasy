@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,7 +38,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -50,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -88,6 +90,7 @@ import org.unishiasy.vehiclelog.domain.withPersianDigits
 import org.unishiasy.vehiclelog.ui.components.HeaderCloseButton
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.LedgerSettingsAction
+import org.unishiasy.vehiclelog.ui.components.StickyFormFooter
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
@@ -127,6 +130,17 @@ internal fun VehicleScreen(
                 }
             }
         },
+        bottomBar = {
+            if (draft != null) {
+                StickyFormFooter(
+                    actionLabel = stringResource(R.string.vehicle_save),
+                    onAction = viewModel::save,
+                    modifier = Modifier.navigationBarsPadding(),
+                    isActionBusy = state.saving,
+                    actionTestTag = "vehicleSave",
+                )
+            }
+        },
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
         key(draft != null) {
@@ -135,7 +149,6 @@ internal fun VehicleScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .consumeWindowInsets(paddingValues)
-                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -366,6 +379,25 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         (invalid == VehicleInputError.YearAndCalendarMustBePaired && year.isNotBlank())
     val enabled = !state.saving
     val focusManager = LocalFocusManager.current
+    val nameField = remember { BringIntoViewRequester() }
+    LaunchedEffect(nameError) {
+        if (nameError) nameField.bringIntoView()
+    }
+    OutlinedTextField(
+        value = input.displayLabel,
+        onValueChange = { label -> viewModel.changeInput { it.copy(displayLabel = label) } },
+        label = { Text(stringResource(R.string.vehicle_name)) },
+        textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.ContentOrRtl),
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(nameField).testTag("vehicleName"),
+        shape = VehicleLogShapes.medium,
+        enabled = enabled,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { viewModel.save() }),
+        isError = nameError,
+        supportingText = if (nameError) ({ ErrorText(R.string.vehicle_name_required) }) else null,
+    )
+    SectionHeading(R.string.vehicle_optional_details)
     val catalog = state.catalog
     if (catalog != null) {
         var pickerOpen by rememberSaveable { mutableStateOf(false) }
@@ -384,19 +416,6 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
             }
         }
     }
-    OutlinedTextField(
-        value = input.displayLabel,
-        onValueChange = { label -> viewModel.changeInput { it.copy(displayLabel = label) } },
-        label = { Text(stringResource(R.string.vehicle_name)) },
-        textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.ContentOrRtl),
-        modifier = Modifier.fillMaxWidth().testTag("vehicleName"),
-        shape = VehicleLogShapes.medium,
-        enabled = enabled,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-        isError = nameError,
-        supportingText = if (nameError) ({ ErrorText(R.string.vehicle_name_required) }) else null,
-    )
     OutlinedTextField(
         value = year,
         onValueChange = { newYear ->
@@ -500,25 +519,6 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         VehicleSaveResult.NotFound -> ErrorText(R.string.vehicle_not_found)
         VehicleSaveResult.StorageFailure -> ErrorText(R.string.vehicle_save_failed)
         else -> Unit
-    }
-
-    Spacer(Modifier.height(8.dp))
-
-    // Submit
-    Button(
-        onClick = viewModel::save,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("vehicleSave"),
-        shape = VehicleLogShapes.medium,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-    ) {
-        Text(
-            stringResource(if (enabled) R.string.vehicle_save else R.string.vehicle_saving),
-            style = MaterialTheme.typography.labelLarge,
-        )
     }
 }
 

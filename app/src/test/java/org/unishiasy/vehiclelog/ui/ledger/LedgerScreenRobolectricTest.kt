@@ -2,7 +2,11 @@ package org.unishiasy.vehiclelog.ui.ledger
 
 import android.content.Context
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,16 +17,21 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import java.time.Clock
 import java.time.Instant
@@ -33,6 +42,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -40,12 +51,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 import org.unishiasy.vehiclelog.MainActivity
 import org.unishiasy.vehiclelog.data.EntryInput
 import org.unishiasy.vehiclelog.data.LedgerRepository
 import org.unishiasy.vehiclelog.data.VehicleRepository
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.data.local.reminderConstraints
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.vehicle.VehicleViewModel
 
@@ -72,8 +85,10 @@ class LedgerScreenRobolectricTest {
 
     @Before
     fun setUp() = runBlocking {
+        RuntimeEnvironment.setFontScale(1.0f)
         database = Room.inMemoryDatabaseBuilder(context, VehicleDatabase::class.java)
             .allowMainThreadQueries()
+            .addCallback(reminderConstraints)
             .build()
         database.vehicleDao().insert(testVehicle)
         vehicleRepo = VehicleRepository(database.vehicleDao())
@@ -87,18 +102,35 @@ class LedgerScreenRobolectricTest {
         if (::database.isInitialized) {
             database.close()
         }
+        RuntimeEnvironment.setFontScale(1.0f)
     }
 
-    private fun renderLedgerHost() {
+    private fun renderLedgerHost(
+        darkTheme: Boolean = false,
+        widthDp: Dp? = null,
+        heightDp: Dp? = null,
+        fontScale: Float = 1.0f,
+    ) {
         val act = compose.activity
         act.runOnUiThread {
             act.setContent {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    VehicleLogTheme {
-                        LedgerHost(
-                            vehicles = vehicleVm,
-                            ledger = ledgerVm,
-                        )
+                val baseDensity = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalDensity provides Density(baseDensity.density, fontScale),
+                ) {
+                    VehicleLogTheme(darkTheme = darkTheme) {
+                        val content: @androidx.compose.runtime.Composable () -> Unit = {
+                            LedgerHost(
+                                vehicles = vehicleVm,
+                                ledger = ledgerVm,
+                            )
+                        }
+                        if (widthDp != null && heightDp != null) {
+                            Box(modifier = Modifier.size(widthDp, heightDp)) { content() }
+                        } else {
+                            content()
+                        }
                     }
                 }
             }
@@ -171,8 +203,11 @@ class LedgerScreenRobolectricTest {
         ledgerVm.openVehicle(testVehicle)
         renderLedgerHost()
 
-        // Check category label inside card
-        compose.onNodeWithTag("ledgerRecent:$entryId").assertTextContains("سوخت")
+        val entryTag = "ledgerRecent:$entryId"
+        compose.waitUntil(entryTag, 5_000) {
+            compose.onAllNodesWithTag(entryTag).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(entryTag).assertTextContains("سوخت")
 
         // Check amount inside card
         compose.onNodeWithTag("ledgerRecent:$entryId").assertIsDisplayed().assertTextContains("۱۲۰٬۰۰۰ تومان")
@@ -232,8 +267,9 @@ class LedgerScreenRobolectricTest {
         ledgerVm.openVehicle(testVehicle)
         renderLedgerHost()
 
-        // Click card to inspect
-        compose.onNodeWithTag("ledgerRecent:$entryId").performClick()
+        val entryTag = "ledgerRecent:$entryId"
+        compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag(entryTag))
+        compose.onNodeWithTag(entryTag, useUnmergedTree = true).assertIsDisplayed().performClick()
         compose.waitForIdle()
 
         // Detail sheet should be shown
@@ -243,7 +279,7 @@ class LedgerScreenRobolectricTest {
     }
 
     @Test
-    fun entryFormSupportsFullTankToggleAndStationName(): Unit = runBlocking {
+    fun fuelEntryStoresOptionalMileageAndStationName(): Unit = runBlocking {
         ledgerVm.openQuickAdd(testVehicle, EntryCategory.Fuel)
         renderLedgerHost()
 
@@ -258,7 +294,8 @@ class LedgerScreenRobolectricTest {
         fullTankSwitch.performClick()
         fullTankSwitch.assertIsOn()
 
-        // Station name field should be present
+        val mileage = compose.onNodeWithTag("ledgerMileage").performScrollTo().assertIsDisplayed()
+        mileage.performTextInput("61641")
         val stationField = compose.onNodeWithTag("ledgerStationName").performScrollTo()
         stationField.assertIsDisplayed()
         stationField.performTextInput("پمپ بنزین آزادی")
@@ -277,64 +314,109 @@ class LedgerScreenRobolectricTest {
         val saved = history.firstOrNull()
         assertNotNull("Entry should be saved", saved)
         assertEquals("پمپ بنزین آزادی", saved?.stationName)
+        assertEquals(61_641L, saved?.linkedOdometerKm)
         assertEquals(true, saved?.isFullTank)
     }
 
     @Test
-    fun optionalMileageDisclosureExposesAccessibilityStateAndPersistsInputAcrossToggle(): Unit = runBlocking {
+    fun fuelMileagePrecedesStationAndTheDisclosureOnlyShowsNotes(): Unit = runBlocking {
         ledgerVm.openQuickAdd(testVehicle, EntryCategory.Fuel)
         renderLedgerHost()
 
-        val toggle = compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo()
-        toggle.assertIsDisplayed()
-
-        // 1. Initially collapsed: exposes Role.Button and stateDescription «بسته‌شده»
+        val toggle = compose.onNodeWithTag("ledgerDetailsToggle").performScrollTo().assertIsDisplayed()
+        val mileage = compose.onNodeWithTag("ledgerMileage")
+        val station = compose.onNodeWithTag("ledgerStationName")
+        assertTrue(mileage.getUnclippedBoundsInRoot().bottom <= station.getUnclippedBoundsInRoot().top)
+        assertTrue(station.getUnclippedBoundsInRoot().bottom <= toggle.getUnclippedBoundsInRoot().top)
+        mileage.assertTextContains("کیلومتر خودرو (اختیاری)")
+        station.assertTextContains("نام جایگاه (اختیاری)")
+        toggle.assertTextContains("یادداشت (اختیاری)")
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بسته‌شده"))
-        toggle.assertTextContains("کارکرد و یادداشت (اختیاری)")
-
-        // 2. Triangle indicator is decorative (no separate accessibility node with "▼" or "▲")
-        compose.onNodeWithText("▼").assertDoesNotExist()
-        compose.onNodeWithText("▲").assertDoesNotExist()
-
-        // 3. Collapsed fields leave the accessibility hierarchy
-        compose.onNodeWithTag("ledgerMileage").assertDoesNotExist()
         compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
 
-        // 4. Expand disclosure
+        toggle.performClick()
+        toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بازشده"))
+        compose.onNodeWithText("▲").assertDoesNotExist()
+        val notes = compose.onNodeWithTag("ledgerNotes")
+        notes.performScrollTo().performTextInput("یادداشت نمونه")
+        toggle.performScrollTo().performClick()
+        compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
+        mileage.assertExists()
+        station.assertExists()
+
+        toggle.performClick()
+        notes.performScrollTo().assertIsDisplayed().assertTextContains("یادداشت نمونه")
+    }
+
+    @Test
+    fun serviceReminderToggleShowsOnlyForServiceCategoriesInCreateMode() = runBlocking<Unit> {
+        ledgerVm.openQuickAdd(testVehicle, EntryCategory.OilChange)
+        renderLedgerHost()
+        compose.onNodeWithTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed().assertIsOff()
+
+        ledgerVm.changeCategory(EntryCategory.Repair)
+        compose.waitForIdle()
+        compose.onNodeWithTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
+
+        ledgerVm.changeCategory(EntryCategory.Parts)
+        compose.waitForIdle()
+        compose.onNodeWithTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
+
+        for (nonService in listOf(EntryCategory.Wash, EntryCategory.Other, EntryCategory.Insurance, EntryCategory.Fuel)) {
+            ledgerVm.changeCategory(nonService)
+            compose.waitForIdle()
+            assertTrue(
+                "Expected toggle absent for ${nonService.key}",
+                compose.onAllNodesWithTag("entryCreateServiceReminderToggle").fetchSemanticsNodes().isEmpty(),
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h640dp")
+    fun serviceReminderToggleAndChipsMeet48dpTargetsAndResolveAutoCriterionDynamically() = runBlocking<Unit> {
+        RuntimeEnvironment.setFontScale(1.5f)
+        ledgerVm.openQuickAdd(testVehicle, EntryCategory.OilChange)
+        renderLedgerHost(darkTheme = true, widthDp = 320.dp, heightDp = 640.dp, fontScale = 1.5f)
+
+        val toggle = compose.onNodeWithTag("entryCreateServiceReminderToggle").performScrollTo()
+        val toggleBounds = toggle.getUnclippedBoundsInRoot()
+        assertTrue("Toggle height >= 48dp", toggleBounds.bottom - toggleBounds.top >= 48.dp)
+
+        // Toggle ON BEFORE entering mileage, then enter mileage -> Auto dynamically switches to Mileage
         toggle.performClick()
         compose.waitForIdle()
+        toggle.assertIsOn()
 
-        // Exposes stateDescription «بازشده» when expanded
-        toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بازشده"))
+        val mileageChip = compose.onNodeWithTag("serviceReminderType:mileage").performScrollTo()
+        val dateChip = compose.onNodeWithTag("serviceReminderType:date").performScrollTo()
+        assertTrue(mileageChip.getUnclippedBoundsInRoot().bottom - mileageChip.getUnclippedBoundsInRoot().top >= 48.dp)
+        assertTrue(dateChip.getUnclippedBoundsInRoot().bottom - dateChip.getUnclippedBoundsInRoot().top >= 48.dp)
 
-        // Triangle still decorative
-        compose.onNodeWithText("▼").assertDoesNotExist()
-        compose.onNodeWithText("▲").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerAmount").performScrollTo().performTextInput("800000")
+        compose.onNodeWithTag("ledgerMileage").performScrollTo().performTextInput("12500")
+        val kmChip = compose.onNodeWithTag("serviceReminderIntervalKm:5000").performScrollTo()
+        assertTrue(kmChip.getUnclippedBoundsInRoot().bottom - kmChip.getUnclippedBoundsInRoot().top >= 48.dp)
+        compose.onNodeWithTag("ledgerSave").performClick()
 
-        // Fields are now in the accessibility hierarchy
-        compose.onNodeWithTag("ledgerMileage").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ledgerNotes").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            ledgerVm.state.value.draft == null &&
+                runBlocking { database.reminderDao().observeForVehicle(testVehicle.id).first().isNotEmpty() }
+        }
+        val created = database.reminderDao().observeForVehicle(testVehicle.id).first().single()
+        assertEquals(17_500L, created.dueKilometers)
+        assertNull(created.dueOn)
 
-        // 5. Enter mileage
-        compose.onNodeWithTag("ledgerMileage").performScrollTo().performTextInput("123456")
-        compose.waitForIdle()
-        assertEquals("123456", ledgerVm.state.value.draft?.mileage)
-
-        // 6. Collapse and verify hidden fields leave accessibility hierarchy
-        toggle.performScrollTo().performClick()
-        compose.waitForIdle()
-
-        toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بسته‌شده"))
-        compose.onNodeWithTag("ledgerMileage").assertDoesNotExist()
-        compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
-
-        // 7. Reopen and verify value persists across collapse and reopen
-        toggle.performScrollTo().performClick()
-        compose.waitForIdle()
-
-        toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بازشده"))
-        compose.onNodeWithTag("ledgerMileage").performScrollTo().assertIsDisplayed().assertTextContains("123456")
-        assertEquals("123456", ledgerVm.state.value.draft?.mileage)
+        // Edit mode hides the toggle
+        val entryId = ledgerRepo.observeHistoryForVehicle(testVehicle.id).first().single().id
+        ledgerVm.openVehicle(testVehicle)
+        ledgerVm.editEntry(entryId)
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            ledgerVm.state.value.draft?.editing == true
+        }
+        assertTrue(compose.onAllNodesWithTag("entryCreateServiceReminderToggle").fetchSemanticsNodes().isEmpty())
     }
 }

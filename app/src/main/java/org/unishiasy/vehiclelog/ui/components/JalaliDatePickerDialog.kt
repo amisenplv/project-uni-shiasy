@@ -62,6 +62,7 @@ internal fun JalaliDatePickerDialog(
     todayDate: LocalDate,
     onSelectDate: (String) -> Unit,
     onDismiss: () -> Unit,
+    showTodayShortcut: Boolean = true,
 ) {
     val firstYear = JalaliDates.firstSupportedYear
     val today = JalaliDates.jalaliPartsOf(todayDate)
@@ -123,24 +124,26 @@ internal fun JalaliDatePickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        DateWheel(R.string.date_picker_day, "Day", days, dayWheel, rowHeight, rowPixels, Modifier.weight(1f))
-                        DateWheel(
-                            R.string.date_picker_month, "Month", months, monthWheel, rowHeight, rowPixels,
+                        PickerWheel(R.string.date_picker_day, "jalaliPickerDay", days, dayWheel, rowHeight, rowPixels, Modifier.weight(1f))
+                        PickerWheel(
+                            R.string.date_picker_month, "jalaliPickerMonth", months, monthWheel, rowHeight, rowPixels,
                             Modifier.weight(1.5f), JalaliDates::monthName,
                         )
-                        DateWheel(R.string.date_picker_year, "Year", years, yearWheel, rowHeight, rowPixels, Modifier.weight(1f))
+                        PickerWheel(R.string.date_picker_year, "jalaliPickerYear", years, yearWheel, rowHeight, rowPixels, Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = if (showTodayShortcut) Arrangement.SpaceBetween else Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(
-                            onClick = { todayRequest++ },
-                            enabled = today != null && settled,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("jalaliPickerToday"),
-                        ) {
-                            Text(stringResource(R.string.date_chip_today))
+                        if (showTodayShortcut) {
+                            TextButton(
+                                onClick = { todayRequest++ },
+                                enabled = today != null && settled,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("jalaliPickerToday"),
+                            ) {
+                                Text(stringResource(R.string.date_chip_today))
+                            }
                         }
                         Button(
                             onClick = { onSelectDate(JalaliDates.formatJalaliParts(year, month, day)) },
@@ -158,12 +161,12 @@ internal fun JalaliDatePickerDialog(
 
 // LazyColumn excludes its leading content padding from the first visible index.
 // The padding puts that item in the center at rest.
-private fun LazyListState.centerIndex(rowPixels: Int, itemCount: Int): Int =
+internal fun LazyListState.centerIndex(rowPixels: Int, itemCount: Int): Int =
     (firstVisibleItemIndex + if (firstVisibleItemScrollOffset >= (rowPixels + 1) / 2) 1 else 0)
         .coerceIn(0, itemCount - 1)
 
 @Composable
-private fun DateWheel(
+internal fun PickerWheel(
     @StringRes heading: Int,
     tag: String,
     values: IntRange,
@@ -185,7 +188,7 @@ private fun DateWheel(
             )
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().height(rowHeight * 3)
-                    .testTag("jalaliPicker${tag}Wheel")
+                    .testTag("${tag}Wheel")
                     .selectableGroup()
                     .semantics { contentDescription = label },
                 state = state,
@@ -198,7 +201,7 @@ private fun DateWheel(
                     Box(
                         modifier = Modifier.fillMaxWidth().height(rowHeight)
                             .selectable(selected = selected, onClick = { scope.launch { state.animateScrollToItem(index) } })
-                            .testTag("jalaliPicker$tag:$value"),
+                            .testTag("$tag:$value"),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

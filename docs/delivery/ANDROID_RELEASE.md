@@ -1,20 +1,30 @@
 # Local Android release APK workflow
 
-The direct APK workflow uses provisional release ID `org.amirariana.vehiclelog` and the existing Kotlin namespace `org.unishiasy.vehiclelog`. Confirm the permanent application ID before the first public release. Changing the application ID creates a separate Android installation. [ADR 0003](../architecture/ADR/0003-signed-apk-distribution.md)
+The current APK uses application ID `org.mewlog.vehiclelog` and Kotlin namespace `org.unishiasy.vehiclelog`. Android treats the earlier `org.amirariana.vehiclelog` pilot APKs as a separate installation. Their metadata and acceptance evidence are retained below. [ADR 0003](../architecture/ADR/0003-signed-apk-distribution.md)
 
 The preparation slice permits preflight and manifest checks. Key creation, release APK generation and signing, and phone installation require separate approval.
 
 ## Preflight
 
-Use Bash on the Linux development machine with JDK 17, Android SDK Platform 36, Build Tools 36.0.0, and a verified local Gradle Wrapper and dependency cache. Match any local `sdk.dir` to `ANDROID_HOME`. The script uses the Gradle 8.13 wrapper in offline mode. Confirm the wrapper distribution is cached first because the wrapper resolves its own distribution before Gradle processes `--offline`. [Local Android setup](ANDROID_SETUP.md)
+Use Bash on Linux with JDK 25, Android SDK Platform 36, Build Tools 36.0.0, and a cached Gradle 9.6.0 wrapper and dependencies. Match any local `sdk.dir` to `ANDROID_HOME`. Point `GRADLE_USER_HOME` to the populated cache for offline builds. [Local Android setup](ANDROID_SETUP.md)
 
 ```bash
-export JAVA_HOME=/usr/lib/jvm/java-17-amazon-corretto
+export JAVA_HOME=/path/to/jdk-25
 export ANDROID_HOME="$HOME/Android/Sdk"
-./scripts/release-apk.sh --check 1 0.1.0
+export GRADLE_USER_HOME="$HOME/.gradle"
+./scripts/release-apk.sh --check 6 0.4.0
 ```
 
-`--check` validates the version arguments, JDK, SDK, and required local commands. It does not run Gradle or access a keystore. Run `./scripts/check-android.sh` for debug build, lint, and test packaging checks. Before actual signing, record the exact source revision and check the working tree so that the release inputs can be reproduced.
+`--check` validates the version arguments, JDK, SDK, and required local commands. It does not run Gradle or access a keystore. Run `bash scripts/check-android.sh` for debug build, lint, and test packaging checks. Before actual signing, record the exact source revision and check the working tree so that the release inputs can be reproduced.
+
+## Versioning
+
+The checked-in defaults in [app/build.gradle.kts](../../app/build.gradle.kts) are the source of truth for ordinary builds. Use `MAJOR.MINOR.PATCH` for `versionName`. Increment the minor version for features and the patch version for fixes during the `0.x` series. Allocate a new, strictly higher `versionCode` for each distinct release candidate shared with testers, including rebuilds of the same named version. Keep the Gradle defaults and this ledger current. The signing script takes both values explicitly, so check them against the intended release before running it.
+
+| Version | Code | Application ID | Changes |
+|---|---:|---|---|
+| `0.4.0` | 6 | `org.mewlog.vehiclelog` | Unsigned build with the Farmoon launcher, Graphite & Mint theme, driver ledger and vehicle updates, and Room schema 6. [Build evidence](../../PLANS.md#farmoon-040-release-build--2026-11-26) |
+| `0.3.1` | 5 | `org.amirariana.vehiclelog` | Signed offline MVP candidate retained in the historical ledger below |
 
 ## Developer-owned key
 
@@ -53,7 +63,7 @@ Choose a positive `versionCode` no higher than 2100000000 and greater than the c
 Run the script only after approving a release build and signing operation. Set `CERT_SHA256` to the public certificate fingerprint read above.
 
 ```bash
-./scripts/release-apk.sh 1 0.1.0 \
+./scripts/release-apk.sh 6 0.4.0 \
     "$HOME/.local/share/vehiclelog-signing/vehiclelog-release.p12" \
     vehiclelog-release "$CERT_SHA256"
 ```

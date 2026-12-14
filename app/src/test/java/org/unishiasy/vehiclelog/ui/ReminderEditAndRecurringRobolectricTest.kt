@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
@@ -185,7 +187,9 @@ class ReminderEditAndRecurringRobolectricTest {
 
         compose.onNodeWithTag("reminderTitle").performTextReplacement("تعویض روغن موتور")
         compose.onNodeWithTag("reminderMileage").performTextReplacement("۱۶۰۰۰")
-        compose.onNodeWithTag("reminderSave").performScrollTo().performClick()
+        compose.onNodeWithTag("reminderSave").performScrollTo()
+        compose.onNodeWithTag("remindersScreen").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("reminderSave").performClick()
 
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
@@ -201,8 +205,9 @@ class ReminderEditAndRecurringRobolectricTest {
             ShadowLooper.idleMainLooper()
             compose.onAllNodesWithTag("reminderRecurringBanner").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("reminderRecurringNext").performClick()
+        compose.onNodeWithTag("reminderRecurringNext").performScrollTo().performClick()
         compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
             reminderVm.state.value.lastCompletedForRecurring == null &&
                 reminderVm.state.value.draft.title == "تعویض روغن موتور"
         }
@@ -258,7 +263,9 @@ class ReminderEditAndRecurringRobolectricTest {
         // Submitting the form with a title creates exactly one reminder
         compose.onNodeWithTag("reminderTitle").performScrollTo().performTextReplacement("سرویس دوره‌ای")
         compose.onNodeWithTag("reminderDate").performScrollTo().performTextReplacement("۱۴۰۵/۰۲/۰۱")
-        compose.onNodeWithTag("reminderSave").performScrollTo().performClick()
+        compose.onNodeWithTag("reminderSave").performScrollTo()
+        compose.onNodeWithTag("remindersScreen").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("reminderSave").performClick()
 
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()

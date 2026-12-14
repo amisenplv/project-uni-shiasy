@@ -20,4 +20,4 @@ This project is a Persian-first Android expense and maintenance ledger for profe
 
 ## Definition of Done
 
-Pass the applicable automated tests and the milestone's physical Android checks before proceeding. Record commands, results, device and OS, APK build, and any blocking issue. A build, an emulator run, and a physical-device run are separate forms of evidence. [Test strategy](docs/delivery/TEST_STRATEGY.md)
+Task-level **Engineering Acceptance** (`ENGINEERING PASS`) requires independent verification of applicable automated tests, emulator/build/lint checks, data compatibility, and scoped diff, while physical-device, signed-APK, and spoken TalkBack checks are consolidated at the frozen Release Candidate (`M0-03` / `docs/implementation/13-release-candidate-qualification.md`) unless a non-deferrable physical exception applies. Record commands, results, device and OS, APK build, and any blocking issue. A build, an emulator run, and a physical-device run remain separate forms of evidence. [Test strategy](docs/delivery/TEST_STRATEGY.md)

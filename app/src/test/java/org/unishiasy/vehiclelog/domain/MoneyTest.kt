@@ -2,6 +2,7 @@ package org.unishiasy.vehiclelog.domain
 
 import java.math.BigInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MoneyTest {
@@ -11,6 +12,31 @@ class MoneyTest {
         assertEquals("۲", Money.formatFuelUnitCost(25, 1_000))
         assertEquals(null, Money.formatFuelUnitCost(100, 0))
         assertEquals(null, Money.formatFuelUnitCost(null, 1_000))
+    }
+
+    @Test
+    fun effectiveFuelUnitPricePrefersExplicitDerivesFallbackAndGuardsOverflow() {
+        assertEquals(
+            15_000L,
+            Money.effectiveFuelUnitPriceRialsPerLiter(15_000L, 3_000_001L, 20_000L),
+        )
+        assertEquals(
+            30_000L,
+            Money.effectiveFuelUnitPriceRialsPerLiter(30_000L, 600_000L, null),
+        )
+        assertEquals(
+            30_000L,
+            Money.effectiveFuelUnitPriceRialsPerLiter(null, 600_000L, 20_000L),
+        )
+        assertEquals(
+            9_223_372_036_854_776L,
+            Money.effectiveFuelUnitPriceRialsPerLiter(null, Long.MAX_VALUE, 1_000_000L),
+        )
+        assertNull(Money.effectiveFuelUnitPriceRialsPerLiter(null, Long.MAX_VALUE, 1L))
+        assertNull(Money.effectiveFuelUnitPriceRialsPerLiter(null, null, 20_000L))
+        assertNull(Money.effectiveFuelUnitPriceRialsPerLiter(null, 0L, 20_000L))
+        assertNull(Money.effectiveFuelUnitPriceRialsPerLiter(null, 600_000L, 0L))
+        assertNull(Money.effectiveFuelUnitPriceRialsPerLiter(null, 1L, 2_000L))
     }
 
     @Test

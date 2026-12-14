@@ -2,9 +2,17 @@ package org.unishiasy.vehiclelog.ui.settings
 
 import android.content.Context
 import androidx.core.content.edit
+import java.time.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+enum class BackupFreshness {
+    NeverExported,
+    Fresh,
+    Stale,
+    ClockInconsistent,
+}
 
 class BackupPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("vehicle_log_backup_meta", Context.MODE_PRIVATE)
@@ -17,14 +25,27 @@ class BackupPreferences(context: Context) {
         _lastExportEpochMillis.value = safeMillis
     }
 
+    fun freshness(
+        nowMillis: Long = System.currentTimeMillis(),
+        staleDays: Long = DEFAULT_STALE_DAYS,
+        clockSkewToleranceMillis: Long = CLOCK_SKEW_TOLERANCE_MILLIS,
+    ): BackupFreshness {
+        val last = _lastExportEpochMillis.value ?: return BackupFreshness.NeverExported
+        if (last - nowMillis > clockSkewToleranceMillis) {
+            return BackupFreshness.ClockInconsistent
+        }
+        val thresholdMillis = staleDays.coerceAtLeast(1L) * MILLIS_PER_DAY
+        return if (nowMillis - last >= thresholdMillis) {
+            BackupFreshness.Stale
+        } else {
+            BackupFreshness.Fresh
+        }
+    }
+
     fun isBackupStale(
         nowMillis: Long = System.currentTimeMillis(),
         staleDays: Long = DEFAULT_STALE_DAYS,
-    ): Boolean {
-        val last = _lastExportEpochMillis.value ?: return true
-        val thresholdMillis = staleDays.coerceAtLeast(1L) * MILLIS_PER_DAY
-        return nowMillis - last >= thresholdMillis
-    }
+    ): Boolean = freshness(nowMillis, staleDays) != BackupFreshness.Fresh
 
     private fun readLastExport(): Long? =
         if (prefs.contains(KEY_LAST_EXPORT_EPOCH_MILLIS)) {
@@ -37,5 +58,6 @@ class BackupPreferences(context: Context) {
         private const val KEY_LAST_EXPORT_EPOCH_MILLIS = "last_export_epoch_millis"
         private const val MILLIS_PER_DAY = 86_400_000L
         const val DEFAULT_STALE_DAYS = 14L
+        const val CLOCK_SKEW_TOLERANCE_MILLIS = 60_000L
     }
 }

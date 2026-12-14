@@ -17,12 +17,14 @@ import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 
 internal object BackupCodec {
-    const val MAX_BYTES = 4 * 1024 * 1024
+    const val MAX_BYTES = 16 * 1024 * 1024
     const val MAX_VEHICLES = 100
-    const val MAX_ENTRIES = 20_000
-    const val MAX_READINGS = 20_000
-    const val MAX_REMINDERS = 5_000
-    private const val VERSION = 1L
+    const val MAX_ENTRIES = 50_000
+    const val MAX_READINGS = 50_000
+    const val MAX_REMINDERS = 10_000
+    const val VERSION_V1 = 1L
+    const val VERSION_V2 = 2L
+    const val CURRENT_VERSION = VERSION_V2
     private const val CURRENCY = "legacy_irr"
 
     fun decode(bytes: ByteArray): BackupResult<BackupSnapshot> = checked {
@@ -30,7 +32,8 @@ internal object BackupCodec {
         val text = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
         StrictBackupJson(text).validate()
         val root = Json.parseToJsonElement(text).asObject()
-        checkSnapshot(root.required("formatVersion").integer() == VERSION, BackupError.UnsupportedVersion)
+        val version = root.required("formatVersion").integer()
+        checkSnapshot(version in VERSION_V1..VERSION_V2, BackupError.UnsupportedVersion)
         val envelope = Fields(root, "formatVersion", "exportedAt", "currencyUnit", "vehicles", "entries", "readings", "reminders")
         checkSnapshot(envelope.text("currencyUnit") == CURRENCY, BackupError.UnsupportedCurrency)
         val timestamp = envelope.text("exportedAt")
@@ -43,16 +46,16 @@ internal object BackupCodec {
         BackupSnapshot(
             exportedAt,
             vehicles.map(::readVehicle).sortedBy { it.id },
-            entries.map(::readEntry).sortedBy { it.id },
+            entries.map { readEntry(it, version) }.sortedBy { it.id },
             readings.map(::readReading).sortedBy { it.id },
             reminders.map(::readReminder).sortedBy { it.id },
-        ).also(::validateSnapshot)
+        ).also { validateSnapshot(it, version) }
     }
 
     fun encode(snapshot: BackupSnapshot): BackupResult<ByteArray> = checked {
-        validateSnapshot(snapshot)
+        validateSnapshot(snapshot, CURRENT_VERSION)
         val output = StringBuilder()
-        output.append("""{"formatVersion":$VERSION,"exportedAt":""")
+        output.append("""{"formatVersion":$CURRENT_VERSION,"exportedAt":""")
         output.append(JsonPrimitive(snapshot.exportedAt.toString()))
         output.append(",\"currencyUnit\":").append(JsonPrimitive(CURRENCY))
         output.appendRows("vehicles", snapshot.vehicles.sortedBy { it.id }) {
@@ -68,11 +71,14 @@ internal object BackupCodec {
                 "id" to JsonPrimitive(it.id), "vehicleId" to JsonPrimitive(it.vehicleId), "category" to JsonPrimitive(it.category),
                 "occurredOn" to JsonPrimitive(it.occurredOn), "createdAtEpochMillis" to JsonPrimitive(it.createdAtEpochMillis),
                 "notes" to JsonPrimitive(it.notes), "amountRials" to JsonPrimitive(it.amountRials), "fuelVolumeMl" to JsonPrimitive(it.fuelVolumeMl),
+                "fuelUnitPriceRialsPerLiter" to JsonPrimitive(it.fuelUnitPriceRialsPerLiter),
                 "stationName" to JsonPrimitive(it.stationName), "isFullTank" to JsonPrimitive(it.isFullTank),
                 "occurredAtMinute" to JsonPrimitive(it.occurredAtMinute),
                 "policyType" to JsonPrimitive(it.policyType), "policyExpiresOn" to JsonPrimitive(it.policyExpiresOn),
                 "policyReminder" to JsonPrimitive(it.policyReminder),
-            )
+            ).let { fields ->
+                it.policyInsurer?.let { name -> JsonObject(fields + ("policyInsurer" to JsonPrimitive(name))) } ?: fields
+            }
         }
         output.appendRows("readings", snapshot.readings.sortedBy { it.id }) {
             record(
@@ -103,11 +109,16 @@ internal object BackupCodec {
             year?.toInt(), f.optionalText("productionYearCalendar"), f.optionalInteger("tankCapacityMl"))
     }
 
-    private fun readEntry(row: JsonElement): EntryEntity {
+    private fun readEntry(row: JsonElement, version: Long): EntryEntity {
+        val required = if (version >= VERSION_V2) {
+            setOf("id", "vehicleId", "category", "occurredOn", "createdAtEpochMillis", "notes", "amountRials", "fuelVolumeMl", "fuelUnitPriceRialsPerLiter")
+        } else {
+            setOf("id", "vehicleId", "category", "occurredOn", "createdAtEpochMillis", "notes", "amountRials", "fuelVolumeMl")
+        }
         val f = Fields(
             row.asObject(),
-            required = setOf("id", "vehicleId", "category", "occurredOn", "createdAtEpochMillis", "notes", "amountRials", "fuelVolumeMl"),
-            optional = setOf("stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn", "policyReminder"),
+            required = required,
+            optional = setOf("stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn", "policyReminder", "policyInsurer"),
         )
         val minute = f.optionalInteger("occurredAtMinute")
         checkSnapshot(minute == null || minute in 0L..1439L, BackupError.InvalidEntry)
@@ -116,6 +127,8 @@ internal object BackupCodec {
             f.integer("createdAtEpochMillis"), f.optionalText("notes"), f.optionalInteger("amountRials"), f.optionalInteger("fuelVolumeMl"),
             f.optionalText("stationName"), f.boolean("isFullTank", default = false), minute?.toInt(),
             f.optionalText("policyType"), f.optionalText("policyExpiresOn"), f.boolean("policyReminder"),
+            f.optionalText("policyInsurer"),
+            if (version >= VERSION_V2) f.optionalInteger("fuelUnitPriceRialsPerLiter") else null,
         )
     }
 

@@ -4,6 +4,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
@@ -276,7 +278,7 @@ class LedgerMigrationTest {
     }
 
     private fun openLatest(name: String) = Room.databaseBuilder(context, VehicleDatabase::class.java, name)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
         .addCallback(reminderConstraints)
         .build()
 
@@ -285,6 +287,7 @@ class LedgerMigrationTest {
         version: Int,
         entries: List<EntryEntity> = emptyList(),
         readings: List<OdometerReadingEntity> = emptyList(),
+        installGuards: Boolean = version >= 4,
     ) {
         val asset = "${VehicleDatabase::class.java.name}/$version.json"
         val schema = instrumentation.context.assets.open(asset).bufferedReader().use {
@@ -292,22 +295,39 @@ class LedgerMigrationTest {
         }
         assertEquals(version, schema.getInt("version"))
 
-        context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { database ->
-            val tables = schema.getJSONArray("entities")
-            for (index in 0 until tables.length()) {
-                val table = tables.getJSONObject(index)
-                val tableName = table.getString("tableName")
-                database.execSQL(table.getString("createSql").replace("\${TABLE_NAME}", tableName))
-                val indexes = table.optJSONArray("indices") ?: continue
-                for (indexNumber in 0 until indexes.length()) {
-                    val sql = indexes.getJSONObject(indexNumber).getString("createSql")
-                    database.execSQL(sql.replace("\${TABLE_NAME}", tableName))
-                }
-            }
-            val setupQueries = schema.getJSONArray("setupQueries")
-            for (index in 0 until setupQueries.length()) {
-                database.execSQL(setupQueries.getString(index))
-            }
+        val openHelper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(name)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(version) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            val tables = schema.getJSONArray("entities")
+                            for (index in 0 until tables.length()) {
+                                val table = tables.getJSONObject(index)
+                                val tableName = table.getString("tableName")
+                                db.execSQL(table.getString("createSql").replace("\${TABLE_NAME}", tableName))
+                                val indexes = table.optJSONArray("indices") ?: continue
+                                for (indexNumber in 0 until indexes.length()) {
+                                    val sql = indexes.getJSONObject(indexNumber).getString("createSql")
+                                    db.execSQL(sql.replace("\${TABLE_NAME}", tableName))
+                                }
+                            }
+                            val setupQueries = schema.getJSONArray("setupQueries")
+                            for (index in 0 until setupQueries.length()) {
+                                db.execSQL(setupQueries.getString(index))
+                            }
+                            if (installGuards) {
+                                installReminderConstraints(db)
+                            }
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    },
+                )
+                .build(),
+        )
+        openHelper.use { helper ->
+            val database = helper.writableDatabase
             for (vehicle in vehicles) {
                 database.execSQL(
                     """
@@ -338,7 +358,6 @@ class LedgerMigrationTest {
                     arrayOf<Any?>(reading.id, reading.vehicleId, reading.occurredOn, reading.kilometers, reading.entryId),
                 )
             }
-            database.version = version
         }
     }
 }

@@ -240,7 +240,7 @@ class HomeScreenTest {
         prepare(seed = true, twoVehicles = false)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("homeScreen").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("homeScreen").assertIsDisplayed()
-        compose.onNodeWithTag("homeTopBarVehicle").assertTextContains(vehicleA.displayLabel)
+        compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true).assertTextContains(vehicleA.displayLabel)
         compose.onNodeWithText(context.getString(R.string.ledger_mileage_reference_empty)).assertIsDisplayed()
         compose.onNodeWithTag("entryFab").assertIsDisplayed()
         compose.onNodeWithTag("homeOpenHistory").performScrollTo().assertIsDisplayed()
@@ -279,7 +279,7 @@ class HomeScreenTest {
         compose.onNodeWithTag("selectorOption:expense").assertIsDisplayed().performClick()
         compose.onNodeWithTag("ledgerCategory").assertIsDisplayed()
         compose.onNodeWithTag("ledgerVolume").assertDoesNotExist()
-        assertEquals("other", ledgerVm.state.value.draft?.category?.key)
+        assertEquals(null, ledgerVm.state.value.draft?.category)
         instrumentation.runOnMainSync {
             ledgerVm.back()
             ledgerVm.back()
@@ -389,9 +389,6 @@ class HomeScreenTest {
         compose.onNodeWithTag("jalaliPickerConfirm").performClick()
         compose.onNodeWithTag("ledgerSave").assertIsDisplayed().performClick()
 
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(context.getString(R.string.ledger_saved)).fetchSemanticsNodes().isNotEmpty() }
-
-        compose.onNodeWithText(context.getString(R.string.ledger_back)).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("homeScreen").fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithTag("homeMileageValue", useUnmergedTree = true).assertTextContains("۱۲۵۰", substring = true)

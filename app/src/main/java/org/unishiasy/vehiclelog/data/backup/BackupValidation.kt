@@ -8,13 +8,35 @@ import org.unishiasy.vehiclelog.data.isValidPolicy
 import org.unishiasy.vehiclelog.data.isValid
 import org.unishiasy.vehiclelog.data.isValidOccurrenceDate
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
+import org.unishiasy.vehiclelog.data.policyReminderId
 
 private val uuid = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
-internal fun validateSnapshot(snapshot: BackupSnapshot) {
+internal fun validateSnapshot(
+    snapshot: BackupSnapshot,
+    formatVersion: Long = BackupCodec.CURRENT_VERSION,
+) = validateSnapshotWithLimits(
+    snapshot = snapshot,
+    formatVersion = formatVersion,
+    maxVehicles = BackupCodec.MAX_VEHICLES,
+    maxEntries = BackupCodec.MAX_ENTRIES,
+    maxReadings = BackupCodec.MAX_READINGS,
+    maxReminders = BackupCodec.MAX_REMINDERS,
+    maxTextBytes = BackupCodec.MAX_BYTES,
+)
+
+internal fun validateSnapshotWithLimits(
+    snapshot: BackupSnapshot,
+    formatVersion: Long = BackupCodec.CURRENT_VERSION,
+    maxVehicles: Int,
+    maxEntries: Int,
+    maxReadings: Int,
+    maxReminders: Int,
+    maxTextBytes: Int,
+) {
     checkSnapshot(
-        snapshot.vehicles.size <= BackupCodec.MAX_VEHICLES && snapshot.entries.size <= BackupCodec.MAX_ENTRIES &&
-            snapshot.readings.size <= BackupCodec.MAX_READINGS && snapshot.reminders.size <= BackupCodec.MAX_REMINDERS,
+        snapshot.vehicles.size <= maxVehicles && snapshot.entries.size <= maxEntries &&
+            snapshot.readings.size <= maxReadings && snapshot.reminders.size <= maxReminders,
         BackupError.CollectionLimit,
     )
     val vehicles = rowIds(snapshot.vehicles) { it.id }
@@ -32,16 +54,26 @@ internal fun validateSnapshot(snapshot: BackupSnapshot) {
             BackupError.InvalidVehicle,
         )
         checkSnapshot(vehicle.tankCapacityMl?.let { it > 0 } != false, BackupError.InvalidVehicle)
-        validateText(vehicle.displayLabel, vehicle.catalogKey)
+        validateText(maxTextBytes, vehicle.displayLabel, vehicle.catalogKey)
     }
     for (entry in snapshot.entries) {
         checkReference(entry.vehicleId, vehicles)
         val amount = entry.amountRials
+        val validFuelVolume = if (formatVersion == BackupCodec.VERSION_V1) {
+            entry.fuelVolumeMl?.let { it > 0 } == true
+        } else {
+            entry.fuelVolumeMl == null || entry.fuelVolumeMl > 0
+        }
+        val validFuelUnitPrice = if (formatVersion == BackupCodec.VERSION_V1) {
+            entry.fuelUnitPriceRialsPerLiter == null
+        } else {
+            entry.fuelUnitPriceRialsPerLiter == null || entry.fuelUnitPriceRialsPerLiter > 0
+        }
         checkSnapshot(
             isValidOccurrenceDate(entry.occurredOn) && isKnownEntryCategory(entry.category) &&
                 (amount?.let { it > 0 } ?: allowsUnpricedEntry(entry.category)) &&
-                if (entry.category == "fuel") entry.fuelVolumeMl?.let { it > 0 } == true
-                else entry.fuelVolumeMl == null,
+                if (entry.category == "fuel") validFuelVolume && validFuelUnitPrice
+                else entry.fuelVolumeMl == null && entry.fuelUnitPriceRialsPerLiter == null,
             BackupError.InvalidEntry,
         )
         checkSnapshot(entry.occurredAtMinute?.let { it in 0..1439 } != false, BackupError.InvalidEntry)
@@ -49,7 +81,8 @@ internal fun validateSnapshot(snapshot: BackupSnapshot) {
             isValidPolicy(entry.category, entry.occurredOn, entry.policyType, entry.policyExpiresOn, entry.policyReminder),
             BackupError.InvalidEntry,
         )
-        validateText(entry.notes, entry.stationName)
+        checkSnapshot(entry.policyInsurer == null || entry.category == "insurance", BackupError.InvalidEntry)
+        validateText(maxTextBytes, entry.notes, entry.stationName, entry.policyInsurer)
     }
     val entries = snapshot.entries.associateBy { it.id }
     val linkedEntries = HashSet<String>()
@@ -72,7 +105,16 @@ internal fun validateSnapshot(snapshot: BackupSnapshot) {
                 ReminderInput(reminder.title, reminder.dueOn, reminder.dueKilometers).isValid(),
             BackupError.InvalidReminder,
         )
-        validateText(reminder.title)
+        validateText(maxTextBytes, reminder.title)
+    }
+    val reminders = snapshot.reminders.associateBy { it.id }
+    for (entry in snapshot.entries) {
+        val linkedReminder = reminders[policyReminderId(entry.id)]
+        if (entry.policyReminder) {
+            checkSnapshot(linkedReminder != null && linkedReminder.vehicleId == entry.vehicleId, BackupError.BrokenReference)
+        } else {
+            checkSnapshot(linkedReminder == null, BackupError.BrokenReference)
+        }
     }
     validateMileageOrder(snapshot.readings)
 }
@@ -92,9 +134,9 @@ private fun checkReference(id: String, ids: Set<String>) {
     checkSnapshot(id in ids, BackupError.BrokenReference)
 }
 
-private fun validateText(vararg values: String?) {
+private fun validateText(maxTextBytes: Int, vararg values: String?) {
     for (value in values.filterNotNull()) {
-        checkSnapshot(value.length <= BackupCodec.MAX_BYTES, BackupError.SizeLimit)
+        checkSnapshot(value.toByteArray(Charsets.UTF_8).size <= maxTextBytes, BackupError.SizeLimit)
         var index = 0
         while (index < value.length) {
             val character = value[index++]

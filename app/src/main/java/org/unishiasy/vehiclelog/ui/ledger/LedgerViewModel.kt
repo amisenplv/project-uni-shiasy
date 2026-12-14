@@ -6,15 +6,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.EntrySaveResult
 import org.unishiasy.vehiclelog.data.LedgerRepository
@@ -22,6 +28,9 @@ import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.JalaliMonth
+import org.unishiasy.vehiclelog.domain.StatisticsTimeframe
+import org.unishiasy.vehiclelog.domain.VehicleStatisticsCalculator
+import org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold
 
 internal data class LedgerUiState(
     val vehicle: VehicleEntity? = null,
@@ -42,6 +51,7 @@ internal data class LedgerUiState(
     val inspectingEntryId: String? = null,
     val toolsOpen: Boolean = false,
     val tripCalculatorOpen: Boolean = false,
+    val reportsExportOpen: Boolean = false,
 ) {
     val recent: List<HistoryEntry>? get() = entries
 }
@@ -50,11 +60,14 @@ internal class LedgerViewModel(
     private val repository: LedgerRepository,
     private val clock: Clock = Clock.systemUTC(),
     private val savedStateHandle: SavedStateHandle? = null,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle))
     val state = mutableState.asStateFlow()
+    private val todayTrigger = MutableStateFlow(todayDate())
     private var observation: Job? = null
     private var dashboardObservation: Job? = null
+    private var dashboardGeneration: Long = 0L
 
     init {
         val restored = mutableState.value
@@ -69,13 +82,32 @@ internal class LedgerViewModel(
 
     fun todayDate(): LocalDate = JalaliDates.captureDefaultDate(clock)
 
+    fun currentTime(): LocalTime = JalaliDates.currentTehranTime(clock)
+
+    fun refreshToday() {
+        val today = todayDate()
+        if (todayTrigger.value != today) {
+            todayTrigger.value = today
+        }
+        val dash = state.value.dashboard ?: return
+        val todayMonth = JalaliDates.monthOf(today)
+        if (dash.currentMonth != todayMonth) {
+            val updatedDashboard = if (dash.selectedMonth == dash.currentMonth) {
+                dash.copy(currentMonth = todayMonth, selectedMonth = todayMonth)
+            } else {
+                dash.copy(currentMonth = todayMonth)
+            }
+            updateState { it.copy(dashboard = updatedDashboard) }
+        }
+    }
+
     fun openVehicle(vehicle: VehicleEntity) {
         if (state.value.vehicle != null) return
         setState(LedgerUiState(vehicle = vehicle))
         observe(vehicle.id)
     }
 
-    fun openQuickAdd(vehicle: VehicleEntity, initialCategory: EntryCategory = EntryCategory.Fuel) {
+    fun openQuickAdd(vehicle: VehicleEntity, initialCategory: EntryCategory? = EntryCategory.Fuel) {
         val current = state.value
         if (current.vehicle != null && current.vehicle.id != vehicle.id ||
             current.draft != null || current.dashboard != null || current.openingEntry ||
@@ -93,16 +125,24 @@ internal class LedgerViewModel(
         if (current.vehicle == null) observe(vehicle.id)
     }
 
-    fun openDashboardForVehicle(vehicle: VehicleEntity, month: JalaliMonth? = JalaliDates.monthOf(todayDate())) {
+    fun openDashboardForVehicle(
+        vehicle: VehicleEntity,
+        month: JalaliMonth? = JalaliDates.monthOf(todayDate()),
+        initialTab: DashboardTab = DashboardTab.COSTS,
+    ) {
         if (state.value.vehicle != null) return
         val currentToolsOpen = state.value.toolsOpen
+        refreshToday()
         setState(
             LedgerUiState(
                 vehicle = vehicle,
-                dashboard = MonthlyDashboardState(currentMonth = month),
+                dashboard = MonthlyDashboardState(
+                    currentMonth = month,
+                    selectedTab = initialTab,
+                ),
                 returnToHome = true,
                 toolsOpen = currentToolsOpen,
-            )
+            ),
         )
         observe(vehicle.id)
         observeDashboard(vehicle.id)
@@ -112,21 +152,30 @@ internal class LedgerViewModel(
         val current = state.value
         if (current.vehicle != null) {
             observation?.cancel()
+            dashboardGeneration++
             dashboardObservation?.cancel()
         }
         setState(LedgerUiState(toolsOpen = true))
     }
 
     fun openTripCalculator() {
-        updateState { it.copy(toolsOpen = true, tripCalculatorOpen = true) }
+        updateState { it.copy(toolsOpen = true, tripCalculatorOpen = true, reportsExportOpen = false) }
     }
 
     fun closeTripCalculator() {
         updateState { it.copy(tripCalculatorOpen = false) }
     }
 
+    fun openReportsExport() {
+        updateState { it.copy(toolsOpen = true, tripCalculatorOpen = false, reportsExportOpen = true) }
+    }
+
+    fun closeReportsExport() {
+        updateState { it.copy(reportsExportOpen = false) }
+    }
+
     fun closeTools() {
-        updateState { it.copy(toolsOpen = false, tripCalculatorOpen = false) }
+        updateState { it.copy(toolsOpen = false, tripCalculatorOpen = false, reportsExportOpen = false) }
     }
 
     fun openEntryFromHome(vehicle: VehicleEntity, entryId: String) {
@@ -175,13 +224,14 @@ internal class LedgerViewModel(
         }
     }
 
-    fun openDashboard() {
+    fun openDashboard(initialTab: DashboardTab = DashboardTab.COSTS) {
         val current = state.value
         val vehicle = current.vehicle ?: return
         if (current.dashboard != null || current.draft != null || current.openingEntry ||
             current.entryPendingDeletion != null || current.deleting
         ) return
-        setState(current.copy(dashboard = MonthlyDashboardState.open(clock)))
+        refreshToday()
+        setState(current.copy(dashboard = MonthlyDashboardState.open(clock, initialTab = initialTab)))
         observeDashboard(vehicle.id)
     }
 
@@ -189,24 +239,83 @@ internal class LedgerViewModel(
         updateState { it.copy(dashboard = it.dashboard?.select(month)) }
     }
 
+    fun selectDashboardTab(tab: DashboardTab) {
+        updateState { it.copy(dashboard = it.dashboard?.selectTab(tab)) }
+    }
+
+    fun selectDashboardTimeframe(timeframe: StatisticsTimeframe) {
+        updateState { it.copy(dashboard = it.dashboard?.selectTimeframe(timeframe)) }
+    }
+
     fun retryDashboard() {
         val current = state.value
         val vehicle = current.vehicle ?: return
         val dashboard = current.dashboard?.takeIf { it.failed } ?: return
-        setState(current.copy(dashboard = dashboard.copy(report = null, failed = false)))
+        refreshToday()
+        setState(current.copy(dashboard = dashboard.copy(report = null, statistics = null, failed = false)))
         observeDashboard(vehicle.id)
     }
 
+    private fun safeAllReadingsFlow(vehicleId: String) =
+        repository.observeAllReadings(vehicleId)
+            .catch { failure ->
+                if (failure is CancellationException) throw failure
+                if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
+                emit(emptyList())
+            }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeDashboard(vehicleId: String) {
         dashboardObservation?.cancel()
+        val generation = ++dashboardGeneration
         dashboardObservation = viewModelScope.launch {
-            repository.observeMonthlyReport(vehicleId)
-                .catch { failure ->
-                    if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
-                    updateState { it.copy(dashboard = it.dashboard?.copy(failed = true)) }
+            val statsFlow = combine(
+                repository.observeHistoryForVehicle(vehicleId),
+                safeAllReadingsFlow(vehicleId),
+                todayTrigger,
+            ) { entries, readings, today ->
+                Triple(entries, readings, today)
+            }.mapLatest { (entries, readings, today) ->
+                withContext(computeDispatcher) {
+                    VehicleStatisticsCalculator.calculate(
+                        entries = entries,
+                        readings = readings,
+                        today = today,
+                        targetVehicleId = vehicleId,
+                    )
                 }
-                .collect { report ->
-                    updateState { it.copy(dashboard = it.dashboard?.copy(report = report, failed = false)) }
+            }
+
+            combine(repository.observeMonthlyReport(vehicleId), statsFlow, ::Pair)
+                .catch { failure ->
+                    if (failure is CancellationException) throw failure
+                    if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
+                    updateState { current ->
+                        if (current.vehicle?.id != vehicleId || dashboardGeneration != generation) {
+                            return@updateState current
+                        }
+                        current.copy(
+                            dashboard = current.dashboard?.copy(
+                                report = null,
+                                statistics = null,
+                                failed = true,
+                            ),
+                        )
+                    }
+                }
+                .collect { (report, statistics) ->
+                    updateState { current ->
+                        if (current.vehicle?.id != vehicleId || dashboardGeneration != generation) {
+                            return@updateState current
+                        }
+                        current.copy(
+                            dashboard = current.dashboard?.copy(
+                                report = report,
+                                statistics = statistics,
+                                failed = false,
+                            ),
+                        )
+                    }
                 }
         }
     }
@@ -292,7 +401,12 @@ internal class LedgerViewModel(
             closeTripCalculator()
             return
         }
+        if (current.reportsExportOpen) {
+            closeReportsExport()
+            return
+        }
         if (current.dashboard != null) {
+            dashboardGeneration++
             dashboardObservation?.cancel()
             if (current.returnToHome) {
                 observation?.cancel()
@@ -331,16 +445,38 @@ internal class LedgerViewModel(
         }
     }
 
-    fun changeCategory(category: EntryCategory) = change(setOf(EntryField.Amount, EntryField.Volume, EntryField.UnitPrice)) {
-        it.copy(category = category)
+    fun changeCategory(category: EntryCategory) = change(
+        setOf(EntryField.Category, EntryField.Amount, EntryField.Volume, EntryField.UnitPrice, EntryField.ServiceReminder),
+    ) {
+        it.copy(
+            category = category,
+            createServiceReminder = it.createServiceReminder && category.supportsServiceReminder,
+        )
     }
 
     fun changePolicyReminder(enabled: Boolean) = change(setOf(EntryField.PolicyExpiry)) {
         it.copy(policyReminder = enabled)
     }
 
+    fun changeServiceReminder(enabled: Boolean) = change(setOf(EntryField.ServiceReminder)) {
+        it.copy(createServiceReminder = enabled)
+    }
+
+    fun changeServiceReminderThreshold(threshold: ReminderThreshold?) = change(setOf(EntryField.ServiceReminder)) {
+        it.copy(serviceReminderThreshold = threshold)
+    }
+
+    fun changeServiceReminderIntervalKm(intervalKm: Long) = change(setOf(EntryField.ServiceReminder)) {
+        it.copy(serviceReminderIntervalKm = intervalKm)
+    }
+
+    fun changeServiceReminderIntervalMonths(months: Int) = change(setOf(EntryField.ServiceReminder)) {
+        it.copy(serviceReminderIntervalMonths = months)
+    }
+
     fun changeField(field: EntryField, value: String) = change(setOf(field)) {
         when (field) {
+            EntryField.Category -> it
             EntryField.Amount -> it.copy(amount = value)
             EntryField.Date -> it.copy(date = value)
             EntryField.Volume -> it.copy(volume = value)
@@ -351,6 +487,8 @@ internal class LedgerViewModel(
             EntryField.Time -> it.copy(time = value)
             EntryField.PolicyType -> it.copy(policyType = value)
             EntryField.PolicyExpiry -> it.copy(policyExpiry = value)
+            EntryField.PolicyInsurer -> it.copy(policyInsurer = value)
+            EntryField.ServiceReminder -> it
         }
     }
 
@@ -376,7 +514,8 @@ internal class LedgerViewModel(
                 setOf(EntryField.UnitPrice)
             } else {
                 emptySet()
-            }
+            } -
+            if (mileageChanged) setOf(EntryField.ServiceReminder) else emptySet()
         setState(
             current.copy(
                 draft = changedDraft,
@@ -391,7 +530,23 @@ internal class LedgerViewModel(
         val current = state.value
         val draft = current.draft ?: return
         if (current.saving || current.result != EntrySaveResult.MileageConflict) return
-        setState(current.copy(draft = draft.copy(omitMileage = true), draftChanged = true))
+        val adjustedThreshold = if (
+            draft.serviceReminderThreshold == ReminderThreshold.Mileage &&
+            current.latestMileage == null
+        ) {
+            null
+        } else {
+            draft.serviceReminderThreshold
+        }
+        setState(
+            current.copy(
+                draft = draft.copy(
+                    omitMileage = true,
+                    serviceReminderThreshold = adjustedThreshold,
+                ),
+                draftChanged = true,
+            ),
+        )
         save()
     }
 
@@ -399,7 +554,7 @@ internal class LedgerViewModel(
         val current = state.value
         val draft = current.draft ?: return
         if (current.saving) return
-        when (val validation = draft.validate()) {
+        when (val validation = draft.validate(fallbackMileageKm = current.latestMileage)) {
             is DraftValidation.Invalid -> setState(current.copy(fieldErrors = validation.errors))
             is DraftValidation.Valid -> {
                 setState(current.copy(saving = true, fieldErrors = emptyMap(), result = null, lastActionWasDelete = false))
@@ -407,18 +562,31 @@ internal class LedgerViewModel(
                     val result = if (draft.editing) {
                         repository.update(draft.id, validation.input, validation.readingEdit)
                     } else {
-                        repository.create(draft.id, draft.createdAt, validation.input, validation.kilometers)
-                    }
-                    updateState {
-                        it.copy(
-                            draft = it.draft.takeUnless { result == EntrySaveResult.Saved },
-                            returnToHome = it.returnToHome && result != EntrySaveResult.Saved,
-                            draftChanged = it.draftChanged && result != EntrySaveResult.Saved,
-                            saving = false,
-                            result = result,
-                            fieldErrors = result.fieldErrors(),
-                            lastActionWasDelete = false,
+                        repository.create(
+                            draft.id,
+                            draft.createdAt,
+                            validation.input,
+                            validation.kilometers,
+                            validation.serviceReminder,
                         )
+                    }
+                    if (result == EntrySaveResult.Saved && state.value.returnToHome) {
+                        observation?.cancel()
+                        dashboardGeneration++
+                        dashboardObservation?.cancel()
+                        setState(LedgerUiState())
+                    } else {
+                        updateState {
+                            it.copy(
+                                draft = it.draft.takeUnless { result == EntrySaveResult.Saved },
+                                returnToHome = it.returnToHome && result != EntrySaveResult.Saved,
+                                draftChanged = it.draftChanged && result != EntrySaveResult.Saved,
+                                saving = false,
+                                result = result,
+                                fieldErrors = result.fieldErrors(),
+                                lastActionWasDelete = false,
+                            )
+                        }
                     }
                 }
             }
@@ -473,9 +641,14 @@ internal class LedgerViewModel(
         handle[KEY_DRAFT_STATION_NAME] = draft?.stationName
         handle[KEY_DRAFT_TIME] = draft?.time
         handle[KEY_POLICY_TYPE] = draft?.policyType
+        handle[KEY_POLICY_INSURER] = draft?.policyInsurer
         handle[KEY_POLICY_EXPIRY] = draft?.policyExpiry
         handle[KEY_POLICY_REMINDER] = draft?.policyReminder
         handle[KEY_DRAFT_IS_FULL_TANK] = draft?.isFullTank
+        handle[KEY_SERVICE_REMINDER] = draft?.createServiceReminder
+        handle[KEY_SERVICE_REMINDER_THRESHOLD] = draft?.serviceReminderThreshold?.name
+        handle[KEY_SERVICE_REMINDER_INTERVAL_KM] = draft?.serviceReminderIntervalKm
+        handle[KEY_SERVICE_REMINDER_INTERVAL_MONTHS] = draft?.serviceReminderIntervalMonths
 
         val dashboard = state.dashboard
         handle[KEY_DASHBOARD_OPEN] = dashboard != null
@@ -483,16 +656,20 @@ internal class LedgerViewModel(
         handle[KEY_DASHBOARD_CUR_MONTH] = dashboard?.currentMonth?.month
         handle[KEY_DASHBOARD_SEL_YEAR] = dashboard?.selectedMonth?.year
         handle[KEY_DASHBOARD_SEL_MONTH] = dashboard?.selectedMonth?.month
+        handle[KEY_DASHBOARD_TAB] = dashboard?.selectedTab?.name
+        handle[KEY_DASHBOARD_TIMEFRAME] = dashboard?.selectedTimeframe?.name
 
         handle[KEY_INSPECTING_ENTRY_ID] = state.inspectingEntryId
         handle[KEY_PENDING_DELETION_ID] = state.entryPendingDeletion
         handle[KEY_TOOLS_OPEN] = state.toolsOpen
         handle[KEY_TRIP_CALCULATOR_OPEN] = state.tripCalculatorOpen
+        handle[KEY_REPORTS_EXPORT_OPEN] = state.reportsExportOpen
     }
 
     companion object {
         private const val KEY_TOOLS_OPEN = "ledger_vm_tools_open"
         private const val KEY_TRIP_CALCULATOR_OPEN = "ledger_vm_trip_calculator_open"
+        private const val KEY_REPORTS_EXPORT_OPEN = "ledger_vm_reports_export_open"
         private const val KEY_VEHICLE_PRESENT = "ledger_vm_vehicle_present"
         private const val KEY_VEHICLE_ID = "ledger_vm_vehicle_id"
         private const val KEY_VEHICLE_KIND = "ledger_vm_vehicle_kind"
@@ -522,17 +699,24 @@ internal class LedgerViewModel(
         private const val KEY_DRAFT_OMIT_MILEAGE = "ledger_vm_draft_omit_mileage"
         private const val KEY_DRAFT_NOTES = "ledger_vm_draft_notes"
         private const val KEY_POLICY_TYPE = "ledger_vm_policy_type"
+        private const val KEY_POLICY_INSURER = "ledger_vm_policy_insurer"
         private const val KEY_POLICY_EXPIRY = "ledger_vm_policy_expiry"
         private const val KEY_POLICY_REMINDER = "ledger_vm_policy_reminder"
         private const val KEY_DRAFT_TIME = "ledger_vm_draft_time"
         private const val KEY_DRAFT_STATION_NAME = "ledger_vm_draft_station_name"
         private const val KEY_DRAFT_IS_FULL_TANK = "ledger_vm_draft_is_full_tank"
+        private const val KEY_SERVICE_REMINDER = "ledger_vm_service_reminder"
+        private const val KEY_SERVICE_REMINDER_THRESHOLD = "ledger_vm_service_reminder_threshold"
+        private const val KEY_SERVICE_REMINDER_INTERVAL_KM = "ledger_vm_service_reminder_interval_km"
+        private const val KEY_SERVICE_REMINDER_INTERVAL_MONTHS = "ledger_vm_service_reminder_interval_months"
 
         private const val KEY_DASHBOARD_OPEN = "ledger_vm_dashboard_open"
         private const val KEY_DASHBOARD_CUR_YEAR = "ledger_vm_dashboard_cur_year"
         private const val KEY_DASHBOARD_CUR_MONTH = "ledger_vm_dashboard_cur_month"
         private const val KEY_DASHBOARD_SEL_YEAR = "ledger_vm_dashboard_sel_year"
         private const val KEY_DASHBOARD_SEL_MONTH = "ledger_vm_dashboard_sel_month"
+        private const val KEY_DASHBOARD_TAB = "ledger_vm_dashboard_tab"
+        private const val KEY_DASHBOARD_TIMEFRAME = "ledger_vm_dashboard_timeframe"
         private const val KEY_INSPECTING_ENTRY_ID = "ledger_vm_inspecting_entry_id"
         private const val KEY_PENDING_DELETION_ID = "ledger_vm_pending_deletion_id"
 
@@ -555,7 +739,14 @@ internal class LedgerViewModel(
             } else null
             val toolsOpen = handle.get<Boolean>(KEY_TOOLS_OPEN) == true
             val tripCalculatorOpen = handle.get<Boolean>(KEY_TRIP_CALCULATOR_OPEN) == true
-            if (vehicle == null) return LedgerUiState(toolsOpen = toolsOpen, tripCalculatorOpen = tripCalculatorOpen)
+            val reportsExportOpen = handle.get<Boolean>(KEY_REPORTS_EXPORT_OPEN) == true
+            if (vehicle == null) {
+                return LedgerUiState(
+                    toolsOpen = toolsOpen,
+                    tripCalculatorOpen = tripCalculatorOpen,
+                    reportsExportOpen = reportsExportOpen,
+                )
+            }
 
             val draft = if (handle.get<Boolean>(KEY_DRAFT_PRESENT) == true) {
                 val draftVehicleId = handle.get<String>(KEY_DRAFT_VEHICLE_ID)
@@ -565,12 +756,14 @@ internal class LedgerViewModel(
                 val createdAt = handle.get<Long>(KEY_DRAFT_CREATED_AT)
                 val categoryKey = handle.get<String>(KEY_DRAFT_CATEGORY)
                 val category = EntryCategory.entries.firstOrNull { it.key == categoryKey }
-                if (draftVehicleId != null && draftId != null && createdAt != null && category != null) {
+                val editing = handle.get<Boolean>(KEY_DRAFT_EDITING) == true
+                val categoryRestorable = category != null || (categoryKey == null && !editing)
+                if (draftVehicleId != null && draftId != null && createdAt != null && categoryRestorable) {
                     EntryDraft(
                         vehicleId = draftVehicleId,
                         id = draftId,
                         createdAt = createdAt,
-                        editing = handle.get<Boolean>(KEY_DRAFT_EDITING) == true,
+                        editing = editing,
                         category = category,
                         amount = handle.get<String>(KEY_DRAFT_AMOUNT).orEmpty(),
                         date = handle.get<String>(KEY_DRAFT_DATE).orEmpty(),
@@ -587,9 +780,18 @@ internal class LedgerViewModel(
                         stationName = handle.get<String>(KEY_DRAFT_STATION_NAME).orEmpty(),
                         time = handle.get<String>(KEY_DRAFT_TIME).orEmpty(),
                         policyType = handle.get<String>(KEY_POLICY_TYPE),
+                        policyInsurer = handle.get<String>(KEY_POLICY_INSURER).orEmpty(),
                         policyExpiry = handle.get<String>(KEY_POLICY_EXPIRY).orEmpty(),
                         policyReminder = handle.get<Boolean>(KEY_POLICY_REMINDER) ?: false,
                         isFullTank = handle.get<Boolean>(KEY_DRAFT_IS_FULL_TANK) == true,
+                        createServiceReminder = handle.get<Boolean>(KEY_SERVICE_REMINDER) == true,
+                        serviceReminderThreshold = handle.get<String>(KEY_SERVICE_REMINDER_THRESHOLD)?.let { raw ->
+                            ReminderThreshold.entries.firstOrNull { it.name == raw }
+                        },
+                        serviceReminderIntervalKm = handle.get<Long>(KEY_SERVICE_REMINDER_INTERVAL_KM)
+                            ?: DEFAULT_SERVICE_INTERVAL_KM,
+                        serviceReminderIntervalMonths = handle.get<Int>(KEY_SERVICE_REMINDER_INTERVAL_MONTHS)
+                            ?: DEFAULT_SERVICE_INTERVAL_MONTHS,
                     )
                 } else null
             } else null
@@ -601,7 +803,18 @@ internal class LedgerViewModel(
                 val selMonth = handle.get<Int>(KEY_DASHBOARD_SEL_MONTH)
                 val current = if (curYear != null && curMonth != null) JalaliMonth(curYear, curMonth) else null
                 val selected = if (selYear != null && selMonth != null) JalaliMonth(selYear, selMonth) else current
-                MonthlyDashboardState(currentMonth = current, selectedMonth = selected)
+                val tab = handle.get<String>(KEY_DASHBOARD_TAB)?.let { raw ->
+                    DashboardTab.entries.firstOrNull { it.name == raw }
+                } ?: DashboardTab.COSTS
+                val timeframe = handle.get<String>(KEY_DASHBOARD_TIMEFRAME)?.let { raw ->
+                    StatisticsTimeframe.entries.firstOrNull { it.name == raw }
+                } ?: StatisticsTimeframe.ALL_TIME
+                MonthlyDashboardState(
+                    currentMonth = current,
+                    selectedMonth = selected,
+                    selectedTab = tab,
+                    selectedTimeframe = timeframe,
+                )
             } else null
 
             return LedgerUiState(
@@ -614,6 +827,7 @@ internal class LedgerViewModel(
                 entryPendingDeletion = handle.get<String>(KEY_PENDING_DELETION_ID),
                 toolsOpen = toolsOpen,
                 tripCalculatorOpen = tripCalculatorOpen,
+                reportsExportOpen = reportsExportOpen,
             )
         }
     }
@@ -623,6 +837,7 @@ private fun EntrySaveResult.fieldErrors(): Map<EntryField, Int> = when (this) {
     EntrySaveResult.InvalidOccurrenceDate -> mapOf(EntryField.Date to R.string.ledger_date_invalid)
     EntrySaveResult.InvalidAmount -> mapOf(EntryField.Amount to R.string.ledger_amount_invalid)
     EntrySaveResult.InvalidFuelVolume -> mapOf(EntryField.Volume to R.string.ledger_volume_invalid)
+    EntrySaveResult.InvalidFuelUnitPrice -> mapOf(EntryField.UnitPrice to R.string.ledger_fuel_price_invalid)
     EntrySaveResult.InvalidKilometers -> mapOf(EntryField.Mileage to R.string.ledger_mileage_invalid)
     EntrySaveResult.MileageConflict -> mapOf(EntryField.Mileage to R.string.ledger_mileage_conflict)
     else -> emptyMap()

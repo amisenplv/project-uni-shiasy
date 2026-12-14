@@ -29,6 +29,13 @@ internal interface OdometerDao {
     fun observeStandaloneForVehicle(vehicleId: String): Flow<List<OdometerReadingEntity>>
 
     @Query("""
+        SELECT * FROM odometer_readings
+        WHERE vehicleId = :vehicleId
+        ORDER BY occurredOn ASC, kilometers ASC, id ASC
+    """)
+    fun observeAllForVehicle(vehicleId: String): Flow<List<OdometerReadingEntity>>
+
+    @Query("""
         SELECT MAX(kilometers) FROM odometer_readings
         WHERE vehicleId = :vehicleId AND occurredOn < :day AND id != :excludedId
     """)

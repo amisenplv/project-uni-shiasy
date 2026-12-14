@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -100,11 +101,18 @@ internal class ReminderNotifications(
             (channels.activeReminderIds() - dueIds).forEach(channels::cancel)
             for (reminder in due) {
                 val id = UUID.fromString(reminder.id)
-                if (!delivery.wasDelivered(id) && channels.post(reminder.id, reminder.title)) {
+                val occurrenceKey = occurrenceFingerprint(reminder)
+                if (!delivery.wasDelivered(id, occurrenceKey) && channels.post(reminder.id, reminder.title)) {
                     // A crash here can repeat a dismissed notification. An active one uses the same tag.
-                    delivery.markDelivered(id)
+                    delivery.markDelivered(id, occurrenceKey)
                 }
             }
         }
+    }
+
+    private fun occurrenceFingerprint(reminder: ReminderEntity): String {
+        val payload = "${reminder.id}\u0000${reminder.dueOn.orEmpty()}\u0000${reminder.title}"
+        val digest = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray(Charsets.UTF_8))
+        return digest.joinToString(separator = "") { byte -> "%02x".format(byte) }
     }
 }

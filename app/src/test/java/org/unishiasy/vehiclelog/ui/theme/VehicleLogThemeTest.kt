@@ -92,6 +92,17 @@ class VehicleLogThemeTest {
         }
     }
 
+    @Test
+    fun urgencyTokensMeetWcagAaContrastInLightAndDarkThemes() {
+        for (semantic in listOf(VehicleLogLightSemanticColors, VehicleLogDarkSemanticColors)) {
+            assertContrast("urgencyNormal on wash", semantic.urgencyNormal, semantic.wash, 3.0)
+            assertContrast("urgencyApproaching on wash", semantic.urgencyApproaching, semantic.wash, 3.0)
+            assertContrast("urgencyDue on wash", semantic.urgencyDue, semantic.wash, 3.0)
+            assertContrast("urgencyDue on dueSurface", semantic.urgencyDue, semantic.dueSurface, 3.0)
+            assertContrast("urgencyApproaching on warningSurface", semantic.urgencyApproaching, semantic.warningSurface, 3.0)
+        }
+    }
+
     private fun assertContrast(label: String, foreground: Color, background: Color, minimum: Double = 4.5) {
         val ratio = contrastRatio(foreground, background)
         assertTrue("$label requires $minimum:1, got $ratio:1", ratio >= minimum)

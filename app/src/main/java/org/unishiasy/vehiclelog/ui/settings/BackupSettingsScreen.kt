@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,11 +35,13 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,16 +62,21 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import org.unishiasy.vehiclelog.BuildConfig
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.data.ReminderThresholds
 import org.unishiasy.vehiclelog.data.backup.BackupOutcome
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.withPersianDigits
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
+import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
@@ -78,6 +88,7 @@ internal fun BackupSettingsScreen(
     appearancePreferences: AppearancePreferences? = null,
     notificationOptions: @Composable () -> Unit = {},
     backupPreferences: BackupPreferences? = null,
+    reminderPreferences: ReminderPreferences? = null,
 ) {
     val context = LocalContext.current
     val semanticColors = LocalVehicleLogSemanticColors.current
@@ -85,6 +96,8 @@ internal fun BackupSettingsScreen(
     val currentThemeMode by prefs.themeMode.collectAsState()
     val backupMeta = backupPreferences ?: remember { BackupPreferences(context) }
     val lastExportEpochMillis by backupMeta.lastExportEpochMillis.collectAsState()
+    val reminderPrefs = reminderPreferences ?: remember { ReminderPreferences(context) }
+    val reminderThresholds by reminderPrefs.thresholds.collectAsState()
 
     var cloudOpen by rememberSaveable { mutableStateOf(false) }
     if (cloudOpen && cloudSettings != null) {
@@ -94,6 +107,9 @@ internal fun BackupSettingsScreen(
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
         viewModel.selected(BackupAction.Export, it)
+    }
+    val exportRescue = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gzip")) {
+        viewModel.selected(BackupAction.RescueExport, it)
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         viewModel.selected(BackupAction.Restore, it)
@@ -181,6 +197,145 @@ internal fun BackupSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 notificationOptions()
+                Text(
+                    text = stringResource(R.string.settings_notification_lockscreen_disclosure),
+                    modifier = Modifier.testTag("settingsNotificationPrivacyNote"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // Section 2.5: Reminders & Early-Warning Thresholds
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_reminders_section),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = VehicleLogShapes.large,
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    val focusManager = LocalFocusManager.current
+                    var daysInput by rememberSaveable {
+                        mutableStateOf(reminderThresholds.earlyWarningDays.toString().withPersianDigits())
+                    }
+                    var kmInput by rememberSaveable {
+                        mutableStateOf(reminderThresholds.earlyWarningKm.toString().withPersianDigits())
+                    }
+                    var daysErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
+                    var kmErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
+
+                    LaunchedEffect(reminderThresholds.earlyWarningDays) {
+                        if (daysErrorRes == null &&
+                            parseEarlyWarningDaysInput(daysInput) != reminderThresholds.earlyWarningDays
+                        ) {
+                            daysInput = reminderThresholds.earlyWarningDays.toString().withPersianDigits()
+                        }
+                    }
+                    LaunchedEffect(reminderThresholds.earlyWarningKm) {
+                        if (kmErrorRes == null &&
+                            parseEarlyWarningKmInput(kmInput) != reminderThresholds.earlyWarningKm
+                        ) {
+                            kmInput = reminderThresholds.earlyWarningKm.toString().withPersianDigits()
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_early_warning_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = daysInput,
+                            onValueChange = { raw ->
+                                daysInput = raw
+                                val parsed = parseEarlyWarningDaysInput(raw)
+                                if (parsed != null) {
+                                    daysErrorRes = null
+                                    reminderPrefs.setEarlyWarningDays(parsed)
+                                } else {
+                                    daysErrorRes = R.string.settings_early_warning_days_invalid
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settingsEarlyWarningDays"),
+                            label = { Text(stringResource(R.string.settings_early_warning_days_label)) },
+                            singleLine = true,
+                            shape = VehicleLogShapes.medium,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                            visualTransformation = PersianNumericTransformation,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Next,
+                            ),
+                            isError = daysErrorRes != null,
+                            supportingText = {
+                                Text(stringResource(daysErrorRes ?: R.string.settings_early_warning_days_hint))
+                            },
+                        )
+                        OutlinedTextField(
+                            value = kmInput,
+                            onValueChange = { raw ->
+                                kmInput = raw
+                                val parsed = parseEarlyWarningKmInput(raw)
+                                if (parsed != null) {
+                                    kmErrorRes = null
+                                    reminderPrefs.setEarlyWarningKm(parsed)
+                                } else {
+                                    kmErrorRes = R.string.settings_early_warning_km_invalid
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settingsEarlyWarningKm"),
+                            label = { Text(stringResource(R.string.settings_early_warning_km_label)) },
+                            singleLine = true,
+                            shape = VehicleLogShapes.medium,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                            visualTransformation = PersianNumericTransformation,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                            isError = kmErrorRes != null,
+                            supportingText = {
+                                Text(stringResource(kmErrorRes ?: R.string.settings_early_warning_km_hint))
+                            },
+                        )
+                        TextButton(
+                            onClick = {
+                                reminderPrefs.setEarlyWarningDays(ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS)
+                                reminderPrefs.setEarlyWarningKm(ReminderThresholds.DEFAULT_EARLY_WARNING_KM)
+                                daysInput = ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS.toString().withPersianDigits()
+                                kmInput = ReminderThresholds.DEFAULT_EARLY_WARNING_KM.toString().withPersianDigits()
+                                daysErrorRes = null
+                                kmErrorRes = null
+                                focusManager.clearFocus()
+                            },
+                            enabled = reminderThresholds != ReminderThresholds() ||
+                                daysErrorRes != null ||
+                                kmErrorRes != null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settingsEarlyWarningReset"),
+                        ) {
+                            Text(stringResource(R.string.settings_early_warning_reset))
+                        }
+                    }
+                }
             }
 
             // Section 3: Data & Manual Backup (داده‌ها و پشتیبان‌گیری دستی)
@@ -279,23 +434,47 @@ internal fun BackupSettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        val lastExportText = lastExportEpochMillis?.let { ms ->
-                            val tehranDate = Instant.ofEpochMilli(ms)
-                                .atZone(ZoneId.of("Asia/Tehran"))
-                                .toLocalDate()
-                                .toString()
-                            val jalaliDate = JalaliDates.formatGregorian(tehranDate) ?: tehranDate.withPersianDigits()
-                            stringResource(R.string.backup_last_date, jalaliDate)
-                        } ?: stringResource(R.string.backup_last_never)
+                        val freshness = backupMeta.freshness()
+                        val lastExportText = when (freshness) {
+                            BackupFreshness.NeverExported -> stringResource(R.string.backup_last_never)
+                            BackupFreshness.ClockInconsistent -> stringResource(R.string.backup_last_clock_inconsistent)
+                            BackupFreshness.Fresh, BackupFreshness.Stale -> {
+                                val ms = lastExportEpochMillis
+                                if (ms == null) {
+                                    stringResource(R.string.backup_last_never)
+                                } else {
+                                    val tehranDate = Instant.ofEpochMilli(ms)
+                                        .atZone(ZoneId.of("Asia/Tehran"))
+                                        .toLocalDate()
+                                        .toString()
+                                    val jalaliDate = JalaliDates.formatGregorian(tehranDate) ?: tehranDate.withPersianDigits()
+                                    stringResource(R.string.backup_last_date, jalaliDate)
+                                }
+                            }
+                        }
                         Text(
                             text = lastExportText,
                             modifier = Modifier.testTag("backupLastExportDate"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Text(
+                            text = stringResource(R.string.backup_last_export_meaning),
+                            modifier = Modifier.testTag("backupLastExportDisclaimer"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(R.string.backup_photo_exclusion_disclosure),
+                            modifier = Modifier.testTag("backupExportPhotoDisclosure"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Button(
                             onClick = {
-                                launchPicker(viewModel, BackupAction.Export) { export.launch("vehicle-ledger-backup.json") }
+                                launchPicker(viewModel, BackupAction.Export) {
+                                    export.launch(viewModel.suggestedExportFilename())
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -315,6 +494,32 @@ internal fun BackupSettingsScreen(
                                     color = MaterialTheme.colorScheme.onPrimary,
                                 ),
                             )
+                        }
+                        if (state.capacityWarning?.nearLimit == true || state.outcome == BackupOutcome.TooLarge) {
+                            Text(
+                                text = stringResource(R.string.backup_capacity_warning),
+                                modifier = Modifier.testTag("backupCapacityWarning"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    launchPicker(viewModel, BackupAction.RescueExport) {
+                                        exportRescue.launch(viewModel.suggestedExportFilename(rescue = true))
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("backupRescueExport"),
+                                shape = VehicleLogShapes.medium,
+                                enabled = idle,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.backup_rescue_export),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
                         }
                     }
                 }
@@ -356,9 +561,15 @@ internal fun BackupSettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Text(
+                            text = stringResource(R.string.backup_photo_exclusion_disclosure),
+                            modifier = Modifier.testTag("backupRestorePhotoDisclosure"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         OutlinedButton(
                             onClick = {
-                                launchPicker(viewModel, BackupAction.Restore) { restore.launch(arrayOf("*/*")) }
+                                viewModel.startRestore { restore.launch(arrayOf("*/*")) }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -474,6 +685,12 @@ internal fun BackupSettingsScreen(
                         )
                         Text(
                             text = stringResource(R.string.settings_offline_privacy),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(R.string.backup_local_erase_disclosure),
+                            modifier = Modifier.testTag("backupLocalEraseDisclosure"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

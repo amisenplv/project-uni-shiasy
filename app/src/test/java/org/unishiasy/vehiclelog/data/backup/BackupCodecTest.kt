@@ -90,14 +90,33 @@ class BackupCodecTest {
 
     @Test fun rejectsVersionCurrencyAndMissingOrWrongTypeFields() {
         val json = encode(full).decodeToString()
-        altered(BackupError.UnsupportedVersion, json.replace("\"formatVersion\":1", "\"formatVersion\":2"))
+        altered(BackupError.UnsupportedVersion, json.replace("\"formatVersion\":2", "\"formatVersion\":3"))
+        altered(BackupError.UnsupportedVersion, json.replace("\"formatVersion\":2", "\"formatVersion\":0"))
         altered(BackupError.UnsupportedCurrency, json.replace("legacy_irr", "toman"))
         altered(BackupError.MissingField, json.replace("\"catalogKey\":null,", ""))
-        altered(BackupError.MissingField, json.replace("\"formatVersion\":1,", ""))
+        altered(BackupError.MissingField, json.replace("\"formatVersion\":2,", ""))
+        altered(BackupError.MissingField, json.replace("\"fuelUnitPriceRialsPerLiter\":null,", ""))
         altered(BackupError.InvalidField, json.replace("9223372036854775807", "9223372036854775808"))
         altered(BackupError.InvalidField, json.replace("9223372036854775807", "\"9223372036854775807\""))
         altered(BackupError.InvalidField, json.replace("9223372036854775807", "1e3"))
         altered(BackupError.InvalidField, json.replace(time.toString(), "2026-11-14"))
+    }
+
+    @Test fun readsV1AndAlwaysWritesV2WithTotalOnlyAndUnitPriceFuel() {
+        val v1Json = encode(full).decodeToString()
+            .replace("\"formatVersion\":2", "\"formatVersion\":1")
+            .replace(",\"fuelUnitPriceRialsPerLiter\":null", "")
+        assertEquals(full, success(BackupCodec.decode(v1Json.encodeToByteArray())))
+
+        val totalOnlyFuel = fuel.copy(id = id(11), fuelVolumeMl = null, fuelUnitPriceRialsPerLiter = null)
+        val pricedFuel = fuel.copy(id = id(12), fuelVolumeMl = 20_000L, fuelUnitPriceRialsPerLiter = 15_000L)
+        val v2Snapshot = full.copy(entries = listOf(fuel, service, totalOnlyFuel, pricedFuel))
+        val encodedV2 = encode(v2Snapshot)
+        assertTrue(encodedV2.decodeToString().contains("\"formatVersion\":2"))
+        assertEquals(v2Snapshot, success(BackupCodec.decode(encodedV2)))
+
+        invalid(BackupError.InvalidEntry, full.copy(entries = listOf(fuel.copy(fuelUnitPriceRialsPerLiter = 0L), service)))
+        invalid(BackupError.InvalidEntry, full.copy(entries = listOf(fuel, service.copy(fuelUnitPriceRialsPerLiter = 15_000L))))
     }
 
     @Test fun rejectsMalformedJsonUtf8AndUnicodeLoss() {
@@ -109,7 +128,7 @@ class BackupCodecTest {
             "[".repeat(10_000) + "]".repeat(10_000),
         )) altered(BackupError.MalformedJson, malformed)
         failure(BackupError.MalformedJson, BackupCodec.decode(byteArrayOf(0xc3.toByte(), 0x28)))
-        altered(BackupError.CollectionLimit, "[" + "0,".repeat(350_000) + "0]")
+        altered(BackupError.CollectionLimit, "[" + "0,".repeat(1_000_000) + "0]")
         altered(BackupError.InvalidField, json.replace("catalog-key", "\\uD800"))
         failure(BackupError.InvalidField, BackupCodec.encode(full.copy(vehicles = listOf(car.copy(displayLabel = "\uD800"), other))))
     }
@@ -121,7 +140,7 @@ class BackupCodecTest {
             altered(BackupError.UnknownField, json.dropLast(1) + ",\"$field\":null}")
         }
         altered(BackupError.UnknownField, json.replace("\"state\":\"active\"", "\"state\":\"active\",\"delivered\":true"))
-        altered(BackupError.DuplicateField, json.replace("\"formatVersion\":1", "\"formatVersion\":1,\"formatVersion\":1"))
+        altered(BackupError.DuplicateField, json.replace("\"formatVersion\":2", "\"formatVersion\":2,\"formatVersion\":2"))
         altered(BackupError.DuplicateField, json.replace("\"state\":\"active\"", "\"state\":\"active\",\"st\\u0061te\":\"active\""))
     }
 
@@ -183,6 +202,56 @@ class BackupCodecTest {
         val validJson = encode(BackupSnapshot(time, listOf(car), listOf(entry))).decodeToString()
         altered(BackupError.InvalidField, validJson.replace("\"isFullTank\":true", "\"isFullTank\":\"true\""))
         altered(BackupError.InvalidField, validJson.replace("جایگاه", "\\uD800"))
+    }
+
+    @Test fun validatesPolicyReminderCrossRowOwnershipAndLifecycle() {
+        val policyId = id(30)
+        val reminderId = UUID.nameUUIDFromBytes("policy-expiry:$policyId".toByteArray()).toString()
+        val policy = EntryEntity(
+            id = policyId, vehicleId = car.id, category = "insurance", occurredOn = "2026-03-21",
+            createdAtEpochMillis = 100L, notes = null, amountRials = 3_000_000L, fuelVolumeMl = null,
+            policyType = "third_party", policyExpiresOn = "2027-03-21", policyReminder = true,
+            policyInsurer = "بیمهٔ نمونه",
+        )
+        val activeReminder = ReminderEntity(reminderId, car.id, "انقضای بیمه شخص ثالث", "2027-03-21", null, "active")
+
+        // Missing reminder or wrong reminder ID for an enabled policy must fail.
+        invalid(BackupError.BrokenReference, BackupSnapshot(time, listOf(car), listOf(policy), emptyList(), emptyList()))
+        invalid(
+            BackupError.BrokenReference,
+            BackupSnapshot(time, listOf(car), listOf(policy), emptyList(), listOf(activeReminder.copy(id = id(31)))),
+        )
+        // Misbound vehicle on the derived policy reminder must fail.
+        invalid(
+            BackupError.BrokenReference,
+            BackupSnapshot(time, listOf(car, other), listOf(policy), emptyList(), listOf(activeReminder.copy(vehicleId = other.id))),
+        )
+        // Disabled policy with an orphaned derived reminder must fail.
+        invalid(
+            BackupError.BrokenReference,
+            BackupSnapshot(time, listOf(car), listOf(policy.copy(policyReminder = false)), emptyList(), listOf(activeReminder)),
+        )
+        // Inconsistent policy dates (expiry before issue) must fail.
+        invalid(
+            BackupError.InvalidEntry,
+            BackupSnapshot(time, listOf(car), listOf(policy.copy(policyExpiresOn = "2026-03-20")), emptyList(), listOf(activeReminder)),
+        )
+
+        // Valid enabled policy with active, user-edited (date or mileage), completed, or canceled reminder round-trips.
+        for (validReminder in listOf(
+            activeReminder,
+            activeReminder.copy(title = "یادآوری ۷ روز زودتر", dueOn = "2027-03-14", dueKilometers = null),
+            activeReminder.copy(title = "یادآوری کیلومتری", dueOn = null, dueKilometers = 50_000L),
+            activeReminder.copy(state = "completed"),
+            activeReminder.copy(state = "canceled"),
+        )) {
+            val snapshot = BackupSnapshot(time, listOf(car), listOf(policy), emptyList(), listOf(validReminder))
+            assertEquals(snapshot, success(BackupCodec.decode(encode(snapshot))))
+        }
+
+        // Valid policy without reminder (policyReminder = false) round-trips.
+        val noReminder = BackupSnapshot(time, listOf(car), listOf(policy.copy(policyReminder = false)), emptyList(), emptyList())
+        assertEquals(noReminder, success(BackupCodec.decode(encode(noReminder))))
     }
 
     private fun encode(snapshot: BackupSnapshot) = success(BackupCodec.encode(snapshot))

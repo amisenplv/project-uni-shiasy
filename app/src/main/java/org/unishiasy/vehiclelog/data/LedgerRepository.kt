@@ -22,6 +22,7 @@ enum class EntrySaveResult {
     InvalidOccurrenceDate,
     InvalidAmount,
     InvalidFuelVolume,
+    InvalidFuelUnitPrice,
     InvalidKilometers,
     MileageConflict,
     ReadingRequiresVehicleConfirmation,
@@ -41,6 +42,7 @@ class LedgerRepository internal constructor(
     private val database: VehicleDatabase,
     private val mutatePolicyReminder: suspend (UUID, suspend () -> Int) -> Int = { _, mutate -> mutate() },
     private val onPolicyReminderChanged: () -> Unit = {},
+    private val gateWrite: suspend () -> Unit = {},
 ) {
     private val dao = database.ledgerDao()
     private val reminders = database.reminderDao()
@@ -69,51 +71,83 @@ class LedgerRepository internal constructor(
     fun observeStandaloneReadings(vehicleId: String): Flow<List<OdometerReadingEntity>> =
         readings.observeStandaloneForVehicle(vehicleId)
 
+    fun observeAllReadings(vehicleId: String): Flow<List<OdometerReadingEntity>> =
+        readings.observeAllForVehicle(vehicleId)
+
     suspend fun create(
         id: UUID,
         createdAtEpochMillis: Long,
         input: EntryInput,
         kilometers: Long? = null,
-    ): EntrySaveResult = saveEntry(id, input) { notes, fuelVolumeMl ->
-        val entry = EntryEntity(
-            id = id.toString(),
-            vehicleId = input.vehicleId,
-            category = input.category,
-            occurredOn = input.occurredOn,
-            createdAtEpochMillis = createdAtEpochMillis,
-            notes = notes,
-            amountRials = input.amountRials,
-            fuelVolumeMl = fuelVolumeMl,
-            stationName = input.stationName?.trim()?.takeIf { it.isNotBlank() },
-            isFullTank = input.isFullTank,
-            occurredAtMinute = input.occurredAtMinute,
-            policyType = input.policyType,
-            policyExpiresOn = input.policyExpiresOn,
-            policyReminder = input.policyReminder,
-        )
-        val existing = dao.findById(entry.id)
-        if (existing != null) {
-            val existingReading = readings.findForEntry(entry.id)
-            val sameReading = if (existingReading == null) {
-                kilometers == null
-            } else {
-                kilometers != null && existingReading == linkedReading(entry.id, input, kilometers, existingReading.id)
-            }
-            return@saveEntry if (existing == entry && sameReading) {
-                EntrySaveResult.Saved
-            } else {
-                EntrySaveResult.ConstraintViolation
-            }
+        serviceReminder: ReminderInput? = null,
+        serviceReminderId: UUID = UUID.randomUUID(),
+    ): EntrySaveResult {
+        if (serviceReminder != null && (input.category !in unpricedServiceCategories || !serviceReminder.isValid())) {
+            return EntrySaveResult.ConstraintViolation
         }
+        var insertedDateServiceReminder = false
+        val result = saveEntry(id, input) { notes, fuelVolumeMl ->
+            val entry = EntryEntity(
+                id = id.toString(),
+                vehicleId = input.vehicleId,
+                category = input.category,
+                occurredOn = input.occurredOn,
+                createdAtEpochMillis = createdAtEpochMillis,
+                notes = notes,
+                amountRials = input.amountRials,
+                fuelVolumeMl = fuelVolumeMl,
+                stationName = input.stationName?.trim()?.takeIf { it.isNotBlank() },
+                isFullTank = input.isFullTank,
+                occurredAtMinute = input.occurredAtMinute,
+                policyType = input.policyType,
+                policyExpiresOn = input.policyExpiresOn,
+                policyReminder = input.policyReminder,
+                policyInsurer = input.policyInsurer?.trim()?.takeIf { it.isNotEmpty() },
+                fuelUnitPriceRialsPerLiter = input.fuelUnitPriceRialsPerLiter,
+            )
+            val existing = dao.findById(entry.id)
+            if (existing != null) {
+                val existingReading = readings.findForEntry(entry.id)
+                val sameReading = if (existingReading == null) {
+                    kilometers == null
+                } else {
+                    kilometers != null && existingReading == linkedReading(entry.id, input, kilometers, existingReading.id)
+                }
+                return@saveEntry if (existing == entry && sameReading) {
+                    EntrySaveResult.Saved
+                } else {
+                    EntrySaveResult.ConstraintViolation
+                }
+            }
 
-        val reading = kilometers?.let { linkedReading(entry.id, input, it) }
-        if (reading != null) {
-            readingError(reading)?.let { return@saveEntry it }
+            val reading = kilometers?.let { linkedReading(entry.id, input, it) }
+            if (reading != null) {
+                readingError(reading)?.let { return@saveEntry it }
+            }
+            dao.insert(entry)
+            reading?.let { readings.insert(it) }
+            syncPolicyReminder(id, null, input)
+            if (serviceReminder != null) {
+                reminders.insert(
+                    ReminderEntity(
+                        id = serviceReminderId.toString(),
+                        vehicleId = input.vehicleId,
+                        title = serviceReminder.title,
+                        dueOn = serviceReminder.dueOn,
+                        dueKilometers = serviceReminder.dueKilometers,
+                        state = ReminderState.Active.key,
+                    ),
+                )
+                if (serviceReminder.dueOn != null) {
+                    insertedDateServiceReminder = true
+                }
+            }
+            EntrySaveResult.Saved
         }
-        dao.insert(entry)
-        reading?.let { readings.insert(it) }
-        syncPolicyReminder(id, null, input)
-        EntrySaveResult.Saved
+        if (result == EntrySaveResult.Saved && insertedDateServiceReminder) {
+            onPolicyReminderChanged()
+        }
+        return result
     }
 
     suspend fun update(
@@ -151,6 +185,8 @@ class LedgerRepository internal constructor(
             policyType = input.policyType,
             policyExpiresOn = input.policyExpiresOn,
             policyReminder = input.policyReminder,
+            policyInsurer = input.policyInsurer?.trim()?.takeIf { it.isNotEmpty() },
+            fuelUnitPriceRialsPerLiter = input.fuelUnitPriceRialsPerLiter,
         )
         if (updated == 0) return@saveEntry EntrySaveResult.NotFound
         syncPolicyReminder(id, existing, input)
@@ -189,8 +225,6 @@ class LedgerRepository internal constructor(
             reminders.insert(ReminderEntity(reminderId, input.vehicleId, title, input.policyExpiresOn, null, "active"))
         }
     }
-
-    private fun policyReminderId(id: UUID): UUID = UUID.nameUUIDFromBytes("policy-expiry:$id".toByteArray())
 
     private suspend fun withPolicyReminder(id: UUID, operation: suspend () -> EntrySaveResult): EntrySaveResult {
         var result: EntrySaveResult = EntrySaveResult.StorageFailure
@@ -285,7 +319,9 @@ class LedgerRepository internal constructor(
         if (!isValidOccurrenceDate(input.occurredOn) || input.occurredAtMinute?.let { it !in 0..1439 } == true) {
             return EntrySaveResult.InvalidOccurrenceDate
         }
-        if (!isValidPolicy(input.category, input.occurredOn, input.policyType, input.policyExpiresOn, input.policyReminder)) {
+        if (!isValidPolicy(input.category, input.occurredOn, input.policyType, input.policyExpiresOn, input.policyReminder) ||
+            (input.category != "insurance" && !input.policyInsurer.isNullOrBlank())
+        ) {
             return EntrySaveResult.InvalidOccurrenceDate
         }
         val amount = input.amountRials
@@ -294,10 +330,16 @@ class LedgerRepository internal constructor(
 
         val liters = input.fuelVolumeLiters
         val fuelVolumeMl = if (input.category == "fuel") {
-            liters?.let(::parseFuelVolumeMl) ?: return EntrySaveResult.InvalidFuelVolume
+            if (liters == null) null else (parseFuelVolumeMl(liters) ?: return EntrySaveResult.InvalidFuelVolume)
         } else {
             if (liters != null) return EntrySaveResult.InvalidFuelVolume
             null
+        }
+        val unitPrice = input.fuelUnitPriceRialsPerLiter
+        if (input.category == "fuel") {
+            if (unitPrice != null && unitPrice <= 0) return EntrySaveResult.InvalidFuelUnitPrice
+        } else {
+            if (unitPrice != null) return EntrySaveResult.InvalidFuelUnitPrice
         }
 
         return withPolicyReminder(id) { operation(input.notes?.takeUnless { it.isBlank() }, fuelVolumeMl) }
@@ -305,6 +347,7 @@ class LedgerRepository internal constructor(
 
     private suspend fun write(operation: suspend () -> EntrySaveResult): EntrySaveResult =
         try {
+            gateWrite()
             database.withTransaction { operation() }
         } catch (cancelled: CancellationException) {
             throw cancelled

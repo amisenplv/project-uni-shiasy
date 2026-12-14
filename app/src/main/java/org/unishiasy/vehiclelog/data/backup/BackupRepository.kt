@@ -20,6 +20,12 @@ internal enum class BackupOutcome {
     TooLarge, UnsupportedFormat, InvalidData, FileUnavailable, StorageFailure,
 }
 
+internal data class BackupCapacityWarning(
+    val nearLimit: Boolean,
+    val estimatedBytes: Long,
+    val estimatedJsonValues: Long,
+)
+
 internal class BackupRepository(
     private val database: VehicleDatabase,
     private val notifications: ReminderNotifications,
@@ -27,6 +33,29 @@ internal class BackupRepository(
     private val clock: Clock = Clock.systemUTC(),
 ) {
     private val dao = database.backupDao()
+
+    suspend fun estimateCapacityWarning(): BackupCapacityWarning = withContext(Dispatchers.IO) {
+        val stats = dao.capacityStats()
+        val estimatedJsonValues = 8L +
+            stats.vehicleCount * 8L +
+            stats.entryCount * 16L +
+            stats.readingCount * 6L +
+            stats.reminderCount * 7L
+        // Conservative UTF-8 upper bound (2 bytes/char for Persian text + per-row fixed JSON structure).
+        val estimatedBytes = 140L +
+            stats.vehicleCount * 220L +
+            stats.entryCount * 380L +
+            stats.readingCount * 160L +
+            stats.reminderCount * 190L +
+            stats.totalTextChars * 2L
+        val nearLimit = stats.vehicleCount >= (BackupCodec.MAX_VEHICLES * 4) / 5 ||
+            stats.entryCount >= (BackupCodec.MAX_ENTRIES * 4) / 5 ||
+            stats.readingCount >= (BackupCodec.MAX_READINGS * 4) / 5 ||
+            stats.reminderCount >= (BackupCodec.MAX_REMINDERS * 4) / 5 ||
+            estimatedJsonValues >= 800_000L ||
+            estimatedBytes >= (BackupCodec.MAX_BYTES.toLong() * 4L) / 5L
+        BackupCapacityWarning(nearLimit, estimatedBytes, estimatedJsonValues)
+    }
 
     suspend fun export(open: (() -> OutputStream?)?): BackupOutcome {
         if (open == null) return BackupOutcome.Canceled
@@ -38,6 +67,32 @@ internal class BackupRepository(
             val stream = open() ?: return@backupOperation BackupOutcome.FileUnavailable
             stream.use { it.write(bytes) }
             BackupOutcome.Exported
+        }
+    }
+
+    suspend fun exportRescue(open: (() -> OutputStream?)?): BackupOutcome {
+        if (open == null) return BackupOutcome.Canceled
+        return backupOperation {
+            val snapshot = database.withTransaction {
+                BackupSnapshot(
+                    clock.instant(),
+                    dao.vehicles(BackupRescue.MAX_VEHICLES + 1),
+                    dao.entries(BackupRescue.MAX_ENTRIES + 1),
+                    dao.readings(BackupRescue.MAX_READINGS + 1),
+                    dao.reminders(BackupRescue.MAX_REMINDERS + 1),
+                )
+            }
+            when (val validation = BackupRescue.validate(snapshot)) {
+                is BackupResult.Failure -> return@backupOperation validation.reason.toOutcome()
+                is BackupResult.Success -> Unit
+            }
+            val stream = open() ?: return@backupOperation BackupOutcome.FileUnavailable
+            stream.use { out ->
+                when (val result = BackupRescue.encodeStream(snapshot, out)) {
+                    is BackupResult.Success -> BackupOutcome.Exported
+                    is BackupResult.Failure -> result.reason.toOutcome()
+                }
+            }
         }
     }
 
@@ -65,9 +120,24 @@ internal class BackupRepository(
         return backupOperation {
             if (!dao.isEmpty()) return@backupOperation BackupOutcome.LedgerPopulated
             val stream = open() ?: return@backupOperation BackupOutcome.FileUnavailable
-            val bytes = stream.use { it.readBackupBytes() }
-                ?: return@backupOperation BackupOutcome.TooLarge
-            restoreBytes(bytes)
+            val buffered = stream.buffered(8192)
+            buffered.use { input ->
+                input.mark(2)
+                val b0 = input.read()
+                val b1 = input.read()
+                input.reset()
+                if (b0 == 0x1F && b1 == 0x8B) {
+                    val snapshot = when (val result = BackupRescue.decodeStream(input)) {
+                        is BackupResult.Success -> result.value
+                        is BackupResult.Failure -> return@backupOperation result.reason.toOutcome()
+                    }
+                    restoreSnapshot(snapshot)
+                } else {
+                    val bytes = input.readBackupBytes()
+                        ?: return@backupOperation BackupOutcome.TooLarge
+                    restoreBytes(bytes)
+                }
+            }
         }
     }
 
@@ -82,9 +152,17 @@ internal class BackupRepository(
             is BackupResult.Success -> result.value
             is BackupResult.Failure -> return@backupOperation result.reason.toOutcome()
         }
+        restoreSnapshot(snapshot, verifyRemote, verifyLocal)
+    }
+
+    private suspend fun restoreSnapshot(
+        snapshot: BackupSnapshot,
+        verifyRemote: suspend () -> Unit = {},
+        verifyLocal: () -> Unit = {},
+    ): BackupOutcome {
         verifyRemote()
         currentCoroutineContext().ensureActive()
-        when (notifications.restoreAndReset(reconcileSchedule) {
+        return when (notifications.restoreAndReset(reconcileSchedule) {
             database.withTransaction {
                 verifyLocal()
                 if (!dao.isEmpty()) return@withTransaction false

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reminder Progress & Urgency -->
+    <string name="reminders_remaining_days">%1$s روز باقی‌مانده</string>
+    <string name="reminders_progress_percent">%1$s٪</string>
+    <string name="reminders_progress_a11y">پیشرفت یادآور %1$s: %2$s درصد</string>
+    <string name="reminders_urgency_normal">وضعیت عادی</string>
+    <string name="reminders_urgency_approaching">نزدیک به سررسید</string>
+    <string name="reminders_urgency_due">موعد رسیده</string>
+
+    <!-- Settings: Early Warning Thresholds -->
+    <string name="settings_reminders_section">یادآورها و هشدار زودهنگام</string>
+    <string name="settings_early_warning_desc">مشخص کنید چند روز یا چند کیلومتر پیش از سررسید، وضعیت یادآور به رنگ هشدار نمایش داده شود. عدد ۰ هشدار زودهنگام را خاموش می‌کند.</string>
+    <string name="settings_early_warning_days_label">هشدار زمانی پیش از سررسید (روز)</string>
+    <string name="settings_early_warning_days_hint">عدد صحیح بین ۰ تا ۳۶۵۰ (پیش‌فرض: ۱۴ روز)</string>
+    <string name="settings_early_warning_days_invalid">تعداد روز را به‌صورت عدد صحیح بین ۰ تا ۳۶۵۰ وارد کنید.</string>
+    <string name="settings_early_warning_km_label">هشدار مسافتی پیش از سررسید (کیلومتر)</string>
+    <string name="settings_early_warning_km_hint">عدد صحیح بین ۰ تا ۱٬۰۰۰٬۰۰۰ (پیش‌فرض: ۵۰۰ کیلومتر)</string>
+    <string name="settings_early_warning_km_invalid">مسافت را به‌صورت عدد صحیح بین ۰ تا ۱٬۰۰۰٬۰۰۰ کیلومتر وارد کنید.</string>
+    <string name="settings_early_warning_reset">بازگشت به پیش‌فرض (۱۴ روز و ۵۰۰ کیلومتر)</string>
+
+    <!-- Home: Approaching Reminder Summary -->
+    <string name="home_view_reminders_approaching_count">مشاهدهٔ یادآورها (%1$s مورد نزدیک به سررسید)</string>
+    <string name="home_reminders_approaching_banner">%1$s یادآور نزدیک به سررسید</string>
+    <string name="home_reminders_approaching_subtitle">برای بررسی جزئیات و پیشرفت لمس کنید</string>
+
+    <!-- Entry Form: Next Service Reminder Toggle -->
+    <string name="entry_service_reminder_toggle_title">یادآور سرویس بعدی</string>
+    <string name="entry_service_reminder_toggle_desc">ایجاد خودکار یادآور پس از ذخیره</string>
+    <string name="entry_service_reminder_criterion_label">معیار یادآور</string>
+    <string name="entry_service_reminder_type_mileage">بر اساس کارکرد</string>
+    <string name="entry_service_reminder_type_date">بر اساس تاریخ</string>
+    <string name="entry_service_reminder_interval_label">فاصله تا سرویس بعدی</string>
+    <string name="entry_service_reminder_km_option">+%1$s کیلومتر</string>
+    <string name="entry_service_reminder_months_option">+%1$s ماه</string>
+    <string name="entry_service_reminder_preview_km">عنوان: %1$s · سررسید: %2$s کیلومتر</string>
+    <string name="entry_service_reminder_preview_date">عنوان: %1$s · سررسید: %2$s</string>
+    <string name="entry_service_reminder_date_fallback_note">بدون کارکرد، یادآور به‌صورت تاریخ‌دار ثبت می‌شود.</string>
+    <string name="entry_service_reminder_mileage_required">برای یادآور کیلومتری، کارکرد خودرو را وارد کنید.</string>
+    <string name="entry_service_reminder_date_overflow">تاریخ سررسید یادآور خارج از بازهٔ معتبر است.</string>
+    <string name="entry_service_reminder_title_oil_change">تعویض روغن بعدی</string>
+    <string name="entry_service_reminder_title_repair">پیگیری تعمیر بعدی</string>
+    <string name="entry_service_reminder_title_parts">بازبینی قطعات بعدی</string>
+</resources>

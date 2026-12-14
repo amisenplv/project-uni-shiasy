@@ -59,6 +59,28 @@ internal object Money {
         return formatTomanTotal(tomanPerLiter.toBigIntegerExact().multiply(BigInteger.TEN))
     }
 
+    fun effectiveFuelUnitPriceRialsPerLiter(
+        explicitUnitPriceRialsPerLiter: Long?,
+        amountRials: Long?,
+        fuelVolumeMl: Long?,
+    ): Long? {
+        if (explicitUnitPriceRialsPerLiter != null && explicitUnitPriceRialsPerLiter > 0L) {
+            return explicitUnitPriceRialsPerLiter
+        }
+        if (amountRials == null || amountRials <= 0L || fuelVolumeMl == null || fuelVolumeMl <= 0L) {
+            return null
+        }
+        return try {
+            BigDecimal.valueOf(amountRials)
+                .multiply(BigDecimal.valueOf(1_000L))
+                .divide(BigDecimal.valueOf(fuelVolumeMl), 0, RoundingMode.HALF_EVEN)
+                .longValueExact()
+                .takeIf { it > 0L }
+        } catch (_: ArithmeticException) {
+            null
+        }
+    }
+
     fun formatTomanLabel(amountRials: Long?): String =
         if (amountRials == null) "مبلغ ثبت نشده" else "${formatTomanInput(amountRials)} تومان"
 }

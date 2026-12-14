@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tools Hub Entry -->
+    <string name="tools_reports_export_title">خروجی گزارش‌ها (PDF و CSV)</string>
+    <string name="tools_reports_export_desc">گزارش فروش، خلاصه سالانه شمسی و فایل اکسل</string>
+
+    <!-- Reports & Export Screen -->
+    <string name="export_screen_title">خروجی گزارش‌ها</string>
+    <string name="export_offline_note">تمام گزارش‌ها به‌صورت آفلاین روی گوشی شما ساخته می‌شوند و با انتخابگر فایل ذخیره می‌گردند.</string>
+    <string name="export_vehicle_counts">%1$s ثبت کل (%2$s سرویس و تعمیر)</string>
+    <string name="export_loading_vehicle">در حال آماده‌سازی اطلاعات خودرو…</string>
+    <string name="export_vehicle_unavailable">خودروی فعالی برای خروجی گرفتن انتخاب نشده است.</string>
+    <string name="export_empty_ledger_notice">هنوز هزینه‌ای برای این خودرو ثبت نشده است. گزارش خروجی فقط با مشخصات خودرو و سرستون‌ها ساخته می‌شود.</string>
+
+    <!-- Seller & Maintenance History PDF -->
+    <string name="export_seller_pdf_title">گزارش فروش و سوابق سرویس (PDF)</string>
+    <string name="export_seller_pdf_desc">مشخصات خودرو، آخرین کارکرد، میانگین مصرف سوخت و فهرست زمانی سرویس‌ها و تعمیرات با تاریخ شمسی.</string>
+    <string name="export_seller_pdf_action">دریافت PDF سوابق خودرو</string>
+
+    <!-- Annual Jalali Summary PDF -->
+    <string name="export_annual_pdf_title">خلاصه هزینه سالانه شمسی (PDF)</string>
+    <string name="export_annual_pdf_desc">جمع هزینه سال، تفکیک دسته‌بندی‌ها، مجموع سوخت و مسافت پیموده‌شده و پرهزینه‌ترین و کم‌هزینه‌ترین ماه.</string>
+    <string name="export_annual_year_label">سال انتخابی: %1$s</string>
+    <string name="export_annual_year_option">سال %1$s</string>
+    <string name="export_annual_pdf_action">دریافت PDF خلاصه سال %1$s</string>
+
+    <!-- Full Ledger CSV -->
+    <string name="export_full_csv_title">خروجی کامل دفترچه (CSV)</string>
+    <string name="export_full_csv_desc">فایل CSV با رمزگذاری UTF-8 BOM سازگار با اکسل و گوگل‌شیت شامل همه ثبت‌های این خودرو.</string>
+    <string name="export_full_csv_action">دریافت فایل CSV کامل</string>
+
+    <!-- Export Status & Feedback -->
+    <string name="export_status_in_progress">در حال ساخت و ذخیره گزارش…</string>
+    <string name="export_status_success">گزارش با موفقیت ذخیره شد.</string>
+    <string name="export_status_canceled">ذخیره گزارش لغو شد. اطلاعات شما دست‌نخورده باقی مانده است.</string>
+    <string name="export_status_file_unavailable">دسترسی به مسیر ذخیره‌سازی ممکن نشد. مسیر دیگری را امتحان کنید.</string>
+    <string name="export_status_storage_failure">ساخت یا ذخیره گزارش انجام نشد. دوباره تلاش کنید.</string>
+    <string name="export_status_vehicle_missing">خودروی انتخاب‌شده پیدا نشد.</string>
+    <string name="export_status_dismiss">بستن</string>
+</resources>

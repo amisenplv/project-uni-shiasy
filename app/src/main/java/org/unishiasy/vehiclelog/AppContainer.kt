@@ -14,11 +14,14 @@ import org.unishiasy.vehiclelog.data.cloud.CloudRepository
 import org.unishiasy.vehiclelog.data.cloud.KeystoreCloudStore
 import org.unishiasy.vehiclelog.data.cloud.LocalCloudApi
 import org.unishiasy.vehiclelog.data.catalog.VehicleCatalogLoader
+import org.unishiasy.vehiclelog.data.export.ReportExportRepository
 import org.unishiasy.vehiclelog.data.local.MIGRATION_1_2
 import org.unishiasy.vehiclelog.data.local.MIGRATION_2_3
 import org.unishiasy.vehiclelog.data.local.MIGRATION_3_4
 import org.unishiasy.vehiclelog.data.local.MIGRATION_4_5
 import org.unishiasy.vehiclelog.data.local.MIGRATION_5_6
+import org.unishiasy.vehiclelog.data.local.MIGRATION_6_7
+import org.unishiasy.vehiclelog.data.local.MIGRATION_7_8
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.reminderConstraints
 import org.unishiasy.vehiclelog.reminders.ReminderNotifications
@@ -31,13 +34,17 @@ class AppContainer(context: Context) {
     private val applicationContext = context.applicationContext
     private val database by lazy {
         Room.databaseBuilder(applicationContext, VehicleDatabase::class.java, "vehicle-ledger.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+            )
             .addCallback(reminderConstraints)
             .build()
     }
 
     val appearancePreferences by lazy { org.unishiasy.vehiclelog.ui.settings.AppearancePreferences(applicationContext) }
     val backupPreferences by lazy { org.unishiasy.vehiclelog.ui.settings.BackupPreferences(applicationContext) }
+    val reminderPreferences by lazy { org.unishiasy.vehiclelog.ui.settings.ReminderPreferences(applicationContext) }
     val selectedVehiclePreferences by lazy { org.unishiasy.vehiclelog.ui.home.SelectedVehiclePreferences(applicationContext) }
     val vehicleRepository by lazy { VehicleRepository(database.vehicleDao()) }
     val ledgerRepository by lazy {
@@ -65,6 +72,13 @@ class AppContainer(context: Context) {
     }
     internal val backupRepository by lazy {
         BackupRepository(database, reminderNotifications, ::reconcileReminderSchedule)
+    }
+    internal val reportExportRepository by lazy {
+        ReportExportRepository(
+            context = applicationContext,
+            vehicleRepository = vehicleRepository,
+            ledgerRepository = ledgerRepository,
+        )
     }
     internal val cloudRepository by lazy {
         if (BuildConfig.LOCAL_CLOUD_ENABLED) {

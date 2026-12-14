@@ -2,12 +2,14 @@ package org.unishiasy.vehiclelog.ui.ledger
 
 import androidx.annotation.StringRes
 import java.time.Clock
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.EntryInput
 import org.unishiasy.vehiclelog.data.EntryWithReading
 import org.unishiasy.vehiclelog.data.LinkedReadingEdit
+import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
 import org.unishiasy.vehiclelog.data.parseFuelVolumeMl
 import org.unishiasy.vehiclelog.domain.JalaliDates
@@ -15,6 +17,7 @@ import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.TomanParseResult
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
 import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold
 
 internal enum class EntryCategory(val key: String, @field:StringRes val label: Int) {
     Fuel("fuel", R.string.ledger_fuel),
@@ -33,14 +36,38 @@ internal enum class FuelPrice(val rialsPerLiter: Long?) {
     Custom(null),
 }
 
-internal enum class EntryField { Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time, PolicyType, PolicyExpiry }
+internal enum class EntryField { Category, Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time, PolicyType, PolicyExpiry, PolicyInsurer, ServiceReminder }
+
+internal const val DEFAULT_SERVICE_INTERVAL_KM = 5_000L
+internal const val DEFAULT_SERVICE_INTERVAL_MONTHS = 6
+internal val serviceReminderKmIntervals = listOf(3_000L, 5_000L, 10_000L)
+internal val serviceReminderMonthIntervals = listOf(3, 6, 12)
+
+internal val EntryCategory.supportsServiceReminder: Boolean
+    get() = this == EntryCategory.OilChange || this == EntryCategory.Repair || this == EntryCategory.Parts
+
+internal fun EntryCategory.defaultServiceReminderTitle(): String = when (this) {
+    EntryCategory.OilChange -> "تعویض روغن بعدی"
+    EntryCategory.Repair -> "پیگیری تعمیر بعدی"
+    EntryCategory.Parts -> "بازبینی قطعات بعدی"
+    else -> ""
+}
+
+internal fun computeNextServiceDate(baseGregorian: String, months: Int): String? =
+    JalaliDates.addMonths(baseGregorian, months) ?: runCatching {
+        LocalDate.parse(baseGregorian).plusMonths(months.toLong())
+            .takeIf { it.year in 1..9999 }?.toString()
+    }.getOrNull()
+
+internal fun saturatingAddKilometers(baseKm: Long, intervalKm: Long): Long =
+    if (baseKm > Long.MAX_VALUE - intervalKm) Long.MAX_VALUE else baseKm + intervalKm
 
 internal data class EntryDraft(
     val vehicleId: String,
     val id: UUID,
     val createdAt: Long,
     val editing: Boolean = false,
-    val category: EntryCategory = EntryCategory.Fuel,
+    val category: EntryCategory? = EntryCategory.Fuel,
     val amount: String = "",
     val date: String = "",
     val originalGregorianDate: String? = null,
@@ -55,10 +82,15 @@ internal data class EntryDraft(
     val policyType: String? = null,
     val policyExpiry: String = "",
     val policyReminder: Boolean = false,
+    val policyInsurer: String = "",
     val originalFuelAmountRials: Long? = null,
     val originalFuelVolumeMl: Long? = null,
     val fuelPrice: FuelPrice? = null,
     val customFuelPrice: String = "",
+    val createServiceReminder: Boolean = false,
+    val serviceReminderThreshold: ReminderThreshold? = null,
+    val serviceReminderIntervalKm: Long = DEFAULT_SERVICE_INTERVAL_KM,
+    val serviceReminderIntervalMonths: Int = DEFAULT_SERVICE_INTERVAL_MONTHS,
 ) {
     companion object {
         fun create(vehicleId: String, clock: Clock): EntryDraft {
@@ -97,8 +129,15 @@ internal data class EntryDraft(
                 policyType = entry.policyType,
                 policyExpiry = entry.policyExpiresOn?.let(JalaliDates::formatJalaliInput).orEmpty(),
                 policyReminder = entry.policyReminder,
+                policyInsurer = entry.policyInsurer.orEmpty(),
                 originalFuelAmountRials = entry.amountRials.takeIf { category == EntryCategory.Fuel },
                 originalFuelVolumeMl = entry.fuelVolumeMl,
+                fuelPrice = entry.fuelUnitPriceRialsPerLiter?.let { rate ->
+                    FuelPrice.entries.firstOrNull { it.rialsPerLiter == rate } ?: FuelPrice.Custom
+                },
+                customFuelPrice = entry.fuelUnitPriceRialsPerLiter?.takeIf { rate ->
+                    FuelPrice.entries.none { it.rialsPerLiter == rate }
+                }?.let { Money.formatTomanInput(it) }.orEmpty(),
             )
         }
     }
@@ -123,29 +162,70 @@ internal data class EntryDraft(
         return if (volumeMl == savedVolume) savedAmount else Money.calculateFuelCost(savedAmount, volumeMl, savedVolume)
     }
 
-    fun validate(): DraftValidation {
+    private val typedAmountRials: Long?
+        get() = (Money.parseToman(amount) as? TomanParseResult.Amount)?.rials
+
+    /** The paid total shown under the fuel form: the typed amount wins over a rate-based calculation. */
+    val displayFuelTotalRials: Long?
+        get() = typedAmountRials ?: fuelAmountRials()
+
+    /** Approximate per-liter rate implied by a typed amount and volume when no explicit rate is chosen. */
+    val derivedFuelRate: String?
+        get() = if (fuelPrice == null) {
+            Money.formatFuelUnitCost(typedAmountRials, parseFuelVolumeMl(volume))
+        } else {
+            null
+        }
+
+    fun parsedValidKilometers(): Long? {
+        if (omitMileage || mileage.isBlank()) return null
+        val digits = mileage.trim().normalizeInputDigits()
+        return digits.takeIf { it.all { digit -> digit in '0'..'9' } }?.toLongOrNull()
+    }
+
+    fun effectiveServiceReminderThreshold(): ReminderThreshold =
+        serviceReminderThreshold ?: if (parsedValidKilometers() != null) {
+            ReminderThreshold.Mileage
+        } else {
+            ReminderThreshold.Date
+        }
+
+    fun validate(fallbackMileageKm: Long? = null): DraftValidation {
+        val category = category ?: return DraftValidation.Invalid(
+            mapOf(EntryField.Category to R.string.ledger_category_invalid),
+        )
         val errors = mutableMapOf<EntryField, Int>()
-        val liters = volume.takeIf { category == EntryCategory.Fuel }
-        val rials = if (liters != null) {
-            val volumeMl = parseFuelVolumeMl(liters)
-            if (volumeMl == null) errors[EntryField.Volume] = R.string.ledger_volume_invalid
-            val priceError = when {
-                fuelPrice == null && (originalFuelAmountRials == null || originalFuelVolumeMl == null) ->
-                    R.string.ledger_fuel_price_required
-                fuelPrice == FuelPrice.Custom && explicitFuelRateRials == null -> R.string.ledger_fuel_price_invalid
-                else -> null
+        val isFuel = category == EntryCategory.Fuel
+        val liters = volume.trim().takeIf { isFuel && it.isNotEmpty() }
+        val volumeMl = if (liters != null) {
+            parseFuelVolumeMl(liters).also { parsed ->
+                if (parsed == null) errors[EntryField.Volume] = R.string.ledger_volume_invalid
             }
-            val total = fuelAmountRials(volumeMl)
-            when {
-                priceError != null -> errors[EntryField.UnitPrice] = priceError
-                volumeMl != null && total == null -> errors[EntryField.UnitPrice] = R.string.ledger_fuel_total_invalid
+        } else {
+            null
+        }
+        val explicitRate = if (isFuel) {
+            if (fuelPrice == FuelPrice.Custom && explicitFuelRateRials == null) {
+                errors[EntryField.UnitPrice] = R.string.ledger_fuel_price_invalid
             }
-            total
-        } else when (val parsed = Money.parseToman(amount)) {
+            explicitFuelRateRials
+        } else {
+            null
+        }
+        val rials = when (val parsed = Money.parseToman(amount)) {
             is TomanParseResult.Amount -> parsed.rials
             TomanParseResult.Blank -> {
-                if (!allowsUnpricedEntry(category.key)) errors[EntryField.Amount] = R.string.ledger_amount_required
-                null
+                val calculated = if (isFuel && volumeMl != null) fuelAmountRials(volumeMl) else null
+                if (calculated != null) {
+                    calculated
+                } else {
+                    if (isFuel && volumeMl != null && fuelPrice != null && explicitFuelRateRials != null) {
+                        errors[EntryField.UnitPrice] = R.string.ledger_fuel_total_invalid
+                    } else if (!allowsUnpricedEntry(category.key)) {
+                        errors[EntryField.Amount] = R.string.ledger_amount_required
+                    }
+                    null
+                }
             }
             TomanParseResult.Invalid -> {
                 errors[EntryField.Amount] = R.string.ledger_amount_invalid
@@ -172,10 +252,43 @@ internal data class EntryDraft(
         val kilometers = if (omitMileage || mileage.isBlank()) {
             null
         } else {
-            val digits = mileage.trim().normalizeInputDigits()
-            val parsed = digits.takeIf { it.all { digit -> digit in '0'..'9' } }?.toLongOrNull()
+            val parsed = parsedValidKilometers()
             if (parsed == null) errors[EntryField.Mileage] = R.string.ledger_mileage_invalid
             parsed
+        }
+        val serviceReminder = if (!editing && category.supportsServiceReminder && createServiceReminder && gregorian != null) {
+            when (effectiveServiceReminderThreshold()) {
+                ReminderThreshold.Mileage -> {
+                    val baseKm = kilometers ?: fallbackMileageKm
+                    if (baseKm == null) {
+                        if (!errors.containsKey(EntryField.Mileage)) {
+                            errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_mileage_required
+                        }
+                        null
+                    } else {
+                        ReminderInput(
+                            title = category.defaultServiceReminderTitle(),
+                            dueOn = null,
+                            dueKilometers = saturatingAddKilometers(baseKm, serviceReminderIntervalKm),
+                        )
+                    }
+                }
+                ReminderThreshold.Date -> {
+                    val dueOn = computeNextServiceDate(gregorian, serviceReminderIntervalMonths)
+                    if (dueOn == null) {
+                        errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_date_overflow
+                        null
+                    } else {
+                        ReminderInput(
+                            title = category.defaultServiceReminderTitle(),
+                            dueOn = dueOn,
+                            dueKilometers = null,
+                        )
+                    }
+                }
+            }
+        } else {
+            null
         }
         if (errors.isNotEmpty() || gregorian == null) return DraftValidation.Invalid(errors)
 
@@ -198,9 +311,12 @@ internal data class EntryDraft(
                 policyType = policyType.takeIf { isPolicy },
                 policyExpiresOn = expiry,
                 policyReminder = isPolicy && policyReminder,
+                policyInsurer = policyInsurer.trim().takeIf { isPolicy && it.isNotEmpty() },
+                fuelUnitPriceRialsPerLiter = explicitRate,
             ),
             kilometers,
             edit,
+            serviceReminder,
         )
     }
 }
@@ -211,6 +327,7 @@ internal sealed interface DraftValidation {
         val input: EntryInput,
         val kilometers: Long?,
         val readingEdit: LinkedReadingEdit,
+        val serviceReminder: ReminderInput? = null,
     ) : DraftValidation
 }
 

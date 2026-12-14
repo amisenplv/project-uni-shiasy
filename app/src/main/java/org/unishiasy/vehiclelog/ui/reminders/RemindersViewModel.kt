@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -16,10 +17,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.unishiasy.vehiclelog.data.LedgerRepository
+import org.unishiasy.vehiclelog.data.ReminderProgress
 import org.unishiasy.vehiclelog.data.ReminderRepository
 import org.unishiasy.vehiclelog.data.ReminderState
+import org.unishiasy.vehiclelog.data.ReminderThresholds
 import org.unishiasy.vehiclelog.data.ReminderWriteResult
 import org.unishiasy.vehiclelog.data.isDue
+import org.unishiasy.vehiclelog.data.progress
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
@@ -29,6 +33,9 @@ internal data class ReminderList(
     val rows: List<ReminderEntity>,
     val due: List<ReminderEntity>,
     val mileage: Long?,
+    val thresholds: ReminderThresholds = ReminderThresholds(),
+    val progressById: Map<String, ReminderProgress> = emptyMap(),
+    val today: LocalDate? = null,
 )
 
 internal data class RemindersUiState(
@@ -43,6 +50,7 @@ internal data class RemindersUiState(
     val message: ReminderMessage? = null,
     val actionId: UUID? = null,
     val lastCompletedForRecurring: ReminderEntity? = null,
+    val thresholds: ReminderThresholds = ReminderThresholds(),
 )
 
 internal enum class ReminderMessage { Created, Updated, Completed, Canceled, Failed, NoActiveReminder }
@@ -52,9 +60,20 @@ internal class RemindersViewModel(
     private val ledger: LedgerRepository,
     private val clock: Clock = Clock.systemUTC(),
     private val savedStateHandle: SavedStateHandle? = null,
+    private val reminderThresholds: StateFlow<ReminderThresholds> = MutableStateFlow(ReminderThresholds()),
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle))
+    private val mutableState = MutableStateFlow(
+        restoreInitialState(savedStateHandle).copy(thresholds = reminderThresholds.value),
+    )
     val state = mutableState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            reminderThresholds.collect { thresholds ->
+                updateState { it.copy(thresholds = thresholds) }
+            }
+        }
+    }
 
     fun todayDate(): LocalDate = JalaliDates.captureDefaultDate(clock)
 
@@ -95,13 +114,30 @@ internal class RemindersViewModel(
                 delay(millisUntilTehranMidnight(now).coerceAtMost(3_600_000))
             }
         }
-        combine(repository.observeForVehicle(vehicleId), ledger.observeCurrentMileage(vehicleId), dates) { rows, mileage, today ->
-            ReminderList(rows, rows.filter { it.isDue(today, mileage) }, mileage)
+        combine(
+            repository.observeForVehicle(vehicleId),
+            ledger.observeCurrentMileage(vehicleId),
+            dates,
+            reminderThresholds,
+        ) { rows, mileage, today, thresholds ->
+            val progressById = buildMap {
+                for (row in rows) {
+                    row.progress(today, mileage, thresholds)?.let { put(row.id, it) }
+                }
+            }
+            ReminderList(
+                rows = rows,
+                due = rows.filter { it.isDue(today, mileage) },
+                mileage = mileage,
+                thresholds = thresholds,
+                progressById = progressById,
+                today = today,
+            )
         }.catch { failure ->
             if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
             updateState { it.copy(loadFailed = true) }
         }.collect { list ->
-            updateState { it.copy(list = list, loadFailed = false) }
+            updateState { it.copy(list = list, thresholds = list.thresholds, loadFailed = false) }
         }
     }
 

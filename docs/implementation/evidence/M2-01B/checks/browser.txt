@@ -1,0 +1,8 @@
+PASS M2-01 receipt 1 with all supplied details and exact payment
+PASS M2-01 receipt 2 with all supplied details and exact payment
+PASS M2-01 receipt 3 with all supplied details and exact payment
+PASS M2-01 receipt 4 with all supplied details and exact payment
+PASS M2-01 receipt 5 with all supplied details and exact payment
+PASS exact decimal, invalid precision/grouping/zero/negative/overflow, hidden error reveal, explicit discrepancy confirmation, cancellation and edit removal
+PASS explicit calculated amount with half-even rounding and maximum amount with rate only
+PASS compact RTL web layout and padded confirmation at 150%, Escape preserves draft, no browser script errors

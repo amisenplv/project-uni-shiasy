@@ -64,5 +64,40 @@ class HomeStateTest {
         )
         assertEquals(125000L, withReading.selectedVehicleMileage)
         assertTrue(withReading.mileageLoaded)
+        assertEquals(HomeSectionState.Loaded(125000L), withReading.mileageState)
+    }
+
+    @Test
+    fun sectionStatesDistinguishLoadingEmptyPopulatedAndUnavailable() {
+        val loading = HomeUiState(vehicles = listOf(vehicle1), selectedVehicleId = "v-1")
+        assertEquals(HomeSectionState.Loading, loading.mileageState)
+        assertEquals(HomeSectionState.Loading, loading.historyState)
+        assertEquals(HomeSectionState.Loading, loading.readingsState)
+        assertEquals(HomeSectionState.Loading, loading.monthlyReportStatus)
+
+        val empty = HomeUiState(
+            vehicles = listOf(vehicle1),
+            selectedVehicleId = "v-1",
+            mileageLoaded = true,
+            recentHistory = emptyList(),
+            allHistory = emptyList(),
+            readingsState = HomeSectionState.Loaded(emptyList()),
+        )
+        assertEquals(HomeSectionState.Loaded<Long?>(null), empty.mileageState)
+        assertEquals(HomeSectionState.Loaded(emptyList<org.unishiasy.vehiclelog.data.local.HistoryEntry>()), empty.historyState)
+        assertEquals(HomeSectionState.Loaded(emptyList<org.unishiasy.vehiclelog.data.local.OdometerReadingEntity>()), empty.readingsState)
+
+        val unavailable = HomeUiState(
+            vehicles = listOf(vehicle1),
+            selectedVehicleId = "v-1",
+            mileageState = HomeSectionState.Unavailable(),
+            historyState = HomeSectionState.Unavailable(),
+            readingsState = HomeSectionState.Unavailable(),
+            monthlyReportStatus = HomeSectionState.Unavailable(),
+        )
+        assertTrue(unavailable.mileageState is HomeSectionState.Unavailable)
+        assertTrue(unavailable.historyState is HomeSectionState.Unavailable)
+        assertTrue(unavailable.readingsState is HomeSectionState.Unavailable)
+        assertTrue(unavailable.monthlyReportStatus is HomeSectionState.Unavailable)
     }
 }

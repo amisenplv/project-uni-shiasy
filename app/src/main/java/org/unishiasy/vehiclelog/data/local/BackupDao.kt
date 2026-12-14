@@ -24,4 +24,24 @@ internal interface BackupDao {
 
     @Query("SELECT * FROM reminders LIMIT :limit")
     suspend fun reminders(limit: Int): List<ReminderEntity>
+
+    @Query("""
+        SELECT
+            (SELECT COUNT(*) FROM vehicles) AS vehicleCount,
+            (SELECT COUNT(*) FROM entries) AS entryCount,
+            (SELECT COUNT(*) FROM odometer_readings) AS readingCount,
+            (SELECT COUNT(*) FROM reminders) AS reminderCount,
+            (SELECT COALESCE(SUM(LENGTH(displayLabel) + COALESCE(LENGTH(catalogKey), 0)), 0) FROM vehicles) +
+            (SELECT COALESCE(SUM(COALESCE(LENGTH(notes), 0) + COALESCE(LENGTH(station_name), 0) + COALESCE(LENGTH(policyInsurer), 0)), 0) FROM entries) +
+            (SELECT COALESCE(SUM(LENGTH(title)), 0) FROM reminders) AS totalTextChars
+    """)
+    suspend fun capacityStats(): BackupCapacityStats
 }
+
+internal data class BackupCapacityStats(
+    val vehicleCount: Int,
+    val entryCount: Int,
+    val readingCount: Int,
+    val reminderCount: Int,
+    val totalTextChars: Long,
+)

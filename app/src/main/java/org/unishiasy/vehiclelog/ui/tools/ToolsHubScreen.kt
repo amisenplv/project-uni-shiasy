@@ -53,6 +53,7 @@ fun ToolsHubScreen(
     modifier: Modifier = Modifier,
     currentVehicle: VehicleEntity? = null,
     bottomBar: @Composable () -> Unit = {},
+    onOpenReportsExport: (() -> Unit)? = null,
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
@@ -104,6 +105,16 @@ fun ToolsHubScreen(
                     onClick = onOpenReports,
                     testTag = "toolsCard:reportsDashboard",
                 )
+
+                if (onOpenReportsExport != null) {
+                    ToolsNavigationCard(
+                        title = stringResource(R.string.tools_reports_export_title),
+                        subtitle = stringResource(R.string.tools_reports_export_desc),
+                        icon = painterResource(R.drawable.ic_export),
+                        onClick = onOpenReportsExport,
+                        testTag = "toolsCard:reportsExport",
+                    )
+                }
 
                 // Settings & Backup Card
                 ToolsNavigationCard(

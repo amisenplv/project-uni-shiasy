@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
@@ -80,13 +82,32 @@ class BackupPreferencesRobolectricTest {
         context.deleteSharedPreferences("vehicle_log_backup_meta")
         val prefs = BackupPreferences(context)
         assertNull(prefs.lastExportEpochMillis.value)
+        assertEquals(BackupFreshness.NeverExported, prefs.freshness(nowMillis = 1_774_087_200_000L))
         assertTrue(prefs.isBackupStale(nowMillis = 1_774_087_200_000L))
 
         val exportedAt = 1_774_087_200_000L // 2026-03-21
         prefs.recordExport(exportedAt)
         assertEquals(exportedAt, prefs.lastExportEpochMillis.value)
+        assertEquals(BackupFreshness.Fresh, prefs.freshness(nowMillis = exportedAt + 13L * 86_400_000L))
         assertFalse(prefs.isBackupStale(nowMillis = exportedAt + 13L * 86_400_000L))
+        assertEquals(BackupFreshness.Stale, prefs.freshness(nowMillis = exportedAt + 14L * 86_400_000L))
         assertTrue(prefs.isBackupStale(nowMillis = exportedAt + 14L * 86_400_000L))
+    }
+
+    @Test
+    fun futureDatedLastExportIsClockInconsistentAndNeverFresh() {
+        context.deleteSharedPreferences("vehicle_log_backup_meta")
+        val prefs = BackupPreferences(context)
+        val futureExport = 1_800_000_000_000L
+        prefs.recordExport(futureExport)
+
+        val nowWithinSkew = futureExport - 30_000L
+        assertEquals(BackupFreshness.Fresh, prefs.freshness(nowMillis = nowWithinSkew))
+
+        val nowBeforeSkew = futureExport - 120_000L
+        assertEquals(BackupFreshness.ClockInconsistent, prefs.freshness(nowMillis = nowBeforeSkew))
+        assertTrue(prefs.isBackupStale(nowMillis = nowBeforeSkew))
+        assertEquals(futureExport, prefs.lastExportEpochMillis.value)
     }
 
     @Test
@@ -175,8 +196,12 @@ class BackupPreferencesRobolectricTest {
         compose.onNodeWithTag("homeStaleBackupBanner").performScrollTo().assertIsDisplayed()
 
         // Open Settings -> shows "never backed up" and About/Version card
+        compose.onNodeWithTag("homeScreen").performTouchInput { repeat(2) { swipeUp() } }
         compose.onNodeWithTag("homeStaleBackupAction").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("backupSettings").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag("backupSettings").fetchSemanticsNodes().isNotEmpty()
+        }
 
         compose.onNodeWithTag("backupLastExportDate")
             .performScrollTo()

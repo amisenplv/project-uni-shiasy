@@ -38,7 +38,9 @@ import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.data.local.reminderConstraints
 import org.unishiasy.vehiclelog.domain.JalaliMonth
+import org.unishiasy.vehiclelog.domain.StatisticsTimeframe
 import org.unishiasy.vehiclelog.reminders.ReminderNotifications
+import org.unishiasy.vehiclelog.ui.ledger.DashboardTab
 import org.unishiasy.vehiclelog.ui.ledger.EntryCategory
 import org.unishiasy.vehiclelog.ui.ledger.EntryField
 import org.unishiasy.vehiclelog.ui.ledger.FuelPrice
@@ -143,6 +145,20 @@ class SavedStateRestorationTest {
     }
 
     @Test
+    fun ledgerViewModelRestoresAnExpenseWithNoCategorySelected() = runBlocking<Unit> {
+        database.vehicleDao().insert(vehicle)
+        val repo = LedgerRepository(database)
+        val handle = SavedStateHandle()
+        val first = LedgerViewModel(repo, clock, handle)
+        first.openQuickAdd(vehicle, initialCategory = null)
+        first.changeField(EntryField.Amount, "۸۵۰۰۰۰")
+
+        val restored = checkNotNull(LedgerViewModel(repo, clock, handle.recreateViaBundle()).state.value.draft)
+        assertEquals(null, restored.category)
+        assertEquals("۸۵۰۰۰۰", restored.amount)
+    }
+
+    @Test
     fun ledgerViewModelRestoresCustomFuelPriceAndCalculatedTotal() = runBlocking<Unit> {
         database.vehicleDao().insert(vehicle)
         val repo = LedgerRepository(database)
@@ -182,6 +198,32 @@ class SavedStateRestorationTest {
         assertEquals(vehicle, restoredState.vehicle)
         assertEquals(targetMonth, restoredState.dashboard?.selectedMonth)
         assertNotNull(restoredState.dashboard?.report)
+    }
+
+    @Test
+    fun ledgerViewModelRestoresDashboardTabTimeframeAndReportsExportOpen() = runBlocking {
+        val ledgerRepo = LedgerRepository(database)
+        database.vehicleDao().insert(vehicle)
+
+        val originalHandle = SavedStateHandle()
+        val firstVm = LedgerViewModel(ledgerRepo, clock, originalHandle)
+        firstVm.openDashboardForVehicle(vehicle, initialTab = DashboardTab.CHARTS)
+        firstVm.selectDashboardTimeframe(StatisticsTimeframe.THIS_YEAR)
+        withTimeout(5_000) { firstVm.state.first { it.dashboard?.statistics != null } }
+
+        val restoredDashVm = LedgerViewModel(ledgerRepo, clock, originalHandle.recreateViaBundle())
+        val restoredDash = withTimeout(5_000) { restoredDashVm.state.first { it.dashboard?.statistics != null } }
+        assertEquals(DashboardTab.CHARTS, restoredDash.dashboard?.selectedTab)
+        assertEquals(StatisticsTimeframe.THIS_YEAR, restoredDash.dashboard?.selectedTimeframe)
+        assertTrue(restoredDash.returnToHome)
+
+        val exportHandle = SavedStateHandle()
+        val exportVm = LedgerViewModel(ledgerRepo, clock, exportHandle)
+        exportVm.openReportsExport()
+        val restoredExportVm = LedgerViewModel(ledgerRepo, clock, exportHandle.recreateViaBundle())
+        assertTrue(restoredExportVm.state.value.toolsOpen)
+        assertTrue(restoredExportVm.state.value.reportsExportOpen)
+        assertFalse(restoredExportVm.state.value.tripCalculatorOpen)
     }
 
     @Test
@@ -252,10 +294,67 @@ class SavedStateRestorationTest {
     }
 
     @Test
+    fun backupSettingsViewModelRecoversFromProcessDeathDuringIo() {
+        val ledgerRepo = LedgerRepository(database)
+        val reminderRepo = ReminderRepository(database, ledgerRepo, clock)
+        val notifications = ReminderNotifications(context, reminderRepo::activeDateReminders, clock)
+        val backupRepo = BackupRepository(database, notifications, {})
+        val handle = SavedStateHandle(
+            mapOf(
+                "backup_vm_open" to true,
+                "backup_vm_action" to BackupAction.Export.name,
+                "backup_vm_working" to true,
+            ),
+        )
+
+        val restoredHandle = handle.recreateViaBundle()
+        val restoredVm = BackupSettingsViewModel(backupRepo, context.contentResolver, restoredHandle)
+
+        assertTrue(restoredVm.state.value.open)
+        assertNull(restoredVm.state.value.action)
+        assertFalse(restoredVm.state.value.working)
+        assertEquals(org.unishiasy.vehiclelog.data.backup.BackupOutcome.StorageFailure, restoredVm.state.value.outcome)
+    }
+
+    @Test
+    fun backupSettingsViewModelGeneratesDatedCollisionResistantFilename() {
+        val ledgerRepo = LedgerRepository(database)
+        val reminderRepo = ReminderRepository(database, ledgerRepo, clock)
+        val notifications = ReminderNotifications(context, reminderRepo::activeDateReminders, clock)
+        val backupRepo = BackupRepository(database, notifications, {})
+        val vm = BackupSettingsViewModel(backupRepo, context.contentResolver)
+
+        val instant = java.time.Instant.parse("2026-12-06T10:30:00Z")
+        val first = vm.suggestedExportFilename(now = instant, suffix = "a1b2")
+        val second = vm.suggestedExportFilename(now = instant, suffix = "c3d4")
+        assertEquals("farmoon-backup-20261206-140000-a1b2.json", first)
+        assertEquals("farmoon-backup-20261206-140000-c3d4.json", second)
+    }
+
+    @Test
     fun cloudSettingsViewModelRemainsExcludedFromSavedStateHandle() {
         val constructors = CloudSettingsViewModel::class.java.declaredConstructors
         assertTrue(
             constructors.none { ctor -> ctor.parameterTypes.any { it == SavedStateHandle::class.java } }
         )
+    }
+
+    @Test
+    fun ledgerViewModelRestoresServiceReminderDraftOptions() = runBlocking<Unit> {
+        database.vehicleDao().insert(vehicle)
+        val repo = LedgerRepository(database)
+        val handle = SavedStateHandle()
+        val first = LedgerViewModel(repo, clock, handle)
+        first.openQuickAdd(vehicle, EntryCategory.OilChange)
+        first.changeServiceReminder(true)
+        first.changeServiceReminderThreshold(ReminderThreshold.Date)
+        first.changeServiceReminderIntervalKm(10_000L)
+        first.changeServiceReminderIntervalMonths(12)
+
+        val restored = checkNotNull(LedgerViewModel(repo, clock, handle.recreateViaBundle()).state.value.draft)
+        assertTrue(restored.createServiceReminder)
+        assertEquals(ReminderThreshold.Date, restored.serviceReminderThreshold)
+        assertEquals(10_000L, restored.serviceReminderIntervalKm)
+        assertEquals(12, restored.serviceReminderIntervalMonths)
     }
 }

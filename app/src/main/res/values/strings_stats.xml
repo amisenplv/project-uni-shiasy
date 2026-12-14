@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen & Tabs -->
+    <string name="stats_screen_title">آمار و نمودارها</string>
+    <string name="stats_tab_costs">هزینه‌ها</string>
+    <string name="stats_tab_fillups">سوخت‌گیری</string>
+    <string name="stats_tab_distance">مسافت</string>
+    <string name="stats_tab_charts">نمودارها</string>
+
+    <!-- Shared Period & Empty Labels -->
+    <string name="stats_period_all_time">کل دوره</string>
+    <string name="stats_period_this_year">امسال</string>
+    <string name="stats_period_previous_year">سال گذشته</string>
+    <string name="stats_period_this_month">این ماه</string>
+    <string name="stats_period_previous_month">ماه قبل</string>
+    <string name="stats_not_recorded">ثبت نشده</string>
+
+    <!-- Fill-ups Tab -->
+    <string name="stats_fillups_hero_title">مجموع سوخت‌گیری</string>
+    <string name="stats_fillups_total_liters">%1$s لیتر</string>
+    <string name="stats_fillups_count_label">%1$s نوبت سوخت‌گیری</string>
+    <string name="stats_fillups_unknown_volume_note">%1$s نوبت بدون ثبت حجم بوده و در جمع لیتر نیامده است.</string>
+    <string name="stats_fillups_periods_title">سوخت‌گیری به تفکیک دوره</string>
+    <string name="stats_fillups_period_value">%1$s نوبت (%2$s لیتر)</string>
+    <string name="stats_consumption_summary_title">مصرف سوخت (لیتر در ۱۰۰ کیلومتر)</string>
+    <string name="stats_avg_consumption">میانگین کل</string>
+    <string name="stats_best_consumption">بهترین مصرف</string>
+    <string name="stats_worst_consumption">بیشترین مصرف</string>
+    <string name="stats_consumption_l100_value">%1$s لیتر/۱۰۰ کیلومتر</string>
+    <string name="stats_fillups_extremes_title">بازهٔ حجم و قیمت هر لیتر</string>
+    <string name="stats_min_volume">کمترین حجم</string>
+    <string name="stats_max_volume">بیشترین حجم</string>
+    <string name="stats_min_unit_price">کمترین نرخ سوخت</string>
+    <string name="stats_max_unit_price">بیشترین نرخ سوخت</string>
+    <string name="stats_latest_unit_price">آخرین نرخ سوخت</string>
+
+    <!-- Costs Tab -->
+    <string name="stats_cost_per_km_title">هزینهٔ هر کیلومتر</string>
+    <string name="stats_toman_per_km_value">%1$s تومان/کیلومتر</string>
+    <string name="stats_toman_per_km_sub_point_one">کمتر از ۰٫۱ تومان/کیلومتر</string>
+    <string name="stats_best_cost_per_km">کمترین هزینه/کیلومتر</string>
+    <string name="stats_worst_cost_per_km">بیشترین هزینه/کیلومتر</string>
+    <string name="stats_cost_per_km_empty_hint">برای محاسبهٔ هزینهٔ هر کیلومتر، حداقل دو کارکرد ثبت‌شده و هزینهٔ مبلغ‌دار لازم است.</string>
+    <string name="stats_costs_periods_title">مجموع هزینه‌ها به تفکیک دوره</string>
+    <string name="stats_costs_bills_averages_title">کمترین، بیشترین و میانگین هزینه‌ها</string>
+    <string name="stats_lowest_bill">کمترین هزینه</string>
+    <string name="stats_highest_bill">بیشترین هزینه</string>
+    <string name="stats_daily_average_cost">میانگین روزانه</string>
+    <string name="stats_monthly_average_cost">میانگین ماهانه</string>
+    <string name="stats_unpriced_excluded_note">%1$s ثبت بدون مبلغ در جمع هزینه‌ها محاسبه نشده است.</string>
+
+    <!-- Distance Tab -->
+    <string name="stats_distance_hero_title">مسافت پیموده‌شده</string>
+    <string name="stats_latest_odometer">آخرین کارکرد</string>
+    <string name="stats_distance_periods_title">مسافت به تفکیک دوره</string>
+    <string name="stats_distance_averages_title">میانگین کارکرد</string>
+    <string name="stats_daily_average_km">میانگین روزانه</string>
+    <string name="stats_monthly_average_km">میانگین ماهانه</string>
+    <string name="stats_distance_source_note">مسافت بر اساس کارکرد ثبت‌شده همراه هزینه‌ها و قرائت‌های مستقیم کیلومتر محاسبه می‌شود.</string>
+
+    <!-- Charts Tab -->
+    <string name="stats_timeframe_label">بازهٔ زمانی نمودارها</string>
+    <string name="stats_timeframe_all_time">همه زمان‌ها</string>
+    <string name="stats_timeframe_this_year">امسال</string>
+    <string name="stats_timeframe_previous_year">سال گذشته</string>
+    <string name="stats_timeframe_last_6_months">۶ ماه اخیر</string>
+    <string name="stats_chart_consumption_title">روند مصرف سوخت</string>
+    <string name="stats_chart_spending_title">هزینهٔ ماهانه (سوخت و سایر)</string>
+    <string name="stats_chart_price_title">روند قیمت هر لیتر سوخت</string>
+</resources>

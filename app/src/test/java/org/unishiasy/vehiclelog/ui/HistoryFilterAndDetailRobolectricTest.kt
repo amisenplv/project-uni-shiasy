@@ -49,7 +49,7 @@ import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.vehicle.VehicleViewModel
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w400dp-h800dp")
 class HistoryFilterAndDetailRobolectricTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -177,7 +177,10 @@ class HistoryFilterAndDetailRobolectricTest {
 
         // Tap Fuel card -> opens read-only EntryDetailSheet (not directly edit draft)
         compose.onNodeWithTag("ledgerRecent:$fuelId").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("entryDetailSheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag("entryDetailSheet").fetchSemanticsNodes().isNotEmpty()
+        }
         assertNull(ledgerVm.state.value.draft)
 
         // Tap Edit inside detail sheet -> enters EntryForm with loaded draft
@@ -192,9 +195,15 @@ class HistoryFilterAndDetailRobolectricTest {
         // Tap Oil Change card -> open detail sheet -> Delete -> confirm dialog deletes row
         compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag("ledgerRecent:$oilId"))
         compose.onNodeWithTag("ledgerRecent:$oilId").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("entryDetailDelete").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag("entryDetailDelete").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("entryDetailDelete").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("ledgerConfirmDelete").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag("ledgerConfirmDelete").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("ledgerConfirmDelete").performClick()
 
         compose.waitUntil(5_000) {

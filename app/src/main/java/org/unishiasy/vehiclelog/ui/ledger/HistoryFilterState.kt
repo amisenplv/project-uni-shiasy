@@ -1,5 +1,6 @@
 package org.unishiasy.vehiclelog.ui.ledger
 
+import java.math.BigInteger
 import java.time.LocalDate
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.domain.JalaliDates
@@ -18,7 +19,9 @@ internal data class HistoryMonthGroup(
     val monthKey: String,
     val headerLabel: String,
     val entries: List<HistoryEntry>,
-    val totalRials: Long = entries.mapNotNull { it.amountRials }.sum(),
+    val totalRials: BigInteger = entries.fold(BigInteger.ZERO) { sum, entry ->
+        entry.amountRials?.let { sum + BigInteger.valueOf(it) } ?: sum
+    },
 )
 
 internal fun normalizeSearchText(raw: String): String {

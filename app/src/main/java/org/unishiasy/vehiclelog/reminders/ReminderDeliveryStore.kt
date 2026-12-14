@@ -7,30 +7,28 @@ import java.io.IOException
 import java.util.UUID
 
 internal class ReminderDeliveryStore(private val directory: File) {
-    fun wasDelivered(id: UUID): Boolean {
-        val file = marker(id)
-        return try {
-            file.openRead().use { it.read() == 1 }
-        } catch (failure: FileNotFoundException) {
-            if (file.baseFile.exists()) throw failure
-            false
-        }
+    fun wasDelivered(id: UUID): Boolean = readMarker(id) != null
+
+    fun wasDelivered(id: UUID, occurrenceKey: String): Boolean {
+        require(occurrenceKey.isNotEmpty()) { "occurrenceKey must not be empty" }
+        return readMarker(id) == occurrenceKey
     }
 
-    fun markDelivered(id: UUID) {
+    fun markDelivered(id: UUID, occurrenceKey: String = LEGACY_MARKER) {
+        require(occurrenceKey.isNotEmpty()) { "occurrenceKey must not be empty" }
         if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
             throw IOException("Could not create reminder delivery directory")
         }
         val file = marker(id)
         val stream = file.startWrite()
         try {
-            stream.write(1)
+            stream.write(occurrenceKey.toByteArray(Charsets.UTF_8))
             file.finishWrite(stream)
         } catch (failure: IOException) {
             file.failWrite(stream)
             throw failure
         }
-        if (!wasDelivered(id)) throw IOException("Could not persist reminder delivery marker")
+        if (!wasDelivered(id, occurrenceKey)) throw IOException("Could not persist reminder delivery marker")
     }
 
     fun clear(id: UUID) {
@@ -48,5 +46,20 @@ internal class ReminderDeliveryStore(private val directory: File) {
         }
     }
 
+    private fun readMarker(id: UUID): String? {
+        val file = marker(id)
+        val bytes = try {
+            file.openRead().use { it.readBytes() }
+        } catch (failure: FileNotFoundException) {
+            if (file.baseFile.exists()) throw failure
+            return null
+        }
+        return bytes.takeIf { it.isNotEmpty() }?.toString(Charsets.UTF_8)
+    }
+
     private fun marker(id: UUID) = AtomicFile(File(directory, id.toString()))
+
+    companion object {
+        private const val LEGACY_MARKER = "1"
+    }
 }

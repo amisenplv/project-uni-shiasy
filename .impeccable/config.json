@@ -1,0 +1,44 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "design/vehicle-ledger-concept-c-v2/prototype.css"
+        ],
+        "createdAt": "2026-11-20T22:41:20.214Z",
+        "reason": "Agent review: the Home due row and Reminders due items use a semantic urgency accent, and the notice edge is specified in Concept C v2 DESIGN_SYSTEM.md under Notice and empty states."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "design/vehicle-ledger-concept-c-v1/prototype.css"
+        ],
+        "createdAt": "2026-11-20T22:41:20.229Z",
+        "reason": "Agent review: the amber due-reminder edge is part of the earlier Concept C comparison reference and is unrelated to expense entry."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "design/vehicle-ledger-ux-correction-v1/prototype.css"
+        ],
+        "createdAt": "2026-11-20T22:41:20.244Z",
+        "reason": "Agent review: the due-reminder edge is part of the archived A/B design comparison and matches its captured mockups."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "design/vehicle-ledger-redesign/prototype.css"
+        ],
+        "createdAt": "2026-11-20T22:41:20.257Z",
+        "reason": "Agent review: notice and due-reminder borders are part of the original versioned prototype and match its recorded state previews."
+      }
+    ]
+  }
+}

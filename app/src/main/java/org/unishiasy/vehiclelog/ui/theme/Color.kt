@@ -91,6 +91,9 @@ data class VehicleLogSemanticColors(
     val dueSurface: Color,
     val onDue: Color,
     val dueEdge: Color,
+    val urgencyNormal: Color,
+    val urgencyApproaching: Color,
+    val urgencyDue: Color,
     private val categorySeries: Map<String, Color>,
 ) {
     fun chartColor(category: String): Color = categorySeries[category] ?: mutedInk
@@ -128,6 +131,9 @@ internal val VehicleLogLightSemanticColors = VehicleLogSemanticColors(
     dueSurface = VehicleLogColors.WarningSurfaceLight,
     onDue = VehicleLogColors.OnWarningLight,
     dueEdge = VehicleLogColors.WarningEdgeLight,
+    urgencyNormal = VehicleLogColors.ActionLight,
+    urgencyApproaching = VehicleLogColors.OnWarningLight,
+    urgencyDue = VehicleLogColors.DangerLight,
     categorySeries = mapOf(
         "fuel" to VehicleLogColors.ActionLight,
         "oil_change" to VehicleLogColors.OnWarningLight,
@@ -166,6 +172,9 @@ internal val VehicleLogDarkSemanticColors = VehicleLogSemanticColors(
     dueSurface = VehicleLogColors.ErrorBackgroundDark,
     onDue = VehicleLogColors.DangerDark,
     dueEdge = VehicleLogColors.DangerDark,
+    urgencyNormal = VehicleLogColors.ActionDark,
+    urgencyApproaching = VehicleLogColors.OnWarningDark,
+    urgencyDue = VehicleLogColors.DangerDark,
     categorySeries = mapOf(
         "fuel" to VehicleLogColors.ActionDark,
         "oil_change" to VehicleLogColors.OnWarningDark,

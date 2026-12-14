@@ -1,0 +1,36 @@
+# M2-01 total-only fuel capture
+
+Open the [interactive RTL prototype](fuel-prototype.html) locally. Form A models the current volume-and-rate entry. Form B accepts the paid amount in tomans and an optional odometer reading. Each form lets the tester inspect, edit and cancel changes to the current record in memory. The comparison starts after the driver chooses fuel. Form A includes the full-tank choice and omits station, notes and date controls so the scenarios focus on the receipt data. [Form A](screenshots/prototype-01-volume-and-rate.png) · [Form B](screenshots/prototype-02-total-only.png) · [Edited Form B record](screenshots/prototype-03-total-only-edited.png)
+
+## Synthetic receipt comparisons
+
+For each card, tell the tester that they are parked and want to record the payment for the current vehicle. The paired A and B attempts use the same printed information. Read the synthetic values as supplied and avoid asking the tester to infer a tariff.
+
+| Card | Information printed or provided | Expected exact payment | Form A observed feasibility | Form B observed result |
+| --- | --- | ---: | --- | --- |
+| 1 | Total ۳۰٬۰۰۰ تومان, ۲۰ L, ۱٬۵۰۰ تومان/L | 300,000 rials | Two required receipt values, matched exact total | One required receipt value, exact total |
+| 2 | Total ۸۵٬۰۰۰ تومان, ۱۷ L, rate omitted | 850,000 rials | Requires rate or arithmetic to derive a candidate rate. The unassisted entry rejects the missing rate | One required value, exact total |
+| 3 | Total ۴۸٬۰۰۰ تومان only | 480,000 rials | Missing both required values | One required value, exact total |
+| 4 | Total ۴۵٬۰۰۰ تومان and odometer ۱٬۲۵۰ km | 450,000 rials | Missing both required fuel values. Odometer is accepted only alongside a valid fuel save | One required value plus optional odometer, exact total and mileage |
+| 5 | Total ۵۴٬۰۰۰ تومان, no odometer available | 540,000 rials | Missing both required fuel values | One required value, exact total and absent mileage |
+
+Editing card 5 to ۵۴٬۰۰۰٫۱ تومان produced 540,001 rials in the prototype calculation. Cancelling a trial edit kept the earlier payment. The browser check also covered Persian and Arabic digits, invalid grouping, zero payments, fractional precision, overflow, exact ties-to-even rounding in Form A, explicit zero mileage, and the absence of a saved record after reload. The displayed currency and values were asserted from the DOM. The screenshots are 360 CSS px wide. [Browser check transcript](../../../../build/m2-01/prototype-check.log) · [Browser check source](../../../../build/m2-01/verify-prototype.cjs)
+
+From the open form with the default date, count tapping a field, entering all its text as one action, choosing a preset, and saving. Exclude reading, individual keystrokes, optional inputs, and scrolls in these minimums. Form A needs four actions with a preset or six with a typed custom rate. Form B needs three. Recording the supplied odometer adds two actions. Form A can save all known measurements for card 1. The Form B prototype stores only the payment and odometer, so it gives up known volume when used on card 1 or 2. For card 2, an exactly representable rate can be derived in this fixture, but the current form asks the driver to do that calculation and rounded rates cannot represent all receipts exactly. On cards 3–5, Form A requires invention, a different category, or postponement. These are task constraints and predicted failure points. Completion time, participant input errors, confusion, and abandonment remain unmeasured.
+
+## Staff protocol
+
+1. Confirm the approved synthetic staff scope. Use the same compact device, font scale, IME, route start and instructions for all attempts. Keep test receipts and the synthetic vehicle separate from any real ledger.
+2. Alternate the order by staff session. Odd sessions do A then B for cards 1, 3 and 5, and B then A for cards 2 and 4. Even sessions reverse each order. Rotate the first card across sessions. Reset the screen and record between attempts. Keep the A/B labels neutral and avoid coaching through missing information.
+3. Start timing when the receipt and open form are both visible. Stop at a saved record, explicit abandonment or a 90-second cap. Record form, card, sequence, required and optional values entered, taps, text edits, swipes, validation events, time, outcome and any guesses. Count a wrong amount or fabricated measurement as an error even if the form saved. Record completion time for successful attempts and retain failed, capped and abandoned attempts in the denominator.
+4. After each attempt, ask what was saved and which numbers were required. For one saved record per form, hand the tester a correction to the printed amount. For A, observe whether the tester can correct the relevant measurements without inventing data. For B, observe the exact amount correction and whether optional mileage stays attached. Ask what the record contributes to the monthly spending and consumption views.
+5. Report attempts and participants per condition, exact-payment and guess counts, first-attempt completion, timings, backtracks, abandonment and reproducible observations. Use staff evidence for form comparison. Any driver or external study requires the applicable O6 approval and consent. Staff and driver studies remain pending.
+
+## O4 owner decision
+
+Keep the volume-and-rate path for the pilot while total-only capture is open. The product owner can retain this scope or authorize a separately reviewed follow-up after observing the comparison. If the follow-up is approved, decide how to retain genuinely known volume on rich receipts and define editing for records with unknown volume before changing the app.
+
+- **Reporting.** Record the exact paid amount in integer rials once and include it in the existing vehicle and Jalali month totals. Keep a recorded payment distinguishable from an unknown payment and from an unknown volume.
+- **Consumption.** An amount-only purchase inside a full-to-full interval leaves its consumption unavailable. Linked mileage may contribute to mileage workflows but cannot supply missing liters. An unknown-volume purchase cannot establish a full-tank measurement boundary. Review M1-01 chronology and eligibility, including the open conflict issue.
+- **Edit and recovery.** An amount edit must preserve unknown volume and any linked odometer. The Room column and backup encoding can represent null. Entry validation, the repository save path and backup validation require a positive volume for fuel. A follow-up must coordinate M1-03 and M1-05A, round-trip the unknown measurement explicitly, test supported older origins and compatibility, and stop if restore would reinterpret or drop the record. The prototype uses memory. Android Room, backup, restore and consumption require verification in the follow-up. [Repository](../../../../app/src/main/java/org/unishiasy/vehiclelog/data/LedgerRepository.kt) · [Backup validation](../../../../app/src/main/java/org/unishiasy/vehiclelog/data/backup/BackupValidation.kt)
+- **Qualification.** Require separate owner authorization and independent review of the integrated create, edit, report, consumption and restore paths before any candidate includes total-only capture.

@@ -2,10 +2,19 @@ package org.unishiasy.vehiclelog.domain
 
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
-internal data class JalaliMonth(val year: Int, val month: Int)
+data class JalaliMonth(val year: Int, val month: Int)
+
+data class JalaliDateRange(
+    val startInclusive: LocalDate,
+    val endInclusive: LocalDate,
+) {
+    operator fun contains(date: LocalDate): Boolean =
+        !date.isBefore(startInclusive) && !date.isAfter(endInclusive)
+}
 
 internal object JalaliDates {
     const val firstSupportedYear = 1300
@@ -119,13 +128,63 @@ internal object JalaliDates {
     fun addMonths(gregorianDate: String, months: Int): String? {
         val date = parseGregorian(gregorianDate) ?: return null
         val parts = jalaliParts(date) ?: return null
-        val totalMonths = parts.year * 12 + (parts.month - 1) + months
-        val targetYear = Math.floorDiv(totalMonths, 12)
-        val targetMonth = Math.floorMod(totalMonths, 12) + 1
-        val maxDay = monthLength(targetYear, targetMonth)
+        val target = addMonths(JalaliMonth(parts.year, parts.month), months) ?: return null
+        val maxDay = monthLength(target.year, target.month)
         if (maxDay == 0) return null
         val targetDay = minOf(parts.day, maxDay)
-        return toLocalDate(targetYear, targetMonth, targetDay)?.toString()
+        return toLocalDate(target.year, target.month, targetDay)?.toString()
+    }
+
+    fun addMonths(month: JalaliMonth, deltaMonths: Int): JalaliMonth? {
+        if (month.year !in firstSupportedYear..lastSupportedYear || month.month !in 1..12) return null
+        val totalMonths = month.year.toLong() * 12L + (month.month - 1) + deltaMonths.toLong()
+        val targetYearLong = Math.floorDiv(totalMonths, 12L)
+        if (targetYearLong !in firstSupportedYear.toLong()..lastSupportedYear.toLong()) return null
+        val targetYear = targetYearLong.toInt()
+        val targetMonth = Math.floorMod(totalMonths, 12L).toInt() + 1
+        return JalaliMonth(targetYear, targetMonth)
+    }
+
+    fun previousMonth(month: JalaliMonth): JalaliMonth? = addMonths(month, -1)
+
+    fun monthRange(month: JalaliMonth): JalaliDateRange? {
+        val maxDay = monthLength(month.year, month.month)
+        if (maxDay == 0) return null
+        val start = toLocalDate(month.year, month.month, 1) ?: return null
+        val end = toLocalDate(month.year, month.month, maxDay) ?: return null
+        return JalaliDateRange(start, end)
+    }
+
+    fun yearRange(jalaliYear: Int): JalaliDateRange? {
+        if (jalaliYear !in firstSupportedYear..lastSupportedYear) return null
+        val start = toLocalDate(jalaliYear, 1, 1) ?: return null
+        val end = toLocalDate(jalaliYear, 12, monthLength(jalaliYear, 12)) ?: return null
+        return JalaliDateRange(start, end)
+    }
+
+    fun currentYearRange(today: LocalDate): JalaliDateRange? =
+        monthOf(today)?.let { yearRange(it.year) }
+
+    fun previousYearRange(today: LocalDate): JalaliDateRange? =
+        monthOf(today)?.let { yearRange(it.year - 1) }
+
+    fun lastSixMonthsRange(today: LocalDate): JalaliDateRange? {
+        val current = monthOf(today) ?: return null
+        val startMonth = addMonths(current, -5) ?: JalaliMonth(firstSupportedYear, 1)
+        val start = toLocalDate(startMonth.year, startMonth.month, 1) ?: return null
+        val end = toLocalDate(current.year, current.month, monthLength(current.year, current.month)) ?: return null
+        return JalaliDateRange(start, end)
+    }
+
+    fun formatRelativePersianDate(occurredOn: String, today: LocalDate): String {
+        val date = parseGregorian(occurredOn) ?: return occurredOn.withPersianDigits()
+        val daysAgo = today.toEpochDay() - date.toEpochDay()
+        return when (daysAgo) {
+            0L -> "امروز"
+            1L -> "دیروز"
+            in 2L..6L -> "${daysAgo.toString().withPersianDigits()} روز پیش"
+            else -> formatGregorian(occurredOn) ?: occurredOn.withPersianDigits()
+        }
     }
 
     fun monthOf(date: LocalDate): JalaliMonth? =
@@ -163,6 +222,8 @@ internal object JalaliDates {
 
     // Call once at draft creation and retain the returned civil date with the draft.
     fun captureDefaultDate(clock: Clock): LocalDate = clock.instant().atZone(tehran).toLocalDate()
+
+    fun currentTehranTime(clock: Clock): LocalTime = LocalTime.now(clock.withZone(tehran))
 
     private fun daysBeforeMonth(month: Int): Int =
         if (month <= 6) (month - 1) * 31 else daysInFirstSixMonths + (month - 7) * 30

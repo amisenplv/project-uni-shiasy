@@ -93,8 +93,8 @@ internal class StrictBackupJson(private val source: String) {
 
     private companion object {
         const val MAX_DEPTH = 3
-        const val MAX_VALUES = 350_000
-        const val MAX_OBJECT_FIELDS = 16
+        const val MAX_VALUES = 1_000_000
+        const val MAX_OBJECT_FIELDS = 24
         val scalar = Regex("true|false|null|-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
     }
 }

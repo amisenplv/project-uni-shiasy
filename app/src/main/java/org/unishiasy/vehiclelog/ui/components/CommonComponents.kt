@@ -148,7 +148,7 @@ fun FloatingBottomDock(
                 val isSelected = selectedTab == tab
                 val (labelRes, iconRes) = when (tab) {
                     MainTab.HOME -> R.string.dock_home to R.drawable.ic_home
-                    MainTab.HISTORY -> R.string.dock_history to R.drawable.ic_book
+                    MainTab.HISTORY -> R.string.dock_history to R.drawable.ic_receipt
                     MainTab.TOOLS -> R.string.dock_tools to R.drawable.ic_tool
                 }
                 val label = stringResource(labelRes)
@@ -213,27 +213,25 @@ fun MetricCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
                 CircularIconBadge(
                     icon = icon,
                     backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(32.dp),
                 )
             }
             Text(
@@ -625,7 +623,7 @@ fun DisclosureRow(
 }
 
 // Default extended FAB height plus Scaffold’s bottom gap.
-internal val LedgerFabContentClearance = 72.dp
+internal val LedgerFabContentClearance = 96.dp
 
 @Composable
 internal fun LedgerFab(
@@ -884,6 +882,7 @@ fun VehicleSwitcherSheet(
                 for (car in vehicles) {
                     val isSelected = car.id == selectedVehicleId
                     Surface(
+                        selected = isSelected,
                         onClick = {
                             onSelectVehicle(car.id)
                             onDismiss()
@@ -903,7 +902,10 @@ fun VehicleSwitcherSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
                                 Text(
                                     text = car.displayLabel,
                                     style = MaterialTheme.typography.titleMedium.copy(

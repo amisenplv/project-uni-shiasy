@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -34,6 +37,7 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -53,10 +57,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -72,10 +79,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
+import org.unishiasy.vehiclelog.data.ReminderProgress
 import org.unishiasy.vehiclelog.data.ReminderState
+import org.unishiasy.vehiclelog.data.ReminderUrgency
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
@@ -103,6 +114,7 @@ internal fun RemindersScreen(
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
     val showReminderFab = !state.draft.editing && !state.writing &&
+        state.draft.title.isBlank() && state.draft.date.isBlank() && state.draft.mileage.isBlank() &&
         WindowInsets.ime.getBottom(LocalDensity.current) == 0
     val list = state.list.takeIf { state.observedVehicleId == vehicle.id }
     val dueReminders = list?.due.orEmpty()
@@ -111,7 +123,6 @@ internal fun RemindersScreen(
     val closedReminders = list?.rows.orEmpty().filter { it.state != ReminderState.Active.key }
     val completedReminder = state.lastCompletedForRecurring
     val completionKey = completedReminder?.let { "completion:${it.id}" }
-    val completionIndex = if (dueReminders.isEmpty()) 0 else dueReminders.size + 1
     val formIndex = 1 + dueReminders.size + upcomingReminders.size +
         (if (dueReminders.isEmpty()) 0 else 1) + (if (upcomingReminders.isEmpty()) 0 else 1) +
         (if (completedReminder == null) 0 else 1)
@@ -136,9 +147,13 @@ internal fun RemindersScreen(
         }
     }
 
-    LaunchedEffect(completionKey, completionIndex) {
-        if (completionKey != null && listState.layoutInfo.visibleItemsInfo.none { it.key == completionKey }) {
-            listState.animateScrollToItem(completionIndex)
+    var lastAutoScrolledCompletionKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(completionKey, dueReminders.isEmpty()) {
+        if (completionKey == null) {
+            lastAutoScrolledCompletionKey = null
+        } else if (dueReminders.isEmpty() && lastAutoScrolledCompletionKey != completionKey) {
+            lastAutoScrolledCompletionKey = completionKey
+            listState.scrollToItem(0)
         }
     }
 
@@ -149,6 +164,8 @@ internal fun RemindersScreen(
             due = due,
             mileageMissing = list?.mileage == null,
             currentMileage = list?.mileage,
+            progress = list?.progressById?.get(reminder.id),
+            today = list?.today,
             state = state,
             viewModel = viewModel,
             onEdit = {
@@ -236,11 +253,16 @@ internal fun RemindersScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
+        val layoutDirection = LocalLayoutDirection.current
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(
+                    start = paddingValues.calculateStartPadding(layoutDirection),
+                    top = paddingValues.calculateTopPadding(),
+                    end = paddingValues.calculateEndPadding(layoutDirection),
+                )
                 .consumeWindowInsets(paddingValues)
                 .imePadding()
                 .testTag("remindersScreen"),
@@ -248,7 +270,8 @@ internal fun RemindersScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 16.dp,
-                bottom = 32.dp + if (showReminderFab) LedgerFabContentClearance else 0.dp,
+                bottom = paddingValues.calculateBottomPadding() + 32.dp +
+                    if (showReminderFab) LedgerFabContentClearance else 0.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -291,7 +314,7 @@ internal fun RemindersScreen(
                 item(key = "upcoming-heading") {
                     Text(
                         stringResource(R.string.reminders_upcoming_section),
-                        modifier = Modifier.semantics { heading() },
+                        modifier = Modifier.testTag("reminders_upcoming_section").semantics { heading() },
                         style = MaterialTheme.typography.titleLarge,
                     )
                 }
@@ -784,6 +807,8 @@ private fun ReminderCard(
     due: Boolean,
     mileageMissing: Boolean,
     currentMileage: Long?,
+    progress: ReminderProgress?,
+    today: LocalDate?,
     state: RemindersUiState,
     viewModel: RemindersViewModel,
     onEdit: () -> Unit,
@@ -792,6 +817,7 @@ private fun ReminderCard(
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
     val active = reminder.state == ReminderState.Active.key
+    val isApproaching = active && !due && progress?.urgency == ReminderUrgency.APPROACHING
     val statusText = when {
         due -> R.string.reminder_status_due
         active -> R.string.reminder_status_pending
@@ -802,13 +828,15 @@ private fun ReminderCard(
     val completed = reminder.state == ReminderState.Completed.key
     val statusSurface = when {
         due -> semanticColors.dueSurface
-        active -> semanticColors.warningSurface
+        isApproaching -> semanticColors.warningSurface
+        active -> semanticColors.wash
         completed -> semanticColors.successSurface
         else -> semanticColors.wash
     }
     val statusInk = when {
         due -> semanticColors.onDue
-        active -> semanticColors.onWarning
+        isApproaching -> semanticColors.onWarning
+        active -> semanticColors.urgencyNormal
         completed -> semanticColors.onSuccess
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -819,6 +847,7 @@ private fun ReminderCard(
     }
     val borderColor = when {
         due -> semanticColors.dueEdge
+        isApproaching -> semanticColors.warningEdge
         else -> MaterialTheme.colorScheme.outlineVariant
     }
 
@@ -831,13 +860,13 @@ private fun ReminderCard(
         border = BorderStroke(1.dp, borderColor),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     reminder.title,
@@ -860,19 +889,120 @@ private fun ReminderCard(
 
             ReminderThresholdText(reminder)
 
-            // Remaining distance badge for upcoming mileage reminders
-            if (active && !due && reminder.dueKilometers != null && currentMileage != null) {
-                val remainingKm = reminder.dueKilometers - currentMileage
-                if (remainingKm >= 0) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = semanticColors.wash,
+            val remainingKm = if (active && !due && reminder.dueKilometers != null && currentMileage != null) {
+                (reminder.dueKilometers - currentMileage).takeIf { it >= 0L }
+            } else {
+                null
+            }
+            val remainingDays = if (active && !due && reminder.dueOn != null && today != null) {
+                remember(reminder.dueOn, today) {
+                    JalaliDates.parseGregorian(reminder.dueOn)?.let { ChronoUnit.DAYS.between(today, it) }
+                }?.takeIf { it > 0L }
+            } else {
+                null
+            }
+
+            if (active && (remainingKm != null || remainingDays != null || progress != null)) {
+                val progressColor = when (progress?.urgency) {
+                    ReminderUrgency.DUE -> semanticColors.urgencyDue
+                    ReminderUrgency.APPROACHING -> semanticColors.urgencyApproaching
+                    else -> semanticColors.urgencyNormal
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = stringResource(R.string.reminders_remaining_km, remainingKm.toPersianGroupedDigits()),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        if (remainingKm != null) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (isApproaching) semanticColors.warningSurface else semanticColors.wash,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.reminders_remaining_km,
+                                        remainingKm.toPersianGroupedDigits(),
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                    color = if (isApproaching) semanticColors.onWarning else semanticColors.urgencyNormal,
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .testTag("reminders_remaining_km"),
+                                )
+                            }
+                        } else if (remainingDays != null) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (isApproaching) semanticColors.warningSurface else semanticColors.wash,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.reminders_remaining_days,
+                                        remainingDays.toPersianGroupedDigits(),
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                    color = if (isApproaching) semanticColors.onWarning else semanticColors.urgencyNormal,
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .testTag("reminders_remaining_days"),
+                                )
+                            }
+                        } else if (progress != null) {
+                            val urgencyLabel = stringResource(
+                                when (progress.urgency) {
+                                    ReminderUrgency.DUE -> R.string.reminders_urgency_due
+                                    ReminderUrgency.APPROACHING -> R.string.reminders_urgency_approaching
+                                    ReminderUrgency.NORMAL -> R.string.reminders_urgency_normal
+                                },
+                            )
+                            Text(
+                                text = urgencyLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = progressColor,
+                            )
+                        }
+
+                        if (progress != null) {
+                            val percentDigits = progress.percent.toString().withPersianDigits()
+                            val urgencyLabel = stringResource(
+                                when (progress.urgency) {
+                                    ReminderUrgency.DUE -> R.string.reminders_urgency_due
+                                    ReminderUrgency.APPROACHING -> R.string.reminders_urgency_approaching
+                                    ReminderUrgency.NORMAL -> R.string.reminders_urgency_normal
+                                },
+                            )
+                            val label = if (remainingKm != null || remainingDays != null) {
+                                "$urgencyLabel · ${stringResource(R.string.reminders_progress_percent, percentDigits)}"
+                            } else {
+                                stringResource(R.string.reminders_progress_percent, percentDigits)
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = progressColor,
+                            )
+                        }
+                    }
+
+                    if (progress != null) {
+                        val percentDigits = progress.percent.toString().withPersianDigits()
+                        val progressA11y = stringResource(R.string.reminders_progress_a11y, reminder.title, percentDigits)
+                        LinearProgressIndicator(
+                            progress = { progress.fraction },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .testTag("reminderProgressBar:${reminder.id}")
+                                .semantics { contentDescription = progressA11y },
+                            color = progressColor,
+                            trackColor = semanticColors.wash,
+                            strokeCap = StrokeCap.Round,
                         )
                     }
                 }

@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -33,6 +34,7 @@ import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.settings.ThemeMode
 import org.unishiasy.vehiclelog.ui.ledger.LedgerHost
 import org.unishiasy.vehiclelog.ui.ledger.LedgerViewModel
+import org.unishiasy.vehiclelog.ui.tools.ReportsExportViewModel
 import org.unishiasy.vehiclelog.ui.vehicle.VehicleViewModel
 
 class MainActivity : ComponentActivity() {
@@ -62,8 +64,10 @@ class MainActivity : ComponentActivity() {
                 HomeViewModel(
                     vehicleRepository = app.container.vehicleRepository,
                     ledgerRepository = app.container.ledgerRepository,
+                    reminderRepository = app.container.reminderRepository,
                     initialSelectedVehicleId = app.container.selectedVehiclePreferences.getSelectedVehicleId(),
                     onPersistSelectedVehicleId = app.container.selectedVehiclePreferences::setSelectedVehicleId,
+                    reminderThresholds = app.container.reminderPreferences.thresholds,
                 )
             }
         }
@@ -73,7 +77,12 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val container = (application as VehicleLedgerApplication).container
-                RemindersViewModel(container.reminderRepository, container.ledgerRepository, savedStateHandle = createSavedStateHandle())
+                RemindersViewModel(
+                    container.reminderRepository,
+                    container.ledgerRepository,
+                    savedStateHandle = createSavedStateHandle(),
+                    reminderThresholds = container.reminderPreferences.thresholds,
+                )
             }
         }
     }
@@ -101,6 +110,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val reportsExportViewModel: ReportsExportViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val app = application as VehicleLedgerApplication
+                ReportsExportViewModel(
+                    exportRepository = app.container.reportExportRepository,
+                    vehicleRepository = app.container.vehicleRepository,
+                    ledgerRepository = app.container.ledgerRepository,
+                    resolver = app.contentResolver,
+                    savedStateHandle = createSavedStateHandle(),
+                )
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         (application as VehicleLedgerApplication).container.reconcileReminderSchedule()
@@ -123,12 +147,14 @@ class MainActivity : ComponentActivity() {
             ) { initialDarkTheme },
         )
         applyWindowTheme(initialDarkTheme)
+        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val vehicles = vehicleViewModel
         val ledger = ledgerViewModel
         val home = homeViewModel
         val reminders = remindersViewModel
         val backupSettings = backupSettingsViewModel
         val cloudSettings = if (BuildConfig.LOCAL_CLOUD_ENABLED) cloudSettingsViewModel else null
+        val reportsExport = reportsExportViewModel
         setContent {
             val themeMode by container.appearancePreferences.themeMode.collectAsState()
             val darkTheme = when (themeMode) {
@@ -153,6 +179,8 @@ class MainActivity : ComponentActivity() {
                         cloudSettings = cloudSettings,
                         appearancePreferences = container.appearancePreferences,
                         backupPreferences = container.backupPreferences,
+                        reportsExport = reportsExport,
+                        reminderPreferences = container.reminderPreferences,
                     ) {
                         ReminderNotificationOptions(container.reminderNotifications, container::reconcileReminderSchedule)
                     }

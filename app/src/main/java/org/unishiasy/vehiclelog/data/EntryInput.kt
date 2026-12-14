@@ -2,6 +2,7 @@ package org.unishiasy.vehiclelog.data
 
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
+import java.util.UUID
 
 data class EntryInput(
     val vehicleId: String,
@@ -16,7 +17,15 @@ data class EntryInput(
     val policyType: String? = null,
     val policyExpiresOn: String? = null,
     val policyReminder: Boolean = false,
+    val policyInsurer: String? = null,
+    val fuelUnitPriceRialsPerLiter: Long? = null,
 )
+
+internal fun policyReminderId(entryId: UUID): UUID =
+    UUID.nameUUIDFromBytes("policy-expiry:$entryId".toByteArray())
+
+internal fun policyReminderId(entryId: String): String =
+    UUID.nameUUIDFromBytes("policy-expiry:$entryId".toByteArray()).toString()
 
 internal fun isValidPolicy(category: String, issuedOn: String, type: String?, expiry: String?, reminder: Boolean): Boolean {
     if (type == null) return expiry == null && !reminder

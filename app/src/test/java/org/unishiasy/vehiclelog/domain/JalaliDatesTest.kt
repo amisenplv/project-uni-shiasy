@@ -122,6 +122,111 @@ class JalaliDatesTest {
         assertNull(JalaliDates.addMonths("2120-03-20", 1))
     }
 
+    @Test
+    fun formatRelativePersianDateCoversTodayYesterdayWeekAndFallback() {
+        val today = LocalDate.of(2026, 4, 5) // 1405/01/16
+        assertEquals("امروز", JalaliDates.formatRelativePersianDate("2026-04-05", today))
+        assertEquals("دیروز", JalaliDates.formatRelativePersianDate("2026-04-04", today))
+        assertEquals("۲ روز پیش", JalaliDates.formatRelativePersianDate("2026-04-03", today))
+        assertEquals("۶ روز پیش", JalaliDates.formatRelativePersianDate("2026-03-30", today))
+        assertEquals("۹ فروردین ۱۴۰۵", JalaliDates.formatRelativePersianDate("2026-03-29", today))
+        assertEquals("۱۷ فروردین ۱۴۰۵", JalaliDates.formatRelativePersianDate("2026-04-06", today))
+    }
+
+    @Test
+    fun formatRelativePersianDateHandlesOutOfRangeAndInvalidDates() {
+        val today = LocalDate.of(2026, 4, 5)
+        assertEquals("۱۹۲۱-۰۳-۲۰ میلادی", JalaliDates.formatRelativePersianDate("1921-03-20", today))
+        assertEquals("۲۱۲۰-۰۳-۲۱ میلادی", JalaliDates.formatRelativePersianDate("2120-03-21", today))
+        assertEquals("۲۰۲۶-۰۲-۳۰", JalaliDates.formatRelativePersianDate("2026-02-30", today))
+        assertEquals("", JalaliDates.formatRelativePersianDate("", today))
+    }
+
+    @Test
+    fun yearAndSixMonthRangesHandleLeapEsfandAndBoundaries() {
+        assertEquals(JalaliMonth(1404, 12), JalaliDates.addMonths(JalaliMonth(1405, 1), -1))
+        assertEquals(JalaliMonth(1404, 12), JalaliDates.previousMonth(JalaliMonth(1405, 1)))
+        assertNull(JalaliDates.previousMonth(JalaliMonth(1300, 1)))
+        assertNull(JalaliDates.addMonths(JalaliMonth(1498, 12), 1))
+
+        assertEquals(
+            JalaliDateRange(LocalDate.of(2025, 2, 19), LocalDate.of(2025, 3, 20)),
+            JalaliDates.monthRange(JalaliMonth(1403, 12)),
+        )
+        assertEquals(
+            JalaliDateRange(LocalDate.of(2024, 3, 20), LocalDate.of(2025, 3, 20)),
+            JalaliDates.yearRange(1403),
+        )
+        assertEquals(
+            JalaliDateRange(LocalDate.of(2025, 3, 21), LocalDate.of(2026, 3, 20)),
+            JalaliDates.yearRange(1404),
+        )
+
+        val today = LocalDate.of(2026, 4, 5) // 1405/01/16
+        assertEquals(JalaliDates.yearRange(1405), JalaliDates.currentYearRange(today))
+        assertEquals(JalaliDates.yearRange(1404), JalaliDates.previousYearRange(today))
+        assertNull(JalaliDates.previousYearRange(LocalDate.of(1921, 4, 1)))
+
+        val mayDate = LocalDate.of(2026, 5, 5) // 1405/02/15
+        assertEquals(
+            JalaliDateRange(
+                JalaliDates.toLocalDate(1404, 9, 1)!!,
+                JalaliDates.toLocalDate(1405, 2, 31)!!,
+            ),
+            JalaliDates.lastSixMonthsRange(mayDate),
+        )
+        assertEquals(
+            JalaliDateRange(
+                JalaliDates.toLocalDate(1300, 1, 1)!!,
+                JalaliDates.toLocalDate(1300, 2, 31)!!,
+            ),
+            JalaliDates.lastSixMonthsRange(LocalDate.of(1921, 4, 25)),
+        )
+
+        for (outOfRange in listOf(LocalDate.of(1921, 3, 20), LocalDate.of(2120, 3, 21))) {
+            assertNull(JalaliDates.currentYearRange(outOfRange))
+            assertNull(JalaliDates.previousYearRange(outOfRange))
+            assertNull(JalaliDates.lastSixMonthsRange(outOfRange))
+        }
+    }
+
+    @Test
+    fun addMonthsReturnsNullOnExtremeDeltasWithoutIntOverflow() {
+        val extremeDeltas = listOf(
+            Int.MAX_VALUE,
+            Int.MAX_VALUE - 1,
+            Int.MIN_VALUE,
+            Int.MIN_VALUE + 1,
+            Int.MIN_VALUE + 16_860,
+        )
+        val testMonths = listOf(
+            JalaliMonth(1405, 1),
+            JalaliMonth(1300, 1),
+            JalaliMonth(1498, 12),
+        )
+        val testGregorianDates = listOf("2026-03-21", "1921-03-21", "2120-03-20")
+
+        for (delta in extremeDeltas) {
+            for (month in testMonths) {
+                assertNull("Expected null for $month + $delta", JalaliDates.addMonths(month, delta))
+            }
+            for (gregorian in testGregorianDates) {
+                assertNull("Expected null for $gregorian + $delta", JalaliDates.addMonths(gregorian, delta))
+            }
+        }
+
+        val fullSpanMinusOne = 199 * 12 - 1
+        val fullSpan = 199 * 12
+        assertEquals(JalaliMonth(1498, 12), JalaliDates.addMonths(JalaliMonth(1300, 1), fullSpanMinusOne))
+        assertNull(JalaliDates.addMonths(JalaliMonth(1300, 1), fullSpan))
+        assertEquals(JalaliMonth(1300, 1), JalaliDates.addMonths(JalaliMonth(1498, 12), -fullSpanMinusOne))
+        assertNull(JalaliDates.addMonths(JalaliMonth(1498, 12), -fullSpan))
+        assertEquals(JalaliDates.toLocalDate(1498, 12, 1)!!.toString(), JalaliDates.addMonths("1921-03-21", fullSpanMinusOne))
+        assertNull(JalaliDates.addMonths("1921-03-21", fullSpan))
+        assertEquals(JalaliDates.toLocalDate(1300, 1, 30)!!.toString(), JalaliDates.addMonths("2120-03-20", -fullSpanMinusOne))
+        assertNull(JalaliDates.addMonths("2120-03-20", -fullSpan))
+    }
+
     private class MutableClock(var now: Instant, var zoneId: ZoneId) : Clock() {
         var instantReads = 0
             private set
