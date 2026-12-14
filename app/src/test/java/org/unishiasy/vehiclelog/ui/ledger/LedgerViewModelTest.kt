@@ -225,7 +225,10 @@ class LedgerViewModelTest {
             ledgerRepo.create(UUID.randomUUID(), 1_000L, EntryInput(vehicleA.id, "repair", todayTehran.toString(), null), kilometers = 15_000L),
         )
         val singleState = withTimeout(5_000) {
-            vm.state.first { it.dashboard?.statistics?.distanceStats?.latestOdometerKm == 15_000L }
+            vm.state.first {
+                val stats = it.dashboard?.statistics
+                stats?.distanceStats?.latestOdometerKm == 15_000L && stats.costStats.unpricedEntryCount == 1
+            }
         }
         val singleStats = checkNotNull(singleState.dashboard?.statistics)
         assertNull(singleStats.distanceStats.totalTrackedDistanceKm)

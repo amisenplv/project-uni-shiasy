@@ -20,19 +20,51 @@ enum class ThemeMode {
     }
 }
 
+enum class ThemePalette {
+    GRAPHITE_MINT,
+    NAVY_SLATE,
+    AMBER_ASPHALT,
+    DYNAMIC;
+
+    companion object {
+        fun fromStorage(name: String?): ThemePalette = when (name?.uppercase()) {
+            "NAVY_SLATE" -> NAVY_SLATE
+            "AMBER_ASPHALT" -> AMBER_ASPHALT
+            "DYNAMIC" -> DYNAMIC
+            else -> GRAPHITE_MINT
+        }
+    }
+}
+
 class AppearancePreferences(context: Context) {
     private val prefs = context.getSharedPreferences("vehicle_log_appearance", Context.MODE_PRIVATE)
+    private val lock = Any()
     private val _themeMode = MutableStateFlow(
         ThemeMode.fromStorage(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name))
     )
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _themePalette = MutableStateFlow(
+        ThemePalette.fromStorage(prefs.getString(KEY_THEME_PALETTE, ThemePalette.GRAPHITE_MINT.name))
+    )
+    val themePalette: StateFlow<ThemePalette> = _themePalette.asStateFlow()
+
     fun setThemeMode(mode: ThemeMode) {
-        prefs.edit { putString(KEY_THEME_MODE, mode.name) }
-        _themeMode.value = mode
+        synchronized(lock) {
+            prefs.edit { putString(KEY_THEME_MODE, mode.name) }
+            _themeMode.value = mode
+        }
+    }
+
+    fun setThemePalette(palette: ThemePalette) {
+        synchronized(lock) {
+            prefs.edit { putString(KEY_THEME_PALETTE, palette.name) }
+            _themePalette.value = palette
+        }
     }
 
     companion object {
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_THEME_PALETTE = "theme_palette"
     }
 }

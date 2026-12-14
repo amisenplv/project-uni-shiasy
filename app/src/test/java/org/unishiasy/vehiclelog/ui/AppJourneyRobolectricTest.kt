@@ -437,7 +437,7 @@ class AppJourneyRobolectricTest {
         assertEquals(3_000_000L, entry.amountRials)
         assertEquals(null, entry.occurredAtMinute)
         assertEquals(null, entry.linkedOdometerKm)
-        assertEquals(null, entry.policyExpiresOn)
+        assertEquals(JalaliDates.addMonths(entry.occurredOn, 12), entry.policyExpiresOn)
         assertEquals("بیمهٔ نمونه", entry.policyInsurer)
         assertEquals("تمدید شد", entry.notes)
         compose.waitUntil(5_000) {
@@ -538,7 +538,7 @@ class AppJourneyRobolectricTest {
         compose.onNodeWithTag("dockTab:history").performClick()
         compose.onNodeWithTag("entryFab").performClick()
         compose.onNodeWithTag("selectorOption:fuel").performClick()
-        compose.onNodeWithTag("ledgerAmount").assertIsDisplayed()
+        compose.onNodeWithTag("ledgerAmount").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ledgerVolume").performTextReplacement("۲٫۵")
         compose.onNodeWithTag("fuelPrice:1500").performScrollTo().performClick()
 
@@ -582,18 +582,14 @@ class AppJourneyRobolectricTest {
         compose.onNodeWithTag("homeRemindersAction").performClick()
         compose.waitUntil(5_000) { reminderVm.state.value.list?.mileage == 12_000L }
 
-        compose.onNodeWithTag("remindersScreen").performScrollToNode(hasTestTag("reminderMileageType"))
-        compose.onNodeWithTag("remindersScreen").performTouchInput {
-            swipeUp(startY = height * 0.7f, endY = height * 0.35f)
-        }
-        compose.onNodeWithTag("reminderMileageType").performClick()
+        compose.onNodeWithTag("reminderFab").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("reminderMileageType").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("reminderMileageType").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText(context.getString(R.string.reminder_missing_mileage)).assertDoesNotExist()
-        compose.onNodeWithTag("remindersScreen").performScrollToNode(hasText("آخرین کارکرد ثبت‌شده", substring = true))
-        compose.onNodeWithTag("remindersScreen").performTouchInput {
-            swipeUp(startY = height * 0.7f, endY = height * 0.35f)
-        }
-        compose.onNodeWithText("آخرین کارکرد ثبت‌شده", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("آخرین کارکرد ثبت‌شده", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("reminderSheetClose").performClick()
+        compose.waitForIdle()
 
         compose.onNodeWithTag("remindersScreen").performScrollToNode(hasTestTag("reminderCancel:$reminderId"))
         compose.onNodeWithTag("reminderCancel:$reminderId").performClick()
@@ -607,6 +603,9 @@ class AppJourneyRobolectricTest {
         compose.waitForIdle()
         compose.onNodeWithTag("reminderConfirmCancel").performClick()
         compose.waitUntil(5_000) { reminderVm.state.value.list?.rows?.singleOrNull()?.state == "canceled" }
+        compose.onNodeWithTag("remindersScreen").performScrollToNode(hasTestTag("remindersClosedToggle"))
+        compose.onNodeWithTag("remindersClosedToggle").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("remindersScreen").performScrollToNode(hasTestTag("reminder:$reminderId"))
         compose.onNodeWithText(context.getString(R.string.reminder_status_canceled)).assertIsDisplayed()
         compose.onNodeWithTag("remindersScreen").performScrollToNode(hasText(context.getString(R.string.reminder_canceled)))
@@ -871,20 +870,28 @@ class AppJourneyRobolectricTest {
 
         fun openCreateForm(dueCount: Int) {
             awaitState("$dueCount due reminders") { reminderVm.state.value.list?.due?.size == dueCount }
-            compose.onNodeWithTag("reminderFab").performClick()
+            if (compose.onAllNodesWithTag("reminderFormSheet").fetchSemanticsNodes().isEmpty()) {
+                awaitTag("reminderFab")
+                compose.onNodeWithTag("reminderFab").performClick()
+            }
             awaitTag("reminderTitle")
+            compose.waitUntil(5_000) {
+                try {
+                    compose.onNodeWithTag("reminderTitle").assertIsFocused()
+                    true
+                } catch (_: AssertionError) {
+                    false
+                }
+            }
             compose.onNodeWithTag("reminderTitle").assertIsDisplayed().assertIsFocused()
         }
 
         fun enterReminderField(tag: String, value: String) {
-            scrollToReminderTag(tag)
-            compose.onNodeWithTag(tag).performTextReplacement(value)
+            compose.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)
         }
 
         fun saveReminder() {
-            scrollToReminderTag("reminderSave")
-            compose.onNodeWithTag("remindersScreen").performTouchInput { swipeUp() }
-            compose.onNodeWithTag("reminderSave").performClick()
+            compose.onNodeWithTag("reminderSave").performScrollTo().performClick()
         }
 
         val total = "۱٬۰۰۰٬۰۰۰ تومان"
@@ -940,7 +947,7 @@ class AppJourneyRobolectricTest {
 
             openCreateForm(dueCount = 0)
             enterReminderField("reminderTitle", dueTitle)
-            scrollToReminderTag("reminderMileageType")
+            compose.onNodeWithTag("reminderMileageType").performScrollTo()
             compose.onNodeWithTag("reminderMileageType").performClick()
             enterReminderField("reminderMileage", "۵۶۰۰۰")
             saveReminder()
@@ -976,6 +983,9 @@ class AppJourneyRobolectricTest {
                 list?.due?.isEmpty() == true && list.rows.any { it.id == dueReminder.id && it.state == "completed" }
             }
             compose.onNodeWithTag("reminderDueSection").assertDoesNotExist()
+            compose.onNodeWithTag("remindersScreen").performScrollToNode(hasTestTag("remindersClosedToggle"))
+            compose.onNodeWithTag("remindersClosedToggle").performClick()
+            compose.waitForIdle()
             compose.onNodeWithTag("remindersScreen").performScrollToNode(hasText(context.getString(R.string.reminder_status_completed)))
             compose.onNodeWithText(context.getString(R.string.reminder_status_completed)).assertIsDisplayed()
             compose.activity.runOnUiThread { reminderVm.back() }

@@ -1,10 +1,16 @@
 package org.unishiasy.vehiclelog.ui.theme
 
+import android.content.Context
+import android.os.Build
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import org.unishiasy.vehiclelog.ui.settings.ThemePalette
 
 /** Shared brand colors for the Farmoon Material and semantic themes. */
 private object VehicleLogColors {
@@ -286,3 +292,194 @@ internal val VehicleLogDarkColorScheme = darkColorScheme(
     onTertiaryFixed = VehicleLogColors.OnInformation,
     onTertiaryFixedVariant = VehicleLogColors.OnTertiaryFixedVariant,
 )
+
+// Navy Slate Palette (inspired by classic automotive telemetry)
+internal val NavySlateLightColorScheme = VehicleLogLightColorScheme.copy(
+    primary = Color(0xFF1D4ED8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDBEAFE),
+    onPrimaryContainer = Color(0xFF0F275E),
+    secondary = Color(0xFF475569),
+    secondaryContainer = Color(0xFFE2E8F0),
+    onSecondaryContainer = Color(0xFF1E293B),
+    background = Color(0xFFF4F6FA),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFE2E8F0),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0xFF64748B),
+    outlineVariant = Color(0xFFCBD5E1),
+    surfaceTint = Color(0xFF1D4ED8),
+    surfaceContainerLow = Color(0xFFF8FAFC),
+    surfaceContainer = Color(0xFFEDF2F7),
+    surfaceContainerHigh = Color(0xFFE2E8F0),
+    surfaceContainerHighest = Color(0xFFD5DFEA),
+    inversePrimary = Color(0xFF8AB4F8),
+)
+
+internal val NavySlateDarkColorScheme = VehicleLogDarkColorScheme.copy(
+    primary = Color(0xFF8AB4F8),
+    onPrimary = Color(0xFF0A1E44),
+    primaryContainer = Color(0xFF1E3A6E),
+    onPrimaryContainer = Color(0xFFEAF0FF),
+    secondary = Color(0xFF94A3B8),
+    secondaryContainer = Color(0xFF283548),
+    onSecondaryContainer = Color(0xFFE2E8F0),
+    background = Color(0xFF0F131A),
+    onBackground = Color(0xFFECF1F8),
+    surface = Color(0xFF171E29),
+    onSurface = Color(0xFFECF1F8),
+    surfaceVariant = Color(0xFF212B3B),
+    onSurfaceVariant = Color(0xFF9FB0C7),
+    outline = Color(0xFF7B8BA3),
+    outlineVariant = Color(0xFF313E52),
+    surfaceTint = Color(0xFF8AB4F8),
+    surfaceContainerLowest = Color(0xFF0B0E14),
+    surfaceContainerLow = Color(0xFF131922),
+    surfaceContainer = Color(0xFF171E29),
+    surfaceContainerHigh = Color(0xFF212B3B),
+    surfaceContainerHighest = Color(0xFF2B374B),
+    surfaceBright = Color(0xFF334155),
+    surfaceDim = Color(0xFF0F131A),
+    inversePrimary = Color(0xFF1D4ED8),
+)
+
+internal val NavySlateLightSemanticColors = VehicleLogLightSemanticColors.copy(
+    canvas = Color(0xFFF4F6FA),
+    ink = Color(0xFF0F172A),
+    mutedInk = Color(0xFF475569),
+    action = Color(0xFF1D4ED8),
+    wash = Color(0xFFE2E8F0),
+    rule = Color(0xFFCBD5E1),
+    controlOutline = Color(0xFF64748B),
+    urgencyNormal = Color(0xFF1D4ED8),
+)
+
+internal val NavySlateDarkSemanticColors = VehicleLogDarkSemanticColors.copy(
+    canvas = Color(0xFF0F131A),
+    surface = Color(0xFF171E29),
+    ink = Color(0xFFECF1F8),
+    mutedInk = Color(0xFF9FB0C7),
+    action = Color(0xFF8AB4F8),
+    onAction = Color(0xFF0A1E44),
+    wash = Color(0xFF212B3B),
+    rule = Color(0xFF313E52),
+    controlOutline = Color(0xFF7B8BA3),
+    focus = Color(0xFF8AB4F8),
+    urgencyNormal = Color(0xFF8AB4F8),
+)
+
+// Amber Asphalt Palette (warm automotive gauge aesthetic)
+internal val AmberAsphaltLightColorScheme = VehicleLogLightColorScheme.copy(
+    primary = Color(0xFF9A3412),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFEDD5),
+    onPrimaryContainer = Color(0xFF431407),
+    secondary = Color(0xFF57534E),
+    secondaryContainer = Color(0xFFE7E5E4),
+    onSecondaryContainer = Color(0xFF292524),
+    background = Color(0xFFF8F6F3),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFE7E2DC),
+    onSurfaceVariant = Color(0xFF57534E),
+    outline = Color(0xFF78716C),
+    outlineVariant = Color(0xFFD6D3CE),
+    surfaceTint = Color(0xFF9A3412),
+    surfaceContainerLow = Color(0xFFFAF8F5),
+    surfaceContainer = Color(0xFFF1ECE6),
+    surfaceContainerHigh = Color(0xFFEAE3DB),
+    surfaceContainerHighest = Color(0xFFE0D7CD),
+    inversePrimary = Color(0xFFFDBA74),
+)
+
+internal val AmberAsphaltDarkColorScheme = VehicleLogDarkColorScheme.copy(
+    primary = Color(0xFFFDBA74),
+    onPrimary = Color(0xFF381604),
+    primaryContainer = Color(0xFF5C280E),
+    onPrimaryContainer = Color(0xFFFFEDD5),
+    secondary = Color(0xFFA8A29E),
+    secondaryContainer = Color(0xFF35302C),
+    onSecondaryContainer = Color(0xFFE7E5E4),
+    background = Color(0xFF141210),
+    onBackground = Color(0xFFF5F1EC),
+    surface = Color(0xFF1E1B18),
+    onSurface = Color(0xFFF5F1EC),
+    surfaceVariant = Color(0xFF2B2622),
+    onSurfaceVariant = Color(0xFFB5ADA5),
+    outline = Color(0xFF8A827A),
+    outlineVariant = Color(0xFF443C36),
+    surfaceTint = Color(0xFFFDBA74),
+    surfaceContainerLowest = Color(0xFF0E0D0B),
+    surfaceContainerLow = Color(0xFF191614),
+    surfaceContainer = Color(0xFF1E1B18),
+    surfaceContainerHigh = Color(0xFF2B2622),
+    surfaceContainerHighest = Color(0xFF36302A),
+    surfaceBright = Color(0xFF3F3832),
+    surfaceDim = Color(0xFF141210),
+    inversePrimary = Color(0xFF9A3412),
+)
+
+internal val AmberAsphaltLightSemanticColors = VehicleLogLightSemanticColors.copy(
+    canvas = Color(0xFFF8F6F3),
+    ink = Color(0xFF1C1917),
+    mutedInk = Color(0xFF57534E),
+    action = Color(0xFF9A3412),
+    wash = Color(0xFFEAE3DB),
+    rule = Color(0xFFD6D3CE),
+    controlOutline = Color(0xFF78716C),
+    urgencyNormal = Color(0xFF9A3412),
+)
+
+internal val AmberAsphaltDarkSemanticColors = VehicleLogDarkSemanticColors.copy(
+    canvas = Color(0xFF141210),
+    surface = Color(0xFF1E1B18),
+    ink = Color(0xFFF5F1EC),
+    mutedInk = Color(0xFFB5ADA5),
+    action = Color(0xFFFDBA74),
+    onAction = Color(0xFF381604),
+    wash = Color(0xFF2B2622),
+    rule = Color(0xFF443C36),
+    controlOutline = Color(0xFF8A827A),
+    focus = Color(0xFFFDBA74),
+    urgencyNormal = Color(0xFFFDBA74),
+)
+
+internal fun resolveColorScheme(
+    palette: ThemePalette,
+    darkTheme: Boolean,
+    context: Context? = null,
+): ColorScheme = when (palette) {
+    ThemePalette.GRAPHITE_MINT -> if (darkTheme) VehicleLogDarkColorScheme else VehicleLogLightColorScheme
+    ThemePalette.NAVY_SLATE -> if (darkTheme) NavySlateDarkColorScheme else NavySlateLightColorScheme
+    ThemePalette.AMBER_ASPHALT -> if (darkTheme) AmberAsphaltDarkColorScheme else AmberAsphaltLightColorScheme
+    ThemePalette.DYNAMIC -> if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        if (darkTheme) VehicleLogDarkColorScheme else VehicleLogLightColorScheme
+    }
+}
+
+internal fun resolveSemanticColors(
+    palette: ThemePalette,
+    darkTheme: Boolean,
+    colorScheme: ColorScheme,
+): VehicleLogSemanticColors = when (palette) {
+    ThemePalette.GRAPHITE_MINT -> if (darkTheme) VehicleLogDarkSemanticColors else VehicleLogLightSemanticColors
+    ThemePalette.NAVY_SLATE -> if (darkTheme) NavySlateDarkSemanticColors else NavySlateLightSemanticColors
+    ThemePalette.AMBER_ASPHALT -> if (darkTheme) AmberAsphaltDarkSemanticColors else AmberAsphaltLightSemanticColors
+    ThemePalette.DYNAMIC -> {
+        val base = if (darkTheme) VehicleLogDarkSemanticColors else VehicleLogLightSemanticColors
+        base.copy(
+            canvas = colorScheme.background,
+            surface = colorScheme.surface,
+            ink = colorScheme.onSurface,
+            mutedInk = colorScheme.onSurfaceVariant,
+            action = colorScheme.primary,
+            onAction = colorScheme.onPrimary,
+            wash = colorScheme.surfaceVariant,
+            rule = colorScheme.outlineVariant,
+            controlOutline = colorScheme.outline,
+            focus = colorScheme.primary,
+            urgencyNormal = colorScheme.primary,
+        )
+    }
+}

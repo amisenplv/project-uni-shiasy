@@ -451,6 +451,7 @@ internal class LedgerViewModel(
         it.copy(
             category = category,
             createServiceReminder = it.createServiceReminder && category.supportsServiceReminder,
+            policyExpiry = if (category == EntryCategory.Insurance) autoPolicyExpiryJalali(it.date) else it.policyExpiry,
         )
     }
 
@@ -478,7 +479,11 @@ internal class LedgerViewModel(
         when (field) {
             EntryField.Category -> it
             EntryField.Amount -> it.copy(amount = value)
-            EntryField.Date -> it.copy(date = value)
+            EntryField.Date -> if (it.category == EntryCategory.Insurance) {
+                it.copy(date = value, policyExpiry = autoPolicyExpiryJalali(value))
+            } else {
+                it.copy(date = value)
+            }
             EntryField.Volume -> it.copy(volume = value)
             EntryField.UnitPrice -> it.copy(customFuelPrice = value)
             EntryField.Mileage -> it.copy(mileage = value)

@@ -25,20 +25,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
@@ -100,8 +105,10 @@ import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
 import org.unishiasy.vehiclelog.ui.components.JalaliDatePickerDialog
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
+import org.unishiasy.vehiclelog.ui.theme.SheetShape
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RemindersScreen(
     vehicle: VehicleEntity,
@@ -113,9 +120,6 @@ internal fun RemindersScreen(
     onNewReminder: () -> Unit = {},
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
-    val showReminderFab = !state.draft.editing && !state.writing &&
-        state.draft.title.isBlank() && state.draft.date.isBlank() && state.draft.mileage.isBlank() &&
-        WindowInsets.ime.getBottom(LocalDensity.current) == 0
     val list = state.list.takeIf { state.observedVehicleId == vehicle.id }
     val dueReminders = list?.due.orEmpty()
     val dueIds = dueReminders.mapTo(hashSetOf()) { it.id }
@@ -123,27 +127,28 @@ internal fun RemindersScreen(
     val closedReminders = list?.rows.orEmpty().filter { it.state != ReminderState.Active.key }
     val completedReminder = state.lastCompletedForRecurring
     val completionKey = completedReminder?.let { "completion:${it.id}" }
-    val formIndex = 1 + dueReminders.size + upcomingReminders.size +
-        (if (dueReminders.isEmpty()) 0 else 1) + (if (upcomingReminders.isEmpty()) 0 else 1) +
-        (if (completedReminder == null) 0 else 1)
     val listState = rememberLazyListState()
     val titleFocusRequester = remember { FocusRequester() }
     var pendingCancelId by rememberSaveable { mutableStateOf<String?>(null) }
     var handledCreateRequest by remember { mutableIntStateOf(newReminderRequestCount) }
-    var formScrollRequest by remember { mutableStateOf(false) }
+    var showReminderSheet by rememberSaveable { mutableStateOf(false) }
+    var showClosedReminders by rememberSaveable { mutableStateOf(false) }
+    val showReminderFab = !showReminderSheet && !state.writing
 
     LaunchedEffect(newReminderRequestCount) {
         if (newReminderRequestCount != handledCreateRequest) {
             handledCreateRequest = newReminderRequestCount
-            formScrollRequest = true
+            showReminderSheet = true
         }
     }
 
-    LaunchedEffect(formScrollRequest, formIndex) {
-        if (formScrollRequest) {
-            listState.animateScrollToItem(formIndex)
-            titleFocusRequester.requestFocus()
-            formScrollRequest = false
+    LaunchedEffect(state.draft.editing) {
+        if (state.draft.editing) showReminderSheet = true
+    }
+
+    LaunchedEffect(state.writing, state.message) {
+        if (!state.writing && (state.message == ReminderMessage.Created || state.message == ReminderMessage.Updated)) {
+            showReminderSheet = false
         }
     }
 
@@ -170,7 +175,7 @@ internal fun RemindersScreen(
             viewModel = viewModel,
             onEdit = {
                 viewModel.startEditing(reminder)
-                formScrollRequest = true
+                showReminderSheet = true
             },
             onRequestCancel = { pendingCancelId = reminder.id },
         )
@@ -217,6 +222,55 @@ internal fun RemindersScreen(
         }
     }
 
+    if (showReminderSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = {
+                if (!state.writing) {
+                    showReminderSheet = false
+                    if (state.draft.editing) viewModel.cancelEditing()
+                }
+            },
+            sheetState = sheetState,
+            shape = SheetShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.testTag("reminderFormSheet"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    HeaderCloseButton(
+                        onClose = {
+                            showReminderSheet = false
+                            if (state.draft.editing) viewModel.cancelEditing()
+                        },
+                        modifier = Modifier.testTag("reminderSheetClose"),
+                        enabled = !state.writing,
+                    )
+                }
+                ReminderForm(
+                    state = state,
+                    viewModel = viewModel,
+                    currentMileage = list?.mileage,
+                    mileageKnownMissing = list != null && list.mileage == null,
+                    titleFocusRequester = titleFocusRequester,
+                )
+                LaunchedEffect(Unit) {
+                    titleFocusRequester.requestFocus()
+                }
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -244,8 +298,9 @@ internal fun RemindersScreen(
                 LedgerFab(
                     labelRes = R.string.dock_new_reminder,
                     onClick = {
+                        if (state.draft.editing) viewModel.cancelEditing()
                         onNewReminder()
-                        formScrollRequest = true
+                        showReminderSheet = true
                     },
                     modifier = Modifier.testTag("reminderFab"),
                 )
@@ -300,7 +355,7 @@ internal fun RemindersScreen(
                         completedTitle = completedReminder.title,
                         onScheduleNext = {
                             viewModel.prepareRecurringNext(completedReminder)
-                            formScrollRequest = true
+                            showReminderSheet = true
                         },
                         onDismiss = viewModel::dismissRecurringPrompt,
                         modifier = Modifier.animateItem(
@@ -323,19 +378,10 @@ internal fun RemindersScreen(
                 }
             }
 
-            // Notification options slot
-            item {
-                notificationOptions()
-            }
-
-            item(key = "reminder-form") {
-                ReminderForm(
-                    state = state,
-                    viewModel = viewModel,
-                    currentMileage = list?.mileage,
-                    mileageKnownMissing = list != null && list.mileage == null,
-                    titleFocusRequester = titleFocusRequester,
-                )
+            if (state.actionId == null && !showReminderSheet) {
+                state.message?.let { message ->
+                    item(key = "reminder-feedback") { ReminderFeedback(message) }
+                }
             }
 
             // Reminders list status
@@ -400,9 +446,43 @@ internal fun RemindersScreen(
                         }
                     }
                 }
-                else -> items(closedReminders, key = { it.id }) { reminder ->
-                    reminderContent(reminder, false, Modifier)
+                closedReminders.isNotEmpty() -> {
+                    item(key = "closed-toggle") {
+                        OutlinedButton(
+                            onClick = { showClosedReminders = !showClosedReminders },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("remindersClosedToggle"),
+                            shape = VehicleLogShapes.medium,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.reminders_closed_section,
+                                    closedReminders.size.toString().withPersianDigits(),
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                painter = painterResource(
+                                    if (showClosedReminders) R.drawable.ic_close else R.drawable.ic_expand_more,
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    if (showClosedReminders) {
+                        items(closedReminders, key = { it.id }) { reminder ->
+                            reminderContent(reminder, false, Modifier)
+                        }
+                    }
                 }
+            }
+
+            // Notification options placed cleanly at the bottom
+            item(key = "notification-options") {
+                notificationOptions()
             }
         }
     }
@@ -469,6 +549,12 @@ private fun ReminderForm(
                     .focusRequester(titleFocusRequester)
                     .testTag("reminderTitle"),
                 label = { Text(stringResource(R.string.reminder_title_label)) },
+                placeholder = {
+                    Text(
+                        stringResource(R.string.reminder_placeholder_title),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    )
+                },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.ContentOrRtl),
                 singleLine = true,
                 shape = VehicleLogShapes.medium,
@@ -564,6 +650,12 @@ private fun ReminderForm(
                 },
                 modifier = Modifier.fillMaxWidth().testTag(if (dateBased) "reminderDate" else "reminderMileage"),
                 label = { Text(stringResource(if (dateBased) R.string.reminder_date_label else R.string.reminder_mileage_label)) },
+                placeholder = {
+                    Text(
+                        stringResource(if (dateBased) R.string.reminder_placeholder_date else R.string.reminder_placeholder_mileage),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    )
+                },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
                 visualTransformation = PersianNumericTransformation,
                 singleLine = true,

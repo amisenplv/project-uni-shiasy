@@ -4,7 +4,9 @@ import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,6 +33,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import android.os.Build
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +85,8 @@ import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.withPersianDigits
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
+import androidx.compose.material3.Icon
+import org.unishiasy.vehiclelog.ui.theme.resolveColorScheme
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
@@ -94,6 +104,7 @@ internal fun BackupSettingsScreen(
     val semanticColors = LocalVehicleLogSemanticColors.current
     val prefs = appearancePreferences ?: remember { AppearancePreferences(context) }
     val currentThemeMode by prefs.themeMode.collectAsState()
+    val currentThemePalette by prefs.themePalette.collectAsState()
     val backupMeta = backupPreferences ?: remember { BackupPreferences(context) }
     val lastExportEpochMillis by backupMeta.lastExportEpochMillis.collectAsState()
     val reminderPrefs = reminderPreferences ?: remember { ReminderPreferences(context) }
@@ -142,11 +153,11 @@ internal fun BackupSettingsScreen(
 
             // Section 1: Appearance (ظاهر)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_appearance),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                SettingsSectionHeader(
+                    titleRes = R.string.settings_appearance,
+                    iconRes = R.drawable.ic_home,
+                    badgeColor = semanticColors.wash,
+                    iconColor = MaterialTheme.colorScheme.primary,
                 )
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -184,17 +195,92 @@ internal fun BackupSettingsScreen(
                                 )
                             }
                         }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            text = stringResource(R.string.settings_appearance_palette),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val palettes = remember {
+                            buildList {
+                                add(ThemePalette.GRAPHITE_MINT to R.string.settings_palette_graphite_mint)
+                                add(ThemePalette.NAVY_SLATE to R.string.settings_palette_navy_slate)
+                                add(ThemePalette.AMBER_ASPHALT to R.string.settings_palette_amber_asphalt)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    add(ThemePalette.DYNAMIC to R.string.settings_palette_dynamic)
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for ((palette, labelRes) in palettes) {
+                                val selected = currentThemePalette == palette
+                                val previewScheme = resolveColorScheme(palette, darkTheme = false, context = context)
+                                val label = stringResource(labelRes)
+                                Column(
+                                    modifier = Modifier
+                                        .clip(VehicleLogShapes.medium)
+                                        .border(
+                                            width = if (selected) 2.dp else 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                            shape = VehicleLogShapes.medium,
+                                        )
+                                        .background(
+                                            if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                                        )
+                                        .clickable(role = Role.RadioButton) { prefs.setThemePalette(palette) }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("themePalette:${palette.name}"),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(previewScheme.primary),
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(previewScheme.primaryContainer),
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(previewScheme.tertiary),
+                                        )
+                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             // Section 2: Notifications (اعلان‌ها)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_notifications),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                SettingsSectionHeader(
+                    titleRes = R.string.settings_notifications,
+                    iconRes = R.drawable.ic_bell,
+                    badgeColor = semanticColors.warningSurface,
+                    iconColor = semanticColors.onWarning,
                 )
                 notificationOptions()
                 Text(
@@ -207,11 +293,11 @@ internal fun BackupSettingsScreen(
 
             // Section 2.5: Reminders & Early-Warning Thresholds
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_reminders_section),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                SettingsSectionHeader(
+                    titleRes = R.string.settings_reminders_section,
+                    iconRes = R.drawable.ic_clock,
+                    badgeColor = semanticColors.wash,
+                    iconColor = MaterialTheme.colorScheme.primary,
                 )
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -340,11 +426,11 @@ internal fun BackupSettingsScreen(
 
             // Section 3: Data & Manual Backup (داده‌ها و پشتیبان‌گیری دستی)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_data),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                SettingsSectionHeader(
+                    titleRes = R.string.settings_data,
+                    iconRes = R.drawable.ic_export,
+                    badgeColor = semanticColors.successSurface,
+                    iconColor = semanticColors.onSuccess,
                 )
 
                 // Plaintext warning card
@@ -724,4 +810,38 @@ private fun outcomeMessage(outcome: BackupOutcome): Int = when (outcome) {
     BackupOutcome.InvalidData -> R.string.backup_invalid
     BackupOutcome.FileUnavailable -> R.string.backup_file_unavailable
     BackupOutcome.StorageFailure -> R.string.backup_storage_failure
+}
+
+@Composable
+private fun SettingsSectionHeader(
+    @StringRes titleRes: Int,
+    @DrawableRes iconRes: Int,
+    badgeColor: Color,
+    iconColor: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(badgeColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = stringResource(titleRes),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }

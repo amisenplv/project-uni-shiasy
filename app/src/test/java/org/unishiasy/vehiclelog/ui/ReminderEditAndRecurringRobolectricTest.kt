@@ -188,7 +188,6 @@ class ReminderEditAndRecurringRobolectricTest {
         compose.onNodeWithTag("reminderTitle").performTextReplacement("تعویض روغن موتور")
         compose.onNodeWithTag("reminderMileage").performTextReplacement("۱۶۰۰۰")
         compose.onNodeWithTag("reminderSave").performScrollTo()
-        compose.onNodeWithTag("remindersScreen").performTouchInput { swipeUp() }
         compose.onNodeWithTag("reminderSave").performClick()
 
         compose.waitUntil(5_000) {
@@ -264,7 +263,6 @@ class ReminderEditAndRecurringRobolectricTest {
         compose.onNodeWithTag("reminderTitle").performScrollTo().performTextReplacement("سرویس دوره‌ای")
         compose.onNodeWithTag("reminderDate").performScrollTo().performTextReplacement("۱۴۰۵/۰۲/۰۱")
         compose.onNodeWithTag("reminderSave").performScrollTo()
-        compose.onNodeWithTag("remindersScreen").performTouchInput { swipeUp() }
         compose.onNodeWithTag("reminderSave").performClick()
 
         compose.waitUntil(5_000) {

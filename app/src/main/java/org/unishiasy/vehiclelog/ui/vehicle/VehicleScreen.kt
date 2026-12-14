@@ -9,7 +9,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.StringRes
 import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -304,51 +306,93 @@ private fun VehicleList(
         else -> {
             if (!state.managingList) SectionHeading(R.string.vehicle_list_title)
             for (vehicle in vehicles) {
-                OutlinedButton(
+                val photoBitmap = rememberVehiclePhoto(vehicle.photoUri, maxDimension = 768)
+                OutlinedCard(
                     onClick = { viewModel.editVehicle(vehicle) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("vehicleCard:${vehicle.id}"),
+                    shape = VehicleLogShapes.large,
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            vehicle.displayLabel,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                textDirection = TextDirection.ContentOrRtl,
-                            ),
-                        )
-                        VehiclePhoto(vehicle.photoUri)
-                        vehicle.tankCapacityMl?.let { capacity ->
-                            val liters = java.math.BigDecimal.valueOf(capacity, 3)
-                                .stripTrailingZeros().toPlainString().replace('.', '٫').withPersianDigits()
-                            Text(stringResource(R.string.vehicle_tank_capacity_summary, liters))
+                    Column(Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(112.dp)
+                                .background(semanticColors.wash),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (photoBitmap != null) {
+                                Image(
+                                    bitmap = photoBitmap,
+                                    contentDescription = stringResource(R.string.vehicle_photo),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_car),
+                                    contentDescription = null,
+                                    tint = semanticColors.action,
+                                    modifier = Modifier.size(40.dp),
+                                )
+                            }
                         }
-                        val calendar = when (vehicle.productionYearCalendar) {
-                            "solar_hijri" -> R.string.vehicle_solar_hijri
-                            "gregorian" -> R.string.vehicle_gregorian
-                            else -> null
-                        }
-                        if (vehicle.productionYear != null && calendar != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             Text(
-                                stringResource(
-                                    R.string.vehicle_year_summary,
-                                    vehicle.productionYear.toPersianYear(),
-                                    stringResource(calendar),
+                                text = vehicle.displayLabel,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    textDirection = TextDirection.ContentOrRtl,
                                 ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
+                            val calendar = when (vehicle.productionYearCalendar) {
+                                "solar_hijri" -> R.string.vehicle_solar_hijri
+                                "gregorian" -> R.string.vehicle_gregorian
+                                else -> null
+                            }
+                            if (vehicle.productionYear != null && calendar != null) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.vehicle_year_summary,
+                                        vehicle.productionYear.toPersianYear(),
+                                        stringResource(calendar),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            vehicle.tankCapacityMl?.let { capacity ->
+                                val liters = java.math.BigDecimal.valueOf(capacity, 3)
+                                    .stripTrailingZeros().toPlainString().replace('.', '٫').withPersianDigits()
+                                Text(
+                                    text = stringResource(R.string.vehicle_tank_capacity_summary, liters),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (openLedger != null) {
+                                TextButton(
+                                    onClick = { openLedger(vehicle) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.ledger_open, "\u2068${vehicle.displayLabel}\u2069"),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
-                if (openLedger != null) {
-                    TextButton(
-                        onClick = { openLedger(vehicle) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.ledger_open, "\u2068${vehicle.displayLabel}\u2069"),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
             }

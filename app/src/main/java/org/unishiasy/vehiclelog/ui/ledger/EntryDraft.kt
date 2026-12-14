@@ -36,6 +36,12 @@ internal enum class FuelPrice(val rialsPerLiter: Long?) {
     Custom(null),
 }
 
+internal fun autoPolicyExpiryJalali(issuedDateJalali: String): String {
+    val gregorian = JalaliDates.parseJalali(issuedDateJalali) ?: return ""
+    val plusOneYear = JalaliDates.addMonths(gregorian, 12) ?: return ""
+    return JalaliDates.formatJalaliInput(plusOneYear).orEmpty()
+}
+
 internal enum class EntryField { Category, Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time, PolicyType, PolicyExpiry, PolicyInsurer, ServiceReminder }
 
 internal const val DEFAULT_SERVICE_INTERVAL_KM = 5_000L
@@ -96,9 +102,11 @@ internal data class EntryDraft(
         fun create(vehicleId: String, clock: Clock): EntryDraft {
             val instant = clock.instant()
             val date = JalaliDates.captureDefaultDate(Clock.fixed(instant, ZoneOffset.UTC))
+            val jalaliDate = JalaliDates.formatJalaliInput(date.toString()).orEmpty()
             return EntryDraft(
                 vehicleId, UUID.randomUUID(), instant.toEpochMilli(),
-                date = JalaliDates.formatJalaliInput(date.toString()).orEmpty(),
+                date = jalaliDate,
+                policyExpiry = autoPolicyExpiryJalali(jalaliDate),
             )
         }
 

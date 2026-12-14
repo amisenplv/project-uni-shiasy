@@ -166,8 +166,7 @@ class Tier4RealWorldScenariosE2eTest : E2eTestHarness() {
         clickTag("reminderComplete:${created.id}")
         waitForTag("reminderRecurringBanner").assertIsDisplayed()
         clickTag("reminderRecurringNext")
-        scrollListToTag("remindersScreen", "reminderSave")
-        clickTag("reminderSave")
+        scrollAndClickTag("reminderSave")
 
         waitUntilCondition {
             runBlocking { container.reminderRepository.observeForVehicle(vehicle.id).first().count { it.state == "active" } == 1 }

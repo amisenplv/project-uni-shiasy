@@ -32,6 +32,8 @@ import org.unishiasy.vehiclelog.ui.theme.VehicleLogDarkColorScheme
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogLightColorScheme
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.settings.ThemeMode
+import org.unishiasy.vehiclelog.ui.settings.ThemePalette
+import org.unishiasy.vehiclelog.ui.theme.resolveColorScheme
 import org.unishiasy.vehiclelog.ui.ledger.LedgerHost
 import org.unishiasy.vehiclelog.ui.ledger.LedgerViewModel
 import org.unishiasy.vehiclelog.ui.tools.ReportsExportViewModel
@@ -138,15 +140,16 @@ class MainActivity : ComponentActivity() {
             ThemeMode.LIGHT -> false
             ThemeMode.DARK -> true
         }
+        var appliedPalette = container.appearancePreferences.themePalette.value
         val initialDarkTheme = appliedDarkTheme
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { initialDarkTheme },
             navigationBarStyle = SystemBarStyle.auto(
-                VehicleLogLightColorScheme.background.toArgb(),
-                VehicleLogDarkColorScheme.background.toArgb(),
+                resolveColorScheme(appliedPalette, false, this).background.toArgb(),
+                resolveColorScheme(appliedPalette, true, this).background.toArgb(),
             ) { initialDarkTheme },
         )
-        applyWindowTheme(initialDarkTheme)
+        applyWindowTheme(initialDarkTheme, appliedPalette)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val vehicles = vehicleViewModel
         val ledger = ledgerViewModel
@@ -157,19 +160,21 @@ class MainActivity : ComponentActivity() {
         val reportsExport = reportsExportViewModel
         setContent {
             val themeMode by container.appearancePreferences.themeMode.collectAsState()
+            val themePalette by container.appearancePreferences.themePalette.collectAsState()
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
             SideEffect {
-                if (appliedDarkTheme != darkTheme) {
-                    applyWindowTheme(darkTheme)
+                if (appliedDarkTheme != darkTheme || appliedPalette != themePalette) {
+                    applyWindowTheme(darkTheme, themePalette)
                     appliedDarkTheme = darkTheme
+                    appliedPalette = themePalette
                 }
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                VehicleLogTheme(darkTheme = darkTheme) {
+                VehicleLogTheme(themePalette = themePalette, darkTheme = darkTheme) {
                     LedgerHost(
                         vehicles = vehicles,
                         ledger = ledger,
@@ -189,8 +194,8 @@ class MainActivity : ComponentActivity() {
         }
     }
     @Suppress("DEPRECATION")
-    private fun applyWindowTheme(darkTheme: Boolean) {
-        val scheme = if (darkTheme) VehicleLogDarkColorScheme else VehicleLogLightColorScheme
+    private fun applyWindowTheme(darkTheme: Boolean, themePalette: ThemePalette) {
+        val scheme = resolveColorScheme(themePalette, darkTheme, this)
         val canvas = scheme.background.toArgb()
         window.setBackgroundDrawable(ColorDrawable(canvas))
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) window.navigationBarColor = canvas

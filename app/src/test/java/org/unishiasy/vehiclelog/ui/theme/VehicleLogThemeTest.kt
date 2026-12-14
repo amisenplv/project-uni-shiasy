@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.unishiasy.vehiclelog.ui.settings.ThemePalette
 
 class VehicleLogThemeTest {
 
@@ -100,6 +101,24 @@ class VehicleLogThemeTest {
             assertContrast("urgencyDue on wash", semantic.urgencyDue, semantic.wash, 3.0)
             assertContrast("urgencyDue on dueSurface", semantic.urgencyDue, semantic.dueSurface, 3.0)
             assertContrast("urgencyApproaching on warningSurface", semantic.urgencyApproaching, semantic.warningSurface, 3.0)
+        }
+    }
+
+    @Test
+    fun allStaticPalettesMeetWcagAaContrastInLightAndDark() {
+        for (palette in listOf(ThemePalette.GRAPHITE_MINT, ThemePalette.NAVY_SLATE, ThemePalette.AMBER_ASPHALT)) {
+            assertEquals(palette, ThemePalette.fromStorage(palette.name))
+            for (dark in listOf(false, true)) {
+                val scheme = resolveColorScheme(palette, darkTheme = dark)
+                val semantic = resolveSemanticColors(palette, darkTheme = dark, colorScheme = scheme)
+                val tag = "$palette/${if (dark) "dark" else "light"}"
+                assertContrast("$tag onBackground", scheme.onBackground, scheme.background)
+                assertContrast("$tag onPrimary", scheme.onPrimary, scheme.primary)
+                assertContrast("$tag onPrimaryContainer", scheme.onPrimaryContainer, scheme.primaryContainer)
+                assertContrast("$tag onSurface", scheme.onSurface, scheme.surface)
+                assertContrast("$tag onSurfaceVariant", scheme.onSurfaceVariant, scheme.surface)
+                assertContrast("$tag urgencyNormal on wash", semantic.urgencyNormal, semantic.wash, 3.0)
+            }
         }
     }
 

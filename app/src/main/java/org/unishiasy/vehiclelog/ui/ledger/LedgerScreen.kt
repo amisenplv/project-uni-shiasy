@@ -8,7 +8,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -118,6 +122,7 @@ import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.Money
+import org.unishiasy.vehiclelog.domain.TomanParseResult
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
 import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
 import org.unishiasy.vehiclelog.domain.withPersianDigits
@@ -702,10 +707,16 @@ private fun HistoryView(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 10.dp, bottom = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                            .padding(top = 12.dp, bottom = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary),
+                                        )
                                         Text(
                                             text = item.monthHeader,
                                             modifier = Modifier
@@ -713,6 +724,10 @@ private fun HistoryView(
                                                 .testTag("historyMonthHeader:${item.monthKey}"),
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        HorizontalDivider(
+                                            modifier = Modifier.weight(1f),
+                                            color = MaterialTheme.colorScheme.outlineVariant,
                                         )
                                         if (item.monthSummary != null) {
                                             Text(
@@ -724,7 +739,23 @@ private fun HistoryView(
                                         }
                                     }
                                 }
-                                HistoryRecordRow(item.entry) { ledger.inspectEntry(item.entry.id) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(start = 4.dp)
+                                            .width(2.dp)
+                                            .fillMaxHeight()
+                                            .background(MaterialTheme.colorScheme.outlineVariant),
+                                    )
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        HistoryRecordRow(item.entry) { ledger.inspectEntry(item.entry.id) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1079,6 +1110,7 @@ private fun EntryForm(
         EntryTextField(
             draft.stationName, EntryField.StationName, R.string.ledger_optional_station_name, state, ledger,
             keyboard = KeyboardType.Text,
+            placeholder = R.string.ledger_placeholder_station,
             hint = R.string.ledger_station_name_hint,
             imeAction = ImeAction.Next,
         )
@@ -1095,6 +1127,7 @@ private fun EntryForm(
         EntryTextField(
             draft.amount, EntryField.Amount, amountLabel, state, ledger,
             keyboard = KeyboardType.Decimal,
+            placeholder = R.string.ledger_placeholder_amount,
             imeAction = ImeAction.Done,
             keyboardActions = KeyboardActions(onDone = { ledger.save() }),
             visualTransformation = amountVisualTransformation,
@@ -1102,6 +1135,7 @@ private fun EntryForm(
         if (isPolicy) {
             EntryTextField(
                 draft.policyInsurer, EntryField.PolicyInsurer, R.string.ledger_policy_optional_insurer, state, ledger,
+                placeholder = R.string.ledger_placeholder_insurer,
             )
             PolicyTypeChoices(draft, state, ledger)
         }
@@ -1179,7 +1213,7 @@ private fun EntryForm(
             )
             if (dateError != null) StatusText(dateError, error = true)
         }
-        PolicyExpiryFields(draft, state, ledger, todayLocalDate)
+        PolicyExpiryFields(draft, state, ledger)
     }
 
     if (!draft.editing && draft.category?.supportsServiceReminder == true) {
@@ -1235,6 +1269,7 @@ private fun EntryForm(
                     EntryTextField(
                         draft.notes, EntryField.Notes, R.string.ledger_notes, state, ledger,
                         singleLine = false,
+                        placeholder = R.string.ledger_placeholder_notes,
                         imeAction = ImeAction.Done,
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     )
@@ -1385,18 +1420,15 @@ private fun FuelPriceFields(
     ledger: LedgerViewModel,
     amountTransformation: VisualTransformation,
 ) {
-    EntryTextField(
-        draft.amount, EntryField.Amount, R.string.ledger_amount, state, ledger,
-        keyboard = KeyboardType.Decimal,
-        imeAction = ImeAction.Next,
-        visualTransformation = amountTransformation,
-    )
+    // 1. Volume first
     EntryTextField(
         draft.volume, EntryField.Volume, R.string.ledger_volume, state, ledger,
         keyboard = KeyboardType.Decimal,
+        placeholder = R.string.ledger_placeholder_volume,
         imeAction = if (draft.fuelPrice == FuelPrice.Custom) ImeAction.Next else ImeAction.Done,
         keyboardActions = KeyboardActions(onDone = { ledger.save() }),
     )
+    // 2. Fuel Unit Price chips + custom rate
     val priceGroup = remember { BringIntoViewRequester() }
     val firstError = state.fieldErrors.keys.minByOrNull { it.ordinal }
     val revealPriceGroup = firstError == EntryField.UnitPrice && draft.fuelPrice != FuelPrice.Custom
@@ -1435,8 +1467,8 @@ private fun FuelPriceFields(
         EntryTextField(
             draft.customFuelPrice, EntryField.UnitPrice, R.string.ledger_fuel_custom_unit_cost, state, ledger,
             keyboard = KeyboardType.Decimal,
-            imeAction = ImeAction.Done,
-            keyboardActions = KeyboardActions(onDone = { ledger.save() }),
+            placeholder = R.string.ledger_placeholder_fuel_rate,
+            imeAction = ImeAction.Next,
             visualTransformation = amountTransformation,
         )
     } else {
@@ -1454,14 +1486,48 @@ private fun FuelPriceFields(
             Text(stringResource(it), color = MaterialTheme.colorScheme.error)
         }
     }
+    // 3. Live calculation preview card (liter x rate, plus override indicator if user entered a different amount)
     val total = draft.displayFuelTotalRials
-    Text(
-        stringResource(
-            R.string.ledger_fuel_calculated_total,
-            total?.let { stringResource(R.string.dashboard_toman, Money.formatTomanInput(it)) } ?: "—",
-        ),
-        modifier = Modifier.testTag("fuelCalculatedTotal"),
-        style = MaterialTheme.typography.titleMedium,
+    val manualAmountRials = (Money.parseToman(draft.amount) as? TomanParseResult.Amount)?.rials
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = VehicleLogShapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(
+                    R.string.ledger_fuel_calculated_total,
+                    total?.let { stringResource(R.string.dashboard_toman, Money.formatTomanInput(it)) } ?: "—",
+                ),
+                modifier = Modifier.testTag("fuelCalculatedTotal"),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (manualAmountRials != null && total != null && manualAmountRials != total) {
+                Text(
+                    text = stringResource(
+                        R.string.ledger_fuel_override_preview,
+                        stringResource(R.string.dashboard_toman, Money.formatTomanInput(manualAmountRials)),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    // 4. Optional final amount override (for tips / extra fees)
+    EntryTextField(
+        draft.amount, EntryField.Amount, R.string.ledger_fuel_optional_amount_label, state, ledger,
+        keyboard = KeyboardType.Decimal,
+        placeholder = R.string.ledger_placeholder_fuel_amount,
+        hint = R.string.ledger_fuel_optional_amount_hint,
+        imeAction = ImeAction.Next,
+        visualTransformation = amountTransformation,
     )
 }
 
@@ -1498,26 +1564,34 @@ private fun PolicyExpiryFields(
     draft: EntryDraft,
     state: LedgerUiState,
     ledger: LedgerViewModel,
-    today: java.time.LocalDate,
 ) {
     val enabled = !state.saving
-    var pickerOpen by rememberSaveable(draft.id) { mutableStateOf(false) }
-    OutlinedButton(
-        onClick = { pickerOpen = true },
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("policyExpiry"),
+    val autoExpiry = draft.policyExpiry.ifBlank { autoPolicyExpiryJalali(draft.date) }
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("policyExpiryPreview"),
+        shape = VehicleLogShapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Text(
-            if (draft.policyExpiry.isBlank()) stringResource(R.string.ledger_policy_expiry_optional)
-            else stringResource(R.string.ledger_policy_expiry_summary, draft.policyExpiry),
-        )
-    }
-    if (draft.policyExpiry.isNotBlank()) {
-        TextButton(
-            onClick = { ledger.changeField(EntryField.PolicyExpiry, "") },
-            enabled = enabled,
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text(stringResource(R.string.ledger_policy_clear_expiry)) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.ledger_policy_auto_expiry_label),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (autoExpiry.isBlank()) "—" else "\u2066${autoExpiry.withPersianDigits()}\u2069",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
     state.fieldErrors[EntryField.PolicyExpiry]?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
     val reminderLabel = stringResource(R.string.ledger_policy_reminder)
@@ -1528,17 +1602,6 @@ private fun PolicyExpiryFields(
             onCheckedChange = ledger::changePolicyReminder,
             enabled = enabled,
             modifier = Modifier.semantics { contentDescription = reminderLabel },
-        )
-    }
-    if (pickerOpen) {
-        JalaliDatePickerDialog(
-            initialDateText = draft.policyExpiry.ifBlank { draft.date },
-            todayDate = today,
-            onSelectDate = {
-                ledger.changeField(EntryField.PolicyExpiry, it)
-                pickerOpen = false
-            },
-            onDismiss = { pickerOpen = false },
         )
     }
 }
@@ -1558,6 +1621,7 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
             draft.mileage, EntryField.Mileage, R.string.ledger_vehicle_kilometers, state, ledger,
             keyboard = KeyboardType.Number,
             enabled = !state.saving && !draft.omitMileage,
+            placeholder = R.string.ledger_placeholder_mileage,
             hint = if (draft.originalMileage != null && !draft.omitMileage) R.string.ledger_keep_mileage else null,
             imeAction = ImeAction.Done,
             keyboardActions = KeyboardActions(onDone = { ledger.save() }),
@@ -1789,6 +1853,7 @@ private fun EntryTextField(
     keyboard: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
     enabled: Boolean = !state.saving,
+    @StringRes placeholder: Int? = null,
     @StringRes hint: Int? = null,
     imeAction: ImeAction = ImeAction.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -1815,6 +1880,14 @@ private fun EntryTextField(
             .testTag("ledger${field.name}")
             .semantics { if (errorMessage != null) error(errorMessage) },
         label = { Text(stringResource(label)) },
+        placeholder = placeholder?.let {
+            {
+                Text(
+                    stringResource(it),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                )
+            }
+        },
         enabled = enabled,
         isError = errorRes != null,
         shape = VehicleLogShapes.medium,

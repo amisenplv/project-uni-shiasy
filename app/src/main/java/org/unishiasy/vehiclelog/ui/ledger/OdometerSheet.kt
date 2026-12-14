@@ -189,6 +189,12 @@ internal fun OdometerSheet(
                 onValueChange = onKilometersChange,
                 modifier = Modifier.fillMaxWidth().testTag("odometerKilometersInput"),
                 label = { Text(stringResource(R.string.odometer_km_label)) },
+                placeholder = {
+                    Text(
+                        stringResource(R.string.ledger_placeholder_mileage),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    )
+                },
                 singleLine = true,
                 enabled = !draft.saving,
                 isError = draft.kmError != null,
@@ -206,6 +212,12 @@ internal fun OdometerSheet(
                 onValueChange = onDateChange,
                 modifier = Modifier.fillMaxWidth().testTag("odometerDateInput"),
                 label = { Text(stringResource(R.string.odometer_date_label)) },
+                placeholder = {
+                    Text(
+                        stringResource(R.string.odometer_placeholder_date),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    )
+                },
                 singleLine = true,
                 enabled = !draft.saving,
                 isError = draft.dateError != null,

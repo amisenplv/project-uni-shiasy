@@ -434,4 +434,25 @@
     <string name="ledger_fuel_saved_rate">قیمت ثبت‌شده، حدود %1$s تومان در لیتر</string>
     <string name="ledger_fuel_derived_rate">قیمت محاسبه‌شده، حدود %1$s تومان در لیتر</string>
     <string name="ledger_fuel_calculated_total">مبلغ پرداختی · %1$s</string>
+    <string name="settings_appearance_palette">پالت رنگی</string>
+    <string name="settings_palette_graphite_mint">گرافیت و نعنایی</string>
+    <string name="settings_palette_navy_slate">سرمه‌ای جاده</string>
+    <string name="settings_palette_amber_asphalt">کهربایی و ذغالی</string>
+    <string name="settings_palette_dynamic">رنگ پویا (سیستم)</string>
+    <string name="ledger_fuel_optional_amount_label">مبلغ پرداختی نهایی (اختیاری)</string>
+    <string name="ledger_fuel_optional_amount_hint">در صورت خالی بودن، خودکار از لیتر × نرخ محاسبه می‌شود؛ فقط در صورت پرداخت مبلغ متفاوت (مثلاً انعام) پر کنید.</string>
+    <string name="ledger_fuel_override_preview">مبلغ نهایی ثبت‌شده (با مابه‌التفاوت/انعام): %1$s</string>
+    <string name="ledger_policy_auto_expiry_label">تاریخ انقضای خودکار (۱ سال پس از صدور)</string>
+    <string name="ledger_placeholder_amount">مثلاً ۹۰۰٬۰۰۰</string>
+    <string name="ledger_placeholder_fuel_amount">خودکار از لیتر × نرخ</string>
+    <string name="ledger_placeholder_volume">مثلاً ۴۰</string>
+    <string name="ledger_placeholder_fuel_rate">مثلاً ۳٬۰۰۰</string>
+    <string name="ledger_placeholder_mileage">مثلاً ۷۵٬۳۰۰</string>
+    <string name="ledger_placeholder_station">مثلاً پمپ بنزین نیایش</string>
+    <string name="ledger_placeholder_insurer">مثلاً بیمه ایران</string>
+    <string name="ledger_placeholder_notes">توضیح کوتاه یا شماره فاکتور (اختیاری)</string>
+    <string name="reminder_placeholder_title">مثلاً تعویض روغن موتور</string>
+    <string name="reminder_placeholder_date">مثلاً ۱۴۰۵/۰۶/۱۵</string>
+    <string name="reminder_placeholder_mileage">مثلاً ۸۰٬۰۰۰</string>
+    <string name="odometer_placeholder_date">مثلاً ۱۴۰۵/۰۹/۲۴</string>
 </resources>

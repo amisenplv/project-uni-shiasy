@@ -7,6 +7,7 @@
     <string name="reminders_urgency_normal">وضعیت عادی</string>
     <string name="reminders_urgency_approaching">نزدیک به سررسید</string>
     <string name="reminders_urgency_due">موعد رسیده</string>
+    <string name="reminders_closed_section">تکمیل‌شده و لغوشده (%1$s)</string>
 
     <!-- Settings: Early Warning Thresholds -->
     <string name="settings_reminders_section">یادآورها و هشدار زودهنگام</string>

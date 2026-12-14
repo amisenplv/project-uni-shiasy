@@ -901,8 +901,8 @@ private fun HomeFuelSummaryCard(
                                 )
                                 if (!latestPriceRelativeDate.isNullOrBlank()) {
                                     Text(
-                                        text = "\u2066$latestPriceRelativeDate\u2069",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = latestPriceRelativeDate,
+                                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrRtl),
                                         color = semanticColors.information,
                                     )
                                 }

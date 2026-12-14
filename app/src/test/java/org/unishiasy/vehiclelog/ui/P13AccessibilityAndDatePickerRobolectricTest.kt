@@ -210,23 +210,15 @@ class P13AccessibilityAndDatePickerRobolectricTest {
         assertTrue(fab.bottom - fab.top >= 48.dp)
         assertTrue(compose.onNodeWithTag("remindersScreen").getUnclippedBoundsInRoot().bottom > fab.bottom)
 
-        // +3 months from 1405/01/01 -> 1405/04/01
-        compose.onNodeWithTag("reminderQuick3m").performScrollTo()
-        compose.onNodeWithTag("remindersScreen").performTouchInput {
-            swipeUp(startY = height * 0.7f, endY = height * 0.35f)
-        }
-        compose.onNodeWithTag("reminderQuick3m").performClick()
+        // Open the reminder sheet via FAB, then test +3 months from 1405/01/01 -> 1405/04/01
+        compose.onNodeWithTag("reminderFab").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("reminderQuick3m").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("reminderQuick3m").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("۱۴۰۵/۰۴/۰۱", reminderVm.state.value.draft.date)
 
         // Today centers the wheels without changing the draft until confirmation.
-        compose.onNodeWithTag("reminderDatePickerOpen").performScrollTo()
-        if (compose.onNodeWithTag("reminderDatePickerOpen").getUnclippedBoundsInRoot().bottom > navigation.top) {
-            compose.onNodeWithTag("remindersScreen").performTouchInput {
-                swipeUp(startY = height * 0.7f, endY = height * 0.35f)
-            }
-        }
-        compose.onNodeWithTag("reminderDatePickerOpen").performClick()
+        compose.onNodeWithTag("reminderDatePickerOpen").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("jalaliDatePickerDialog").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("jalaliPickerToday").performClick()
         assertEquals("۱۴۰۵/۰۴/۰۱", reminderVm.state.value.draft.date)
