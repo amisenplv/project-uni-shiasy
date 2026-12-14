@@ -183,6 +183,24 @@ internal fun HomeScreen(
         topBar = {
             LedgerTopBar(
                 title = stringResource(R.string.app_name),
+                leadingBrandIcon = {
+                    Surface(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .testTag("homeBrandBadge"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_farmoon_brand),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                },
             ) {
                 if (onOpenSettings != null) LedgerSettingsAction(onOpenSettings)
                 if (selectedVehicle != null && onOpenReminders != null) {
