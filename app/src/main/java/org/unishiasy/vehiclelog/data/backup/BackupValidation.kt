@@ -5,6 +5,7 @@ import org.unishiasy.vehiclelog.data.ReminderState
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
 import org.unishiasy.vehiclelog.data.isKnownEntryCategory
 import org.unishiasy.vehiclelog.data.isValidPolicy
+import org.unishiasy.vehiclelog.data.isValidPolicyDetails
 import org.unishiasy.vehiclelog.data.isValid
 import org.unishiasy.vehiclelog.data.isValidOccurrenceDate
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
@@ -81,8 +82,17 @@ internal fun validateSnapshotWithLimits(
             isValidPolicy(entry.category, entry.occurredOn, entry.policyType, entry.policyExpiresOn, entry.policyReminder),
             BackupError.InvalidEntry,
         )
-        checkSnapshot(entry.policyInsurer == null || entry.category == "insurance", BackupError.InvalidEntry)
-        validateText(maxTextBytes, entry.notes, entry.stationName, entry.policyInsurer)
+        checkSnapshot(
+            isValidPolicyDetails(
+                entry.category,
+                entry.policyInsurer,
+                entry.policyNumber,
+                entry.policyDiscountPercent,
+                entry.policyCoverageRials,
+            ),
+            BackupError.InvalidEntry,
+        )
+        validateText(maxTextBytes, entry.notes, entry.stationName, entry.policyInsurer, entry.policyNumber)
     }
     val entries = snapshot.entries.associateBy { it.id }
     val linkedEntries = HashSet<String>()

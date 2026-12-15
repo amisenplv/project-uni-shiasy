@@ -35,4 +35,7 @@ data class EntryEntity(
     @ColumnInfo(defaultValue = "0") val policyReminder: Boolean = false,
     val policyInsurer: String? = null,
     val fuelUnitPriceRialsPerLiter: Long? = null,
+    val policyNumber: String? = null,
+    val policyDiscountPercent: Int? = null,
+    val policyCoverageRials: Long? = null,
 )

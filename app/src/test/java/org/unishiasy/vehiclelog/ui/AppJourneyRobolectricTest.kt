@@ -362,7 +362,7 @@ class AppJourneyRobolectricTest {
             compose.onAllNodesWithTag("vehicleAddButton").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("vehicleAddButton").performScrollTo().performClick()
-        val name = compose.onNodeWithTag("vehicleName").assertTextContains("نام خودرو (الزامی)")
+        val name = compose.onNodeWithTag("vehicleName").assertTextContains("نام خودرو")
         compose.onNodeWithText("مشخصات اختیاری خودرو").assertIsDisplayed()
         compose.onNodeWithTag("vehicleSave").assertIsDisplayed()
         name.performTextReplacement("سمند LX")
@@ -384,7 +384,7 @@ class AppJourneyRobolectricTest {
         }
         compose.onNodeWithTag("entryFab").performClick()
         compose.onNodeWithTag("selectorOption:insurance").performScrollTo().performClick()
-        val currencyLabel = "هزینه بیمه (تومان، الزامی)"
+        val currencyLabel = "هزینه بیمه (تومان)"
         val amount = compose.onNodeWithTag("ledgerAmount").assertTextContains(currencyLabel)
         val insurer = compose.onNodeWithTag("ledgerPolicyInsurer")
         val typeChoices = compose.onNodeWithTag("policyTypeChoices")
@@ -726,7 +726,7 @@ class AppJourneyRobolectricTest {
         }
         assertTrue(categoryPositions.zipWithNext().all { (before, after) -> before < after })
         compose.onNodeWithTag("ledgerCategory:oil_change").performClick()
-        amount.assertTextContains("مبلغ (تومان، اختیاری)")
+        amount.assertTextContains("مبلغ (تومان)")
         amount.performScrollTo().performTextReplacement("۸۵۰٬۰۰۰")
         mileage.performScrollTo().performTextReplacement("۵۶۰۰۰")
         compose.onNodeWithTag("ledgerDatePickerOpen").performScrollTo().performClick()

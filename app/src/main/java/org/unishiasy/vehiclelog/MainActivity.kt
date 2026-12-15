@@ -1,5 +1,6 @@
 package org.unishiasy.vehiclelog
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -7,6 +8,9 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import org.unishiasy.vehiclelog.reminders.NotificationChannels
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -132,6 +136,24 @@ class MainActivity : ComponentActivity() {
         (application as VehicleLedgerApplication).container.reconcileReminderSchedule()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationDeepLink(intent)
+    }
+
+    private fun handleNotificationDeepLink(intent: Intent?) {
+        val vehicleId = intent?.getStringExtra(NotificationChannels.EXTRA_OPEN_REMINDERS_VEHICLE_ID)
+            ?.takeIf { it.isNotBlank() } ?: return
+        intent.removeExtra(NotificationChannels.EXTRA_OPEN_REMINDERS_VEHICLE_ID)
+        val container = (application as VehicleLedgerApplication).container
+        lifecycleScope.launch {
+            val vehicle = container.vehicleRepository.findById(vehicleId) ?: return@launch
+            homeViewModel.selectVehicle(vehicle.id)
+            remindersViewModel.open(vehicle)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as VehicleLedgerApplication).container
@@ -151,6 +173,7 @@ class MainActivity : ComponentActivity() {
         )
         applyWindowTheme(initialDarkTheme, appliedPalette)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        handleNotificationDeepLink(intent)
         val vehicles = vehicleViewModel
         val ledger = ledgerViewModel
         val home = homeViewModel

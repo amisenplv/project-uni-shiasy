@@ -11,6 +11,7 @@ import org.unishiasy.vehiclelog.data.EntryWithReading
 import org.unishiasy.vehiclelog.data.LinkedReadingEdit
 import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
+import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.parseFuelVolumeMl
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.Money
@@ -42,7 +43,11 @@ internal fun autoPolicyExpiryJalali(issuedDateJalali: String): String {
     return JalaliDates.formatJalaliInput(plusOneYear).orEmpty()
 }
 
-internal enum class EntryField { Category, Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time, PolicyType, PolicyExpiry, PolicyInsurer, ServiceReminder }
+internal enum class EntryField {
+    Category, Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time,
+    PolicyType, PolicyExpiry, PolicyInsurer, PolicyNumber, PolicyDiscount, PolicyCoverage,
+    ServiceReminder,
+}
 
 internal const val DEFAULT_SERVICE_INTERVAL_KM = 5_000L
 internal const val DEFAULT_SERVICE_INTERVAL_MONTHS = 6
@@ -50,13 +55,54 @@ internal val serviceReminderKmIntervals = listOf(3_000L, 5_000L, 10_000L)
 internal val serviceReminderMonthIntervals = listOf(3, 6, 12)
 
 internal val EntryCategory.supportsServiceReminder: Boolean
-    get() = this == EntryCategory.OilChange || this == EntryCategory.Repair || this == EntryCategory.Parts
+    get() = this == EntryCategory.OilChange ||
+        this == EntryCategory.Repair ||
+        this == EntryCategory.Parts ||
+        this == EntryCategory.Wash ||
+        this == EntryCategory.Other
 
 internal fun EntryCategory.defaultServiceReminderTitle(): String = when (this) {
     EntryCategory.OilChange -> "تعویض روغن بعدی"
     EntryCategory.Repair -> "پیگیری تعمیر بعدی"
     EntryCategory.Parts -> "بازبینی قطعات بعدی"
+    EntryCategory.Wash -> "کارواش بعدی"
+    EntryCategory.Other -> "یادآور هزینه بعدی"
     else -> ""
+}
+
+internal fun formatFuelVolumeInput(volumeMl: Long): String =
+    java.math.BigDecimal.valueOf(volumeMl, 3).stripTrailingZeros().toPlainString()
+        .replace('.', '٫').withPersianDigits()
+
+internal sealed interface OdometerConflictDetail {
+    data class LowerThanEarlier(val earlierKm: Long, val earlierDateGregorian: String) : OdometerConflictDetail
+    data class HigherThanLater(val laterKm: Long, val laterDateGregorian: String) : OdometerConflictDetail
+}
+
+internal fun findOdometerConflict(
+    readings: List<OdometerReadingEntity>,
+    occurredOnGregorian: String,
+    kilometers: Long,
+    excludedEntryId: String? = null,
+    excludedReadingId: String? = null,
+): OdometerConflictDetail? {
+    val relevant = readings.filter { reading ->
+        (excludedEntryId == null || reading.entryId != excludedEntryId) &&
+            (excludedReadingId == null || reading.id != excludedReadingId)
+    }
+    val maxEarlier = relevant
+        .filter { it.occurredOn < occurredOnGregorian }
+        .maxWithOrNull(compareBy<OdometerReadingEntity> { it.kilometers }.thenBy { it.occurredOn })
+    if (maxEarlier != null && kilometers < maxEarlier.kilometers) {
+        return OdometerConflictDetail.LowerThanEarlier(maxEarlier.kilometers, maxEarlier.occurredOn)
+    }
+    val minLater = relevant
+        .filter { it.occurredOn > occurredOnGregorian }
+        .minWithOrNull(compareBy<OdometerReadingEntity> { it.kilometers }.thenBy { it.occurredOn })
+    if (minLater != null && kilometers > minLater.kilometers) {
+        return OdometerConflictDetail.HigherThanLater(minLater.kilometers, minLater.occurredOn)
+    }
+    return null
 }
 
 internal fun computeNextServiceDate(baseGregorian: String, months: Int): String? =
@@ -89,10 +135,14 @@ internal data class EntryDraft(
     val policyExpiry: String = "",
     val policyReminder: Boolean = false,
     val policyInsurer: String = "",
+    val policyNumber: String = "",
+    val policyDiscountPercent: String = "",
+    val policyCoverage: String = "",
     val originalFuelAmountRials: Long? = null,
     val originalFuelVolumeMl: Long? = null,
     val fuelPrice: FuelPrice? = null,
     val customFuelPrice: String = "",
+    val autoFilledFuelField: EntryField? = null,
     val createServiceReminder: Boolean = false,
     val serviceReminderThreshold: ReminderThreshold? = null,
     val serviceReminderIntervalKm: Long = DEFAULT_SERVICE_INTERVAL_KM,
@@ -124,10 +174,7 @@ internal data class EntryDraft(
                 amount = Money.formatTomanInput(entry.amountRials),
                 date = jalali.orEmpty(),
                 originalGregorianDate = entry.occurredOn.takeIf { jalali == null },
-                volume = entry.fuelVolumeMl?.let {
-                    java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString()
-                        .replace('.', '٫').withPersianDigits()
-                }.orEmpty(),
+                volume = entry.fuelVolumeMl?.let(::formatFuelVolumeInput).orEmpty(),
                 mileage = saved.reading?.kilometers?.toString()?.withPersianDigits().orEmpty(),
                 originalMileage = saved.reading?.kilometers,
                 notes = entry.notes.orEmpty(),
@@ -138,6 +185,9 @@ internal data class EntryDraft(
                 policyExpiry = entry.policyExpiresOn?.let(JalaliDates::formatJalaliInput).orEmpty(),
                 policyReminder = entry.policyReminder,
                 policyInsurer = entry.policyInsurer.orEmpty(),
+                policyNumber = entry.policyNumber.orEmpty(),
+                policyDiscountPercent = entry.policyDiscountPercent?.toString()?.withPersianDigits().orEmpty(),
+                policyCoverage = Money.formatTomanInput(entry.policyCoverageRials),
                 originalFuelAmountRials = entry.amountRials.takeIf { category == EntryCategory.Fuel },
                 originalFuelVolumeMl = entry.fuelVolumeMl,
                 fuelPrice = entry.fuelUnitPriceRialsPerLiter?.let { rate ->
@@ -177,6 +227,90 @@ internal data class EntryDraft(
     val displayFuelTotalRials: Long?
         get() = typedAmountRials ?: fuelAmountRials()
 
+    /**
+     * Auto-calculates the 3rd fuel field whenever any 2 of {Volume, UnitPrice, Amount} are provided.
+     * Respects manual overrides: only fills a field when it is blank/unset or was previously auto-filled.
+     */
+    fun withFuelAutoCalculation(editedField: EntryField): EntryDraft {
+        if (category != EntryCategory.Fuel) return this
+        var next = if (autoFilledFuelField == editedField) copy(autoFilledFuelField = null) else this
+
+        val editedBlank = when (editedField) {
+            EntryField.Volume -> next.volume.isBlank()
+            EntryField.Amount -> next.amount.isBlank()
+            EntryField.UnitPrice -> next.fuelPrice == null ||
+                (next.fuelPrice == FuelPrice.Custom && next.customFuelPrice.isBlank())
+            else -> false
+        }
+        if (editedBlank) {
+            return when (next.autoFilledFuelField) {
+                EntryField.Amount -> next.copy(amount = "", autoFilledFuelField = null)
+                EntryField.Volume -> next.copy(volume = "", autoFilledFuelField = null)
+                EntryField.UnitPrice -> next.copy(fuelPrice = null, customFuelPrice = "", autoFilledFuelField = null)
+                else -> next
+            }
+        }
+
+        val volMl = parseFuelVolumeMl(next.volume)
+        val rateRials = next.explicitFuelRateRials
+        val amtRials = next.typedAmountRials
+
+        fun applyDerivedRate(derivedRials: Long): EntryDraft {
+            val preset = FuelPrice.entries.firstOrNull { it.rialsPerLiter == derivedRials }
+            return if (preset != null) {
+                next.copy(fuelPrice = preset, customFuelPrice = "", autoFilledFuelField = EntryField.UnitPrice)
+            } else {
+                next.copy(
+                    fuelPrice = FuelPrice.Custom,
+                    customFuelPrice = Money.formatTomanInput(derivedRials),
+                    autoFilledFuelField = EntryField.UnitPrice,
+                )
+            }
+        }
+
+        return when (editedField) {
+            EntryField.Volume, EntryField.UnitPrice -> {
+                if (volMl != null && rateRials != null &&
+                    (next.amount.isBlank() || next.autoFilledFuelField == EntryField.Amount)
+                ) {
+                    val calcAmt = Money.calculateFuelCost(rateRials, volMl)
+                    if (calcAmt != null) {
+                        next.copy(amount = Money.formatTomanInput(calcAmt), autoFilledFuelField = EntryField.Amount)
+                    } else {
+                        next
+                    }
+                } else if (editedField == EntryField.Volume && volMl != null && amtRials != null &&
+                    (next.fuelPrice == null || next.autoFilledFuelField == EntryField.UnitPrice)
+                ) {
+                    val derivedRate = Money.effectiveFuelUnitPriceRialsPerLiter(null, amtRials, volMl)
+                    if (derivedRate != null) applyDerivedRate(derivedRate) else next
+                } else {
+                    next
+                }
+            }
+            EntryField.Amount -> {
+                if (amtRials != null && rateRials != null &&
+                    (next.volume.isBlank() || next.autoFilledFuelField == EntryField.Volume)
+                ) {
+                    val calcVolMl = Money.calculateFuelVolumeMl(amtRials, rateRials)
+                    if (calcVolMl != null) {
+                        next.copy(volume = formatFuelVolumeInput(calcVolMl), autoFilledFuelField = EntryField.Volume)
+                    } else {
+                        next
+                    }
+                } else if (amtRials != null && volMl != null &&
+                    (next.fuelPrice == null || next.autoFilledFuelField == EntryField.UnitPrice)
+                ) {
+                    val derivedRate = Money.effectiveFuelUnitPriceRialsPerLiter(null, amtRials, volMl)
+                    if (derivedRate != null) applyDerivedRate(derivedRate) else next
+                } else {
+                    next
+                }
+            }
+            else -> next
+        }
+    }
+
     /** Approximate per-liter rate implied by a typed amount and volume when no explicit rate is chosen. */
     val derivedFuelRate: String?
         get() = if (fuelPrice == null) {
@@ -198,7 +332,7 @@ internal data class EntryDraft(
             ReminderThreshold.Date
         }
 
-    fun validate(fallbackMileageKm: Long? = null): DraftValidation {
+    fun validate(fallbackMileageKm: Long? = null, tankCapacityMl: Long? = null): DraftValidation {
         val category = category ?: return DraftValidation.Invalid(
             mapOf(EntryField.Category to R.string.ledger_category_invalid),
         )
@@ -207,7 +341,11 @@ internal data class EntryDraft(
         val liters = volume.trim().takeIf { isFuel && it.isNotEmpty() }
         val volumeMl = if (liters != null) {
             parseFuelVolumeMl(liters).also { parsed ->
-                if (parsed == null) errors[EntryField.Volume] = R.string.ledger_volume_invalid
+                if (parsed == null) {
+                    errors[EntryField.Volume] = R.string.ledger_volume_invalid
+                } else if (tankCapacityMl != null && parsed > tankCapacityMl) {
+                    errors[EntryField.Volume] = R.string.ledger_volume_exceeds_tank
+                }
             }
         } else {
             null
@@ -229,6 +367,8 @@ internal data class EntryDraft(
                 } else {
                     if (isFuel && volumeMl != null && fuelPrice != null && explicitFuelRateRials != null) {
                         errors[EntryField.UnitPrice] = R.string.ledger_fuel_total_invalid
+                    } else if (isFuel && volumeMl != null && fuelPrice == null) {
+                        errors[EntryField.Amount] = R.string.ledger_fuel_amount_or_rate_required
                     } else if (!allowsUnpricedEntry(category.key)) {
                         errors[EntryField.Amount] = R.string.ledger_amount_required
                     }
@@ -251,6 +391,30 @@ internal data class EntryDraft(
         }
         val isPolicy = category == EntryCategory.Insurance
         val expiry = policyExpiry.takeIf { isPolicy && it.isNotBlank() }?.let(JalaliDates::parseJalali)
+        val discountPercent = if (isPolicy && policyDiscountPercent.isNotBlank()) {
+            val normalized = policyDiscountPercent.trim().normalizeInputDigits()
+            val parsed = normalized.takeIf { it.all { ch -> ch in '0'..'9' } }?.toIntOrNull()
+            if (parsed == null || parsed !in 0..100) {
+                errors[EntryField.PolicyDiscount] = R.string.ledger_policy_discount_invalid
+                null
+            } else {
+                parsed
+            }
+        } else {
+            null
+        }
+        val coverageRials = if (isPolicy && policyCoverage.isNotBlank()) {
+            when (val parsed = Money.parseToman(policyCoverage)) {
+                is TomanParseResult.Amount -> parsed.rials
+                TomanParseResult.Blank -> null
+                TomanParseResult.Invalid -> {
+                    errors[EntryField.PolicyCoverage] = R.string.ledger_policy_coverage_invalid
+                    null
+                }
+            }
+        } else {
+            null
+        }
         if (isPolicy) {
             if (!editing && policyType == null) errors[EntryField.PolicyType] = R.string.ledger_policy_type_required
             if (expiry == null && (policyExpiry.isNotBlank() || policyReminder) ||
@@ -321,6 +485,9 @@ internal data class EntryDraft(
                 policyReminder = isPolicy && policyReminder,
                 policyInsurer = policyInsurer.trim().takeIf { isPolicy && it.isNotEmpty() },
                 fuelUnitPriceRialsPerLiter = explicitRate,
+                policyNumber = policyNumber.trim().takeIf { isPolicy && it.isNotEmpty() },
+                policyDiscountPercent = discountPercent.takeIf { isPolicy },
+                policyCoverageRials = coverageRials.takeIf { isPolicy },
             ),
             kilometers,
             edit,

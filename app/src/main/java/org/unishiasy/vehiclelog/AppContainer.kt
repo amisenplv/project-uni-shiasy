@@ -22,6 +22,7 @@ import org.unishiasy.vehiclelog.data.local.MIGRATION_4_5
 import org.unishiasy.vehiclelog.data.local.MIGRATION_5_6
 import org.unishiasy.vehiclelog.data.local.MIGRATION_6_7
 import org.unishiasy.vehiclelog.data.local.MIGRATION_7_8
+import org.unishiasy.vehiclelog.data.local.MIGRATION_8_9
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.reminderConstraints
 import org.unishiasy.vehiclelog.reminders.ReminderNotifications
@@ -36,7 +37,7 @@ class AppContainer(context: Context) {
         Room.databaseBuilder(applicationContext, VehicleDatabase::class.java, "vehicle-ledger.db")
             .addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
             )
             .addCallback(reminderConstraints)
             .build()
@@ -65,9 +66,11 @@ class AppContainer(context: Context) {
     }
     internal val reminderNotifications: ReminderNotifications by lazy {
         ReminderNotifications(
-            applicationContext,
-            reminderRepository::activeDateReminders,
+            context = applicationContext,
+            activeDateReminders = reminderRepository::activeDateReminders,
             onPreferenceChanged = ::reconcileReminderSchedule,
+            activeRemindersWithContext = reminderRepository::activeRemindersWithContext,
+            thresholdsProvider = { reminderPreferences.thresholds.value },
         )
     }
     internal val backupRepository by lazy {

@@ -1,6 +1,7 @@
 package org.unishiasy.vehiclelog.reminders
 
 import android.content.Context
+import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -16,17 +17,26 @@ internal class ReminderScheduling(private val context: Context) {
             manager.cancelUniqueWork(RECONCILE_WORK)
             return
         }
+        val periodicInput = Data.Builder()
+            .putBoolean(ReminderWorker.KEY_RESPECT_QUIET_HOURS, true)
+            .build()
         manager.enqueueUniquePeriodicWork(
             PERIODIC_WORK,
             ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<ReminderWorker>(1, TimeUnit.HOURS)
                 .setInitialDelay(1, TimeUnit.HOURS)
+                .setInputData(periodicInput)
                 .build(),
         )
+        val immediateInput = Data.Builder()
+            .putBoolean(ReminderWorker.KEY_RESPECT_QUIET_HOURS, false)
+            .build()
         manager.enqueueUniqueWork(
             RECONCILE_WORK,
             ExistingWorkPolicy.APPEND_OR_REPLACE,
-            OneTimeWorkRequestBuilder<ReminderWorker>().build(),
+            OneTimeWorkRequestBuilder<ReminderWorker>()
+                .setInputData(immediateInput)
+                .build(),
         )
     }
 

@@ -77,7 +77,13 @@ internal object BackupCodec {
                 "policyType" to JsonPrimitive(it.policyType), "policyExpiresOn" to JsonPrimitive(it.policyExpiresOn),
                 "policyReminder" to JsonPrimitive(it.policyReminder),
             ).let { fields ->
-                it.policyInsurer?.let { name -> JsonObject(fields + ("policyInsurer" to JsonPrimitive(name))) } ?: fields
+                val extras = buildMap<String, JsonPrimitive> {
+                    it.policyInsurer?.let { put("policyInsurer", JsonPrimitive(it)) }
+                    it.policyNumber?.let { put("policyNumber", JsonPrimitive(it)) }
+                    it.policyDiscountPercent?.let { put("policyDiscountPercent", JsonPrimitive(it)) }
+                    it.policyCoverageRials?.let { put("policyCoverageRials", JsonPrimitive(it)) }
+                }
+                if (extras.isEmpty()) fields else JsonObject(fields + extras)
             }
         }
         output.appendRows("readings", snapshot.readings.sortedBy { it.id }) {
@@ -118,10 +124,15 @@ internal object BackupCodec {
         val f = Fields(
             row.asObject(),
             required = required,
-            optional = setOf("stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn", "policyReminder", "policyInsurer"),
+            optional = setOf(
+                "stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn",
+                "policyReminder", "policyInsurer", "policyNumber", "policyDiscountPercent", "policyCoverageRials",
+            ),
         )
         val minute = f.optionalInteger("occurredAtMinute")
         checkSnapshot(minute == null || minute in 0L..1439L, BackupError.InvalidEntry)
+        val discount = f.optionalInteger("policyDiscountPercent")
+        checkSnapshot(discount == null || discount in 0L..100L, BackupError.InvalidEntry)
         return EntryEntity(
             f.text("id"), f.text("vehicleId"), f.text("category"), f.text("occurredOn"),
             f.integer("createdAtEpochMillis"), f.optionalText("notes"), f.optionalInteger("amountRials"), f.optionalInteger("fuelVolumeMl"),
@@ -129,6 +140,9 @@ internal object BackupCodec {
             f.optionalText("policyType"), f.optionalText("policyExpiresOn"), f.boolean("policyReminder"),
             f.optionalText("policyInsurer"),
             if (version >= VERSION_V2) f.optionalInteger("fuelUnitPriceRialsPerLiter") else null,
+            f.optionalText("policyNumber"),
+            discount?.toInt(),
+            f.optionalInteger("policyCoverageRials"),
         )
     }
 

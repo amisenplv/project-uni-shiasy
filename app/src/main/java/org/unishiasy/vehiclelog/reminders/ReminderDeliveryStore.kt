@@ -38,6 +38,41 @@ internal class ReminderDeliveryStore(private val directory: File) {
         }
         val backup = File(directory, "$id.bak")
         if (backup.exists()) backup.delete()
+        clearSnooze(id)
+    }
+
+    fun snoozedUntil(id: UUID): String? {
+        val file = snoozeMarker(id)
+        val bytes = try {
+            file.openRead().use { it.readBytes() }
+        } catch (failure: FileNotFoundException) {
+            if (file.baseFile.exists()) throw failure
+            return null
+        }
+        return bytes.takeIf { it.isNotEmpty() }?.toString(Charsets.UTF_8)
+    }
+
+    fun snoozeUntil(id: UUID, isoDate: String) {
+        require(isoDate.isNotEmpty()) { "isoDate must not be empty" }
+        if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
+            throw IOException("Could not create reminder delivery directory")
+        }
+        val file = snoozeMarker(id)
+        val stream = file.startWrite()
+        try {
+            stream.write(isoDate.toByteArray(Charsets.UTF_8))
+            file.finishWrite(stream)
+        } catch (failure: IOException) {
+            file.failWrite(stream)
+            throw failure
+        }
+    }
+
+    fun clearSnooze(id: UUID) {
+        val file = File(directory, "$id.snooze")
+        if (file.exists()) file.delete()
+        val backup = File(directory, "$id.snooze.bak")
+        if (backup.exists()) backup.delete()
     }
 
     fun reset() {
@@ -58,6 +93,8 @@ internal class ReminderDeliveryStore(private val directory: File) {
     }
 
     private fun marker(id: UUID) = AtomicFile(File(directory, id.toString()))
+
+    private fun snoozeMarker(id: UUID) = AtomicFile(File(directory, "$id.snooze"))
 
     companion object {
         private const val LEGACY_MARKER = "1"

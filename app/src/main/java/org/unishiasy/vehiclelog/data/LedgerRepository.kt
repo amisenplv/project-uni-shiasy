@@ -31,6 +31,7 @@ enum class EntrySaveResult {
 }
 
 private val unpricedServiceCategories = setOf("oil_change", "repair", "parts")
+private val serviceReminderCategories = unpricedServiceCategories + setOf("wash", "other")
 private val categories = unpricedServiceCategories + setOf("fuel", "insurance", "wash", "other")
 
 internal fun allowsUnpricedEntry(category: String): Boolean = category in unpricedServiceCategories
@@ -82,7 +83,7 @@ class LedgerRepository internal constructor(
         serviceReminder: ReminderInput? = null,
         serviceReminderId: UUID = UUID.randomUUID(),
     ): EntrySaveResult {
-        if (serviceReminder != null && (input.category !in unpricedServiceCategories || !serviceReminder.isValid())) {
+        if (serviceReminder != null && (input.category !in serviceReminderCategories || !serviceReminder.isValid())) {
             return EntrySaveResult.ConstraintViolation
         }
         var insertedDateServiceReminder = false
@@ -104,6 +105,9 @@ class LedgerRepository internal constructor(
                 policyReminder = input.policyReminder,
                 policyInsurer = input.policyInsurer?.trim()?.takeIf { it.isNotEmpty() },
                 fuelUnitPriceRialsPerLiter = input.fuelUnitPriceRialsPerLiter,
+                policyNumber = input.policyNumber?.trim()?.takeIf { it.isNotEmpty() },
+                policyDiscountPercent = input.policyDiscountPercent,
+                policyCoverageRials = input.policyCoverageRials,
             )
             val existing = dao.findById(entry.id)
             if (existing != null) {
@@ -144,7 +148,7 @@ class LedgerRepository internal constructor(
             }
             EntrySaveResult.Saved
         }
-        if (result == EntrySaveResult.Saved && insertedDateServiceReminder) {
+        if (result == EntrySaveResult.Saved && (insertedDateServiceReminder || kilometers != null)) {
             onPolicyReminderChanged()
         }
         return result
@@ -154,7 +158,8 @@ class LedgerRepository internal constructor(
         id: UUID,
         input: EntryInput,
         readingEdit: LinkedReadingEdit = LinkedReadingEdit.Keep,
-    ): EntrySaveResult = saveEntry(id, input) { notes, fuelVolumeMl ->
+    ): EntrySaveResult {
+        val result = saveEntry(id, input) { notes, fuelVolumeMl ->
         val entryId = id.toString()
         val existing = dao.findById(entryId) ?: return@saveEntry EntrySaveResult.NotFound
         val existingReading = readings.findForEntry(entryId)
@@ -187,6 +192,9 @@ class LedgerRepository internal constructor(
             policyReminder = input.policyReminder,
             policyInsurer = input.policyInsurer?.trim()?.takeIf { it.isNotEmpty() },
             fuelUnitPriceRialsPerLiter = input.fuelUnitPriceRialsPerLiter,
+            policyNumber = input.policyNumber?.trim()?.takeIf { it.isNotEmpty() },
+            policyDiscountPercent = input.policyDiscountPercent,
+            policyCoverageRials = input.policyCoverageRials,
         )
         if (updated == 0) return@saveEntry EntrySaveResult.NotFound
         syncPolicyReminder(id, existing, input)
@@ -197,6 +205,11 @@ class LedgerRepository internal constructor(
             else -> readings.update(reading)
         }
         EntrySaveResult.Saved
+    }
+        if (result == EntrySaveResult.Saved && readingEdit is LinkedReadingEdit.Set) {
+            onPolicyReminderChanged()
+        }
+        return result
     }
 
     suspend fun deleteEntry(id: UUID): EntrySaveResult = deleteEntryInternal(null, id)
@@ -259,7 +272,7 @@ class LedgerRepository internal constructor(
             readingError(reading)?.let { return@saveStandalone it }
             readings.insert(reading)
             EntrySaveResult.Saved
-        }
+        }.also { if (it == EntrySaveResult.Saved) onPolicyReminderChanged() }
 
     suspend fun updateStandaloneReading(id: UUID, input: OdometerInput): EntrySaveResult =
         saveStandalone(input) {
@@ -273,7 +286,7 @@ class LedgerRepository internal constructor(
             readingError(reading)?.let { return@saveStandalone it }
             readings.update(reading)
             EntrySaveResult.Saved
-        }
+        }.also { if (it == EntrySaveResult.Saved) onPolicyReminderChanged() }
 
     suspend fun deleteStandaloneReading(id: UUID): EntrySaveResult = write {
         if (readings.deleteStandalone(id.toString()) == 0) EntrySaveResult.NotFound else EntrySaveResult.Saved
@@ -320,7 +333,13 @@ class LedgerRepository internal constructor(
             return EntrySaveResult.InvalidOccurrenceDate
         }
         if (!isValidPolicy(input.category, input.occurredOn, input.policyType, input.policyExpiresOn, input.policyReminder) ||
-            (input.category != "insurance" && !input.policyInsurer.isNullOrBlank())
+            !isValidPolicyDetails(
+                input.category,
+                input.policyInsurer,
+                input.policyNumber,
+                input.policyDiscountPercent,
+                input.policyCoverageRials,
+            )
         ) {
             return EntrySaveResult.InvalidOccurrenceDate
         }

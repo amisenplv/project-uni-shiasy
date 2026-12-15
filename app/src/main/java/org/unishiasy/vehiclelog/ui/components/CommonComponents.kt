@@ -2,10 +2,20 @@ package org.unishiasy.vehiclelog.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
@@ -123,6 +133,8 @@ fun AppBottomDock(
  * Floating rounded pill navigation dock (32dp rounded corner, elevated surface,
  * selected pill indicator, Persian labels and Material icons).
  */
+internal val FarmoonEaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
 @Composable
 fun FloatingBottomDock(
     selectedTab: MainTab?,
@@ -152,13 +164,28 @@ fun FloatingBottomDock(
                     MainTab.TOOLS -> R.string.dock_tools to R.drawable.ic_tool
                 }
                 val label = stringResource(labelRes)
+                val pillColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                    label = "dockPillColor",
+                )
+                val pillContentColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                    label = "dockPillContentColor",
+                )
+                val horizontalPadding by animateDpAsState(
+                    targetValue = if (isSelected) 14.dp else 12.dp,
+                    animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                    label = "dockPillPadding",
+                )
 
                 Surface(
                     onClick = { onTabSelected(tab) },
                     selected = isSelected,
                     shape = RoundedCornerShape(24.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = pillColor,
+                    contentColor = pillContentColor,
                     modifier = Modifier
                         .testTag("dockTab:${tab.name.lowercase()}")
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -166,7 +193,7 @@ fun FloatingBottomDock(
                 ) {
                     Row(
                         modifier = Modifier.padding(
-                            horizontal = if (isSelected) 14.dp else 12.dp,
+                            horizontal = horizontalPadding,
                             vertical = 10.dp,
                         ),
                         verticalAlignment = Alignment.CenterVertically,
@@ -177,15 +204,23 @@ fun FloatingBottomDock(
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
-                        if (isSelected) {
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                maxLines = 1,
-                            )
+                        AnimatedVisibility(
+                            visible = isSelected,
+                            enter = fadeIn(tween(160, easing = FarmoonEaseOut)) +
+                                expandHorizontally(tween(200, easing = FarmoonEaseOut)),
+                            exit = fadeOut(tween(120)) +
+                                shrinkHorizontally(tween(180, easing = FarmoonEaseOut)),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
@@ -605,10 +640,18 @@ fun DisclosureRow(
                     )
                 }
             }
-            Text(
-                text = if (isExpanded) "▲" else "▼",
-                style = MaterialTheme.typography.labelSmall,
-                color = semanticColors.mutedInk,
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (isExpanded) 180f else 0f,
+                animationSpec = tween(durationMillis = 200, easing = FarmoonEaseOut),
+                label = "collapsibleChevron",
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more),
+                contentDescription = null,
+                tint = semanticColors.mutedInk,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
             )
         }
 
@@ -680,9 +723,22 @@ internal fun LedgerFilterChip(
 @Composable
 internal fun NewEntryFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.dock_new_entry)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else 1f,
+        animationSpec = tween(durationMillis = 130, easing = FarmoonEaseOut),
+        label = "newEntryFabPressScale",
+    )
     FloatingActionButton(
         onClick = onClick,
-        modifier = modifier.semantics { contentDescription = label },
+        interactionSource = interactionSource,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .semantics { contentDescription = label },
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
     ) {

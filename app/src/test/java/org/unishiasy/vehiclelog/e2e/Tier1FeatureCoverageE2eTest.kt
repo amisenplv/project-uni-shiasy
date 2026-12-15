@@ -1124,20 +1124,20 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
     }
 
     @Test
-    fun r6_serviceReminderToggleAppearsOnlyOnServiceCategoriesAndNotWashOrOther() {
+    fun r6_serviceReminderToggleAppearsForServiceWashAndOtherCategories() {
         seedVehicle()
         launchMainActivity()
 
         openEntryFormFromFab("selectorOption:expense")
         clickTag("ledgerCategory")
         clickTag("ledgerCategory:wash")
-        assertTrue(compose.onAllNodesWithTag("entryCreateServiceReminderToggle").fetchSemanticsNodes().isEmpty())
+        waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
 
-        clickTag("ledgerCategory")
+        compose.onNodeWithTag("ledgerCategory").performScrollTo().performClick()
         clickTag("ledgerCategory:other")
-        assertTrue(compose.onAllNodesWithTag("entryCreateServiceReminderToggle").fetchSemanticsNodes().isEmpty())
+        waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
 
-        clickTag("ledgerCategory")
+        compose.onNodeWithTag("ledgerCategory").performScrollTo().performClick()
         clickTag("ledgerCategory:oil_change")
         waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
     }

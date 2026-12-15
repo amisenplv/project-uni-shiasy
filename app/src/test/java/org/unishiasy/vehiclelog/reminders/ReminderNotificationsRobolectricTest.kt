@@ -293,4 +293,102 @@ class ReminderNotificationsRobolectricTest {
         assertFalse(store.wasDelivered(id))
         assertFalse(store.wasDelivered(id, "occ-2"))
     }
+
+    private fun newContextNotifications(): ReminderNotifications = ReminderNotifications(
+        context = app,
+        activeDateReminders = database.reminderDao()::activeDateReminders,
+        clock = mutableClock,
+        preferencesName = preferenceName,
+        deliveryDirectory = directory,
+        activeRemindersWithContext = database.reminderDao()::activeRemindersWithContext,
+    )
+
+    @Test
+    fun contextNotificationsDeliverApproachingAndDueForDateAndMileageWithActionsAndGrouping() = runBlocking<Unit> {
+        val notifications = newContextNotifications()
+        val (ledger, repo) = newRepository(notifications)
+        assertTrue(notifications.setOptedIn(true))
+
+        // Record current mileage = 49,600 km (approaching 50,000 km with default 500 km threshold)
+        assertEquals(
+            EntrySaveResult.Saved,
+            ledger.createStandaloneReading(UUID.randomUUID(), OdometerInput(vehicle.id, "2026-03-20", 49_600L)),
+        )
+        val mileageId = UUID.randomUUID()
+        val dateId = UUID.randomUUID()
+        assertEquals(ReminderWriteResult.Saved, repo.create(vehicle.id, mileageId, ReminderInput("تعویض روغن", dueKilometers = 50_000L)))
+        assertEquals(ReminderWriteResult.Saved, repo.create(vehicle.id, dateId, ReminderInput("بیمه شخص ثالث", dueOn = "2026-03-25")))
+
+        notifications.reconcile(respectQuietHours = false)
+        assertEquals(setOf(mileageId.toString(), dateId.toString()), activeTags())
+
+        val posted = manager.activeNotifications
+        val mileageNotif = posted.first { it.tag == "date-reminder:$mileageId" }.notification
+        assertEquals(NotificationChannels.APPROACHING_CHANNEL, mileageNotif.channelId)
+        assertEquals(vehicle.displayLabel, mileageNotif.extras.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT))
+        assertEquals(2, mileageNotif.actions?.size)
+        // 2 active reminders -> group summary notification is posted
+        assertTrue(posted.any { it.id == 2 && (it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0 })
+
+        // Advance mileage to 50,200 km -> mileage reminder upgrades from APPROACHING to DUE on DATE_CHANNEL
+        assertEquals(
+            EntrySaveResult.Saved,
+            ledger.createStandaloneReading(UUID.randomUUID(), OdometerInput(vehicle.id, "2026-03-21", 50_200L)),
+        )
+        notifications.reconcile(respectQuietHours = false)
+        val dueMileageNotif = manager.activeNotifications.first { it.tag == "date-reminder:$mileageId" }.notification
+        assertEquals(NotificationChannels.DATE_CHANNEL, dueMileageNotif.channelId)
+    }
+
+    @Test
+    fun quietHoursDeferBackgroundReconcileWhileImmediateAndDaytimeDeliver() = runBlocking<Unit> {
+        val notifications = newContextNotifications()
+        val (_, repo) = newRepository(notifications)
+        assertTrue(notifications.setOptedIn(true))
+
+        val id = UUID.randomUUID()
+        assertEquals(ReminderWriteResult.Saved, repo.create(vehicle.id, id, ReminderInput("معاینه فنی", dueOn = "2026-03-21")))
+
+        // 2026-03-20T23:30:00Z == 03:00 Tehran on 2026-03-21 -> inside quiet hours
+        now = Instant.parse("2026-03-20T23:30:00Z")
+        notifications.reconcile(respectQuietHours = true)
+        assertFalse(id.toString() in activeTags())
+
+        // Immediate reconcile ignores quiet hours
+        notifications.reconcile(respectQuietHours = false)
+        assertTrue(id.toString() in activeTags())
+    }
+
+    @Test
+    fun snoozeUntilTomorrowSuppressesSameDayAndRedeliversNextDay() = runBlocking<Unit> {
+        val notifications = newContextNotifications()
+        val (_, repo) = newRepository(notifications)
+        assertTrue(notifications.setOptedIn(true))
+
+        val id = UUID.randomUUID()
+        assertEquals(ReminderWriteResult.Saved, repo.create(vehicle.id, id, ReminderInput("بیمه بدنه", dueOn = "2026-03-21")))
+
+        now = Instant.parse("2026-03-21T07:00:00Z") // 10:30 Tehran
+        notifications.reconcile(respectQuietHours = true)
+        assertTrue(id.toString() in activeTags())
+
+        notifications.snoozeUntilTomorrow(id)
+        assertFalse(id.toString() in activeTags())
+
+        // Still same day -> stays snoozed
+        notifications.reconcile(respectQuietHours = true)
+        assertFalse(id.toString() in activeTags())
+
+        // Next day daytime -> redelivers
+        now = Instant.parse("2026-03-22T07:00:00Z")
+        notifications.reconcile(respectQuietHours = true)
+        assertTrue(id.toString() in activeTags())
+    }
+
+    @Test
+    fun postTestNotificationPostsSampleNotificationWhenAllowed() {
+        val notifications = newContextNotifications()
+        assertTrue(notifications.postTestNotification())
+        assertTrue(manager.activeNotifications.any { it.id == 99 })
+    }
 }

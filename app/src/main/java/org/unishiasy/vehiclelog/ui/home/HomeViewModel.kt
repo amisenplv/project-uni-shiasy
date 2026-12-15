@@ -94,6 +94,7 @@ data class HomeUiState(
         else -> HomeSectionState.Loading
     },
     val standaloneReadings: List<OdometerReadingEntity> = emptyList(),
+    val allReadings: List<OdometerReadingEntity> = emptyList(),
     val readingsState: HomeSectionState<List<OdometerReadingEntity>> = HomeSectionState.Loading,
     val monthlyReportStatus: HomeSectionState<Unit> = HomeSectionState.Loading,
     val odometerDraft: OdometerDraft? = null,
@@ -650,6 +651,7 @@ class HomeViewModel(
                         ComputedHomeHistory(
                             history = history,
                             recentHistory = history.take(RECENT_HISTORY_LIMIT),
+                            allReadings = readings,
                             fuelSummary = summary,
                             latestFuelPriceRelativeDate = relativeDate,
                             monthlyComparison = stats.monthlyComparison,
@@ -678,6 +680,7 @@ class HomeViewModel(
                         current.copy(
                             recentHistory = computed.recentHistory,
                             allHistory = computed.history,
+                            allReadings = computed.allReadings,
                             historyState = HomeSectionState.Loaded(computed.history),
                             fuelSummary = computed.fuelSummary,
                             latestFuelPriceRelativeDate = computed.latestFuelPriceRelativeDate,
@@ -787,6 +790,7 @@ class HomeViewModel(
     private data class ComputedHomeHistory(
         val history: List<HistoryEntry>,
         val recentHistory: List<HistoryEntry>,
+        val allReadings: List<OdometerReadingEntity>,
         val fuelSummary: HomeFuelSummary,
         val latestFuelPriceRelativeDate: String?,
         val monthlyComparison: MonthlyCostComparison,

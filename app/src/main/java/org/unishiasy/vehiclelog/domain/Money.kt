@@ -52,6 +52,26 @@ internal object Money {
         }
     }
 
+    fun calculateFuelVolumeMl(amountRials: Long, priceRialsPerLiter: Long): Long? {
+        if (amountRials <= 0L || priceRialsPerLiter <= 0L) return null
+        return try {
+            val litersTwoDecimals = BigDecimal.valueOf(amountRials)
+                .divide(BigDecimal.valueOf(priceRialsPerLiter), 2, RoundingMode.HALF_EVEN)
+            val roundedMl = litersTwoDecimals.movePointRight(3).longValueExact()
+            if (roundedMl > 0L) {
+                roundedMl
+            } else {
+                BigDecimal.valueOf(amountRials)
+                    .multiply(BigDecimal.valueOf(1_000L))
+                    .divide(BigDecimal.valueOf(priceRialsPerLiter), 0, RoundingMode.HALF_EVEN)
+                    .longValueExact()
+                    .takeIf { it > 0L }
+            }
+        } catch (_: ArithmeticException) {
+            null
+        }
+    }
+
     fun formatFuelUnitCost(amountRials: Long?, volumeMl: Long?): String? {
         if (amountRials == null || volumeMl == null || volumeMl <= 0) return null
         val tomanPerLiter = BigDecimal.valueOf(amountRials, 1)

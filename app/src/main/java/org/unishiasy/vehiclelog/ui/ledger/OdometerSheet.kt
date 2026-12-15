@@ -55,6 +55,7 @@ import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.domain.normalizeInputDigits
 import org.unishiasy.vehiclelog.domain.withPersianDigits
 import org.unishiasy.vehiclelog.ui.components.DismissibleHeading
 import org.unishiasy.vehiclelog.ui.components.JalaliDatePickerDialog
@@ -68,6 +69,7 @@ import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 internal fun OdometerSheet(
     draft: OdometerDraft,
     standaloneReadings: List<OdometerReadingEntity>,
+    allReadings: List<OdometerReadingEntity> = standaloneReadings,
     currentMileage: Long?,
     todayDate: LocalDate,
     onKilometersChange: (String) -> Unit,
@@ -184,6 +186,36 @@ internal fun OdometerSheet(
 
             HorizontalDivider(color = semanticColors.rule)
 
+            val parsedKm = draft.kilometers.trim().normalizeInputDigits()
+                .takeIf { it.isNotEmpty() && it.all { ch -> ch in '0'..'9' } }
+                ?.toLongOrNull()
+            val parsedGregorian = JalaliDates.parseJalali(draft.date)
+            val liveConflict = if (parsedKm != null && parsedGregorian != null) {
+                findOdometerConflict(
+                    readings = allReadings.ifEmpty { standaloneReadings },
+                    occurredOnGregorian = parsedGregorian,
+                    kilometers = parsedKm,
+                    excludedReadingId = draft.id.toString().takeIf { draft.editing },
+                )
+            } else {
+                null
+            }
+            val liveConflictMessage = when (liveConflict) {
+                is OdometerConflictDetail.LowerThanEarlier -> stringResource(
+                    R.string.ledger_mileage_lower_than_earlier,
+                    "\u2066${liveConflict.earlierKm.toString().withPersianDigits()}\u2069",
+                    JalaliDates.formatGregorian(liveConflict.earlierDateGregorian)
+                        ?: liveConflict.earlierDateGregorian.withPersianDigits(),
+                )
+                is OdometerConflictDetail.HigherThanLater -> stringResource(
+                    R.string.ledger_mileage_higher_than_later,
+                    "\u2066${liveConflict.laterKm.toString().withPersianDigits()}\u2069",
+                    JalaliDates.formatGregorian(liveConflict.laterDateGregorian)
+                        ?: liveConflict.laterDateGregorian.withPersianDigits(),
+                )
+                null -> null
+            }
+
             OutlinedTextField(
                 value = draft.kilometers,
                 onValueChange = onKilometersChange,
@@ -197,13 +229,19 @@ internal fun OdometerSheet(
                 },
                 singleLine = true,
                 enabled = !draft.saving,
-                isError = draft.kmError != null,
+                isError = draft.kmError != null || liveConflictMessage != null,
                 shape = VehicleLogShapes.medium,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                 supportingText = {
-                    val support = draft.kmError ?: R.string.odometer_km_hint
-                    Text(stringResource(support))
+                    val supportText = when {
+                        draft.kmError != null && draft.kmError != R.string.ledger_mileage_conflict ->
+                            stringResource(draft.kmError)
+                        liveConflictMessage != null -> liveConflictMessage
+                        draft.kmError != null -> stringResource(draft.kmError)
+                        else -> stringResource(R.string.odometer_km_hint)
+                    }
+                    Text(supportText)
                 },
             )
 

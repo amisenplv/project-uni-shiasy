@@ -6,6 +6,7 @@ import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import org.unishiasy.vehiclelog.data.local.ActiveReminderContext
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.domain.JalaliDates
@@ -32,6 +33,8 @@ class ReminderRepository internal constructor(
 
     internal suspend fun activeDateReminders(): List<ReminderEntity> = dao.activeDateReminders()
 
+    internal suspend fun activeRemindersWithContext(): List<ActiveReminderContext> = dao.activeRemindersWithContext()
+
     // Recollect on resume or a Tehran date change to refresh date-only due status.
     fun observeDue(vehicleId: String): Flow<List<ReminderEntity>> =
         combine(observeForVehicle(vehicleId), ledgerRepository.observeCurrentMileage(vehicleId)) { reminders, mileage ->
@@ -47,7 +50,7 @@ class ReminderRepository internal constructor(
             )
             ReminderWriteResult.Saved
         }
-        if (result == ReminderWriteResult.Saved && input.dueOn != null) onDateCreated()
+        if (result == ReminderWriteResult.Saved) onDateCreated()
         return result
     }
 
@@ -60,7 +63,7 @@ class ReminderRepository internal constructor(
             if (changed == 1) ReminderWriteResult.Saved
             else ReminderWriteResult.NoActiveReminder
         }
-        if (result == ReminderWriteResult.Saved && input.dueOn != null) onDateCreated()
+        if (result == ReminderWriteResult.Saved) onDateCreated()
         return result
     }
 

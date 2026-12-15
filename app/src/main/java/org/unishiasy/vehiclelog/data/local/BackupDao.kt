@@ -32,7 +32,7 @@ internal interface BackupDao {
             (SELECT COUNT(*) FROM odometer_readings) AS readingCount,
             (SELECT COUNT(*) FROM reminders) AS reminderCount,
             (SELECT COALESCE(SUM(LENGTH(displayLabel) + COALESCE(LENGTH(catalogKey), 0)), 0) FROM vehicles) +
-            (SELECT COALESCE(SUM(COALESCE(LENGTH(notes), 0) + COALESCE(LENGTH(station_name), 0) + COALESCE(LENGTH(policyInsurer), 0)), 0) FROM entries) +
+            (SELECT COALESCE(SUM(COALESCE(LENGTH(notes), 0) + COALESCE(LENGTH(station_name), 0) + COALESCE(LENGTH(policyInsurer), 0) + COALESCE(LENGTH(policyNumber), 0)), 0) FROM entries) +
             (SELECT COALESCE(SUM(LENGTH(title)), 0) FROM reminders) AS totalTextChars
     """)
     suspend fun capacityStats(): BackupCapacityStats

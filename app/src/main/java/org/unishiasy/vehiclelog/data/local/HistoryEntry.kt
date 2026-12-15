@@ -18,4 +18,7 @@ data class HistoryEntry(
     val policyReminder: Boolean = false,
     val policyInsurer: String? = null,
     val fuelUnitPriceRialsPerLiter: Long? = null,
+    val policyNumber: String? = null,
+    val policyDiscountPercent: Int? = null,
+    val policyCoverageRials: Long? = null,
 )

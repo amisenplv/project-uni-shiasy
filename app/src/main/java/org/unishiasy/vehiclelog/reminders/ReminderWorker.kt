@@ -9,13 +9,21 @@ import org.unishiasy.vehiclelog.VehicleLedgerApplication
 
 class ReminderWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = reconcileReminders(
-        (applicationContext as VehicleLedgerApplication).container.reminderNotifications,
+        notifications = (applicationContext as VehicleLedgerApplication).container.reminderNotifications,
+        respectQuietHours = inputData.getBoolean(KEY_RESPECT_QUIET_HOURS, false),
     )
+
+    companion object {
+        const val KEY_RESPECT_QUIET_HOURS = "respect_quiet_hours"
+    }
 }
 
-internal suspend fun reconcileReminders(notifications: ReminderNotifications): androidx.work.ListenableWorker.Result =
+internal suspend fun reconcileReminders(
+    notifications: ReminderNotifications,
+    respectQuietHours: Boolean = false,
+): androidx.work.ListenableWorker.Result =
     try {
-        notifications.reconcile()
+        notifications.reconcile(respectQuietHours = respectQuietHours)
         androidx.work.ListenableWorker.Result.success()
     } catch (_: IOException) {
         androidx.work.ListenableWorker.Result.retry()

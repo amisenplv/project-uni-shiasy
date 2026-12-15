@@ -1,6 +1,13 @@
 package org.unishiasy.vehiclelog.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -153,6 +160,7 @@ internal fun HomeScreen(
         OdometerSheet(
             draft = draft,
             standaloneReadings = state.standaloneReadings,
+            allReadings = state.allReadings,
             currentMileage = state.selectedVehicleMileage,
             todayDate = today,
             onKilometersChange = viewModel::changeOdometerKilometers,
@@ -352,85 +360,101 @@ internal fun HomeScreen(
                 }
 
                 val dueReminder = dueReminders?.firstOrNull()
-                if (dueReminder != null && onOpenReminders != null) {
-                    Surface(
-                        onClick = { onOpenReminders(selectedVehicle) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("homeDue:${dueReminder.id}"),
-                        shape = RoundedCornerShape(16.dp),
-                        color = semanticColors.warningSurface,
-                        border = BorderStroke(1.dp, semanticColors.warningEdge),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                val showDueBanner = dueReminder != null && onOpenReminders != null
+                val showApproachingBanner = dueCount == 0 && dueReminder == null &&
+                    state.approachingRemindersCount > 0 && onOpenReminders != null
+                AnimatedVisibility(
+                    visible = showDueBanner,
+                    enter = fadeIn(tween(200, easing = FarmoonEaseOut)) + expandVertically(tween(220, easing = FarmoonEaseOut)),
+                    exit = fadeOut(tween(150)) + shrinkVertically(tween(180, easing = FarmoonEaseOut)),
+                ) {
+                    if (dueReminder != null && onOpenReminders != null) {
+                        Surface(
+                            onClick = { onOpenReminders(selectedVehicle) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("homeDue:${dueReminder.id}"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = semanticColors.warningSurface,
+                            border = BorderStroke(1.dp, semanticColors.warningEdge),
                         ) {
-                            Icon(
-                                painterResource(R.drawable.ic_bell),
-                                contentDescription = null,
-                                tint = semanticColors.onWarning,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(dueReminder.title, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    stringResource(R.string.reminder_status_due),
-                                    color = semanticColors.onWarning,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.testTag("homeReminderStatusPill"),
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_bell),
+                                    contentDescription = null,
+                                    tint = semanticColors.onWarning,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(dueReminder.title, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        stringResource(R.string.reminder_status_due),
+                                        color = semanticColors.onWarning,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.testTag("homeReminderStatusPill"),
+                                    )
+                                }
+                                Icon(
+                                    painterResource(R.drawable.ic_chevron_end),
+                                    contentDescription = null,
+                                    tint = semanticColors.onWarning,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
-                            Icon(
-                                painterResource(R.drawable.ic_chevron_end),
-                                contentDescription = null,
-                                tint = semanticColors.onWarning,
-                                modifier = Modifier.size(20.dp),
-                            )
                         }
                     }
-                } else if (dueCount == 0 && dueReminder == null && state.approachingRemindersCount > 0 && onOpenReminders != null) {
-                    Surface(
-                        onClick = { onOpenReminders(selectedVehicle) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("homeApproachingReminders"),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, semanticColors.warningEdge),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                }
+                AnimatedVisibility(
+                    visible = showApproachingBanner,
+                    enter = fadeIn(tween(200, easing = FarmoonEaseOut)) + expandVertically(tween(220, easing = FarmoonEaseOut)),
+                    exit = fadeOut(tween(150)) + shrinkVertically(tween(180, easing = FarmoonEaseOut)),
+                ) {
+                    if (onOpenReminders != null) {
+                        Surface(
+                            onClick = { onOpenReminders(selectedVehicle) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("homeApproachingReminders"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, semanticColors.warningEdge),
                         ) {
-                            Icon(
-                                painterResource(R.drawable.ic_bell),
-                                contentDescription = null,
-                                tint = semanticColors.onWarning,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.home_reminders_approaching_banner,
-                                        state.approachingRemindersCount.toString().withPersianDigits(),
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_bell),
+                                    contentDescription = null,
+                                    tint = semanticColors.onWarning,
+                                    modifier = Modifier.size(22.dp),
                                 )
-                                Text(
-                                    text = stringResource(R.string.home_reminders_approaching_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.home_reminders_approaching_banner,
+                                            state.approachingRemindersCount.toString().withPersianDigits(),
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.home_reminders_approaching_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(
+                                    painterResource(R.drawable.ic_chevron_end),
+                                    contentDescription = null,
+                                    tint = semanticColors.onWarning,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
-                            Icon(
-                                painterResource(R.drawable.ic_chevron_end),
-                                contentDescription = null,
-                                tint = semanticColors.onWarning,
-                                modifier = Modifier.size(20.dp),
-                            )
                         }
                     }
                 }
@@ -666,7 +690,11 @@ internal fun HomeScreen(
                 }
             }
 
-            if (showVehicleSavedBanner) {
+            AnimatedVisibility(
+                visible = showVehicleSavedBanner,
+                enter = fadeIn(tween(200, easing = FarmoonEaseOut)) + expandVertically(tween(200, easing = FarmoonEaseOut)),
+                exit = fadeOut(tween(150)) + shrinkVertically(tween(160, easing = FarmoonEaseOut)),
+            ) {
                 NoticeBanner(
                     title = stringResource(R.string.vehicle_saved),
                     tone = NoticeTone.Success,
@@ -674,12 +702,18 @@ internal fun HomeScreen(
                 )
             }
 
-            state.odometerFeedbackRes?.let { feedbackRes ->
-                NoticeBanner(
-                    title = stringResource(feedbackRes),
-                    tone = NoticeTone.Success,
-                    modifier = Modifier.testTag("homeOdometerSavedBanner"),
-                )
+            AnimatedVisibility(
+                visible = state.odometerFeedbackRes != null,
+                enter = fadeIn(tween(200, easing = FarmoonEaseOut)) + expandVertically(tween(200, easing = FarmoonEaseOut)),
+                exit = fadeOut(tween(150)) + shrinkVertically(tween(160, easing = FarmoonEaseOut)),
+            ) {
+                state.odometerFeedbackRes?.let { feedbackRes ->
+                    NoticeBanner(
+                        title = stringResource(feedbackRes),
+                        tone = NoticeTone.Success,
+                        modifier = Modifier.testTag("homeOdometerSavedBanner"),
+                    )
+                }
             }
 
             if (showStaleBackupBanner && onOpenSettings != null) {

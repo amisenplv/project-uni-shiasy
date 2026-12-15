@@ -1,6 +1,11 @@
 package org.unishiasy.vehiclelog.ui.ledger
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.remember
+import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,11 +114,6 @@ internal fun MonthlyDashboardScreen(
     val monthReport = state.selectedReport
     val categories = monthReport?.categories.orEmpty()
     val semanticColors = LocalVehicleLogSemanticColors.current
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(state.selectedTab) {
-        listState.scrollToItem(0)
-    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -144,16 +144,24 @@ internal fun MonthlyDashboardScreen(
                 )
             }
 
-            LazyColumn(
-                state = listState,
+            Crossfade(
+                targetState = state.selectedTab,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .testTag("monthlyDashboard"),
-                contentPadding = PaddingValues(vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+                    .fillMaxWidth(),
+                animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                label = "dashboardTabCrossfade",
+            ) { activeTab ->
+                val tabListState = remember(activeTab) { LazyListState() }
+                LazyColumn(
+                    state = tabListState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
+                        .testTag("monthlyDashboard"),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                 when {
                     state.failed -> item(key = "dashboard_failed") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -180,7 +188,7 @@ internal fun MonthlyDashboardScreen(
                         )
                     }
 
-                    state.selectedTab == DashboardTab.COSTS -> {
+                    activeTab == DashboardTab.COSTS -> {
                         if (report != null) {
                             item(key = "costs_month_selector") {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -422,7 +430,7 @@ internal fun MonthlyDashboardScreen(
                         }
                     }
 
-                    state.selectedTab == DashboardTab.FILL_UPS -> {
+                    activeTab == DashboardTab.FILL_UPS -> {
                         if (statistics == null) {
                             item(key = "fillups_loading") {
                                 Text(
@@ -447,7 +455,7 @@ internal fun MonthlyDashboardScreen(
                         }
                     }
 
-                    state.selectedTab == DashboardTab.DISTANCE -> {
+                    activeTab == DashboardTab.DISTANCE -> {
                         if (statistics == null) {
                             item(key = "distance_loading") {
                                 Text(
@@ -469,7 +477,7 @@ internal fun MonthlyDashboardScreen(
                         }
                     }
 
-                    state.selectedTab == DashboardTab.CHARTS -> {
+                    activeTab == DashboardTab.CHARTS -> {
                         item(key = "charts_timeframes") {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
@@ -592,6 +600,7 @@ internal fun MonthlyDashboardScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -19,6 +19,9 @@ data class EntryInput(
     val policyReminder: Boolean = false,
     val policyInsurer: String? = null,
     val fuelUnitPriceRialsPerLiter: Long? = null,
+    val policyNumber: String? = null,
+    val policyDiscountPercent: Int? = null,
+    val policyCoverageRials: Long? = null,
 )
 
 internal fun policyReminderId(entryId: UUID): UUID =
@@ -32,6 +35,24 @@ internal fun isValidPolicy(category: String, issuedOn: String, type: String?, ex
     if (category != "insurance" || type !in setOf("third_party", "body")) return false
     if (expiry == null) return !reminder
     return isValidOccurrenceDate(expiry) && expiry >= issuedOn
+}
+
+internal fun isValidPolicyDetails(
+    category: String,
+    policyInsurer: String?,
+    policyNumber: String?,
+    policyDiscountPercent: Int?,
+    policyCoverageRials: Long?,
+): Boolean {
+    if (category != "insurance") {
+        return policyInsurer.isNullOrBlank() &&
+            policyNumber.isNullOrBlank() &&
+            policyDiscountPercent == null &&
+            policyCoverageRials == null
+    }
+    if (policyDiscountPercent != null && policyDiscountPercent !in 0..100) return false
+    if (policyCoverageRials != null && policyCoverageRials <= 0L) return false
+    return true
 }
 
 private val datePattern = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")

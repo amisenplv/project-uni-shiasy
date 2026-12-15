@@ -486,7 +486,7 @@ class LedgerViewModelTest {
         assertEquals(1, remindersAfterKm.size)
         assertNull(remindersAfterKm.single().dueOn)
         assertEquals(46_000L, remindersAfterKm.single().dueKilometers)
-        assertEquals(0, callbackCount.get())
+        assertEquals(1, callbackCount.get())
 
         // 2. Repair without mileage + toggle ON -> date fallback + schedules notification reconciliation
         val repairVm = createVm(key = "svc-date", repo = callbackRepo)
@@ -499,16 +499,16 @@ class LedgerViewModelTest {
         assertEquals(2, remindersAfterDate.size)
         val dateReminder = remindersAfterDate.single { it.dueOn != null }
         assertNull(dateReminder.dueKilometers)
-        assertEquals(1, callbackCount.get())
+        assertEquals(2, callbackCount.get())
 
-        // 3. Toggle ON then switch category to wash -> creates zero reminders
-        val washVm = createVm(key = "svc-wash", repo = callbackRepo)
-        washVm.openQuickAdd(vehicleA, EntryCategory.Parts)
-        washVm.changeServiceReminder(true)
-        washVm.changeCategory(EntryCategory.Wash)
-        washVm.changeField(EntryField.Amount, "200000")
-        washVm.save()
-        withTimeout(5_000) { washVm.state.first { it.vehicle == null && it.draft == null } }
+        // 3. Toggle ON then switch category to fuel -> creates zero reminders
+        val fuelVm = createVm(key = "svc-fuel", repo = callbackRepo)
+        fuelVm.openQuickAdd(vehicleA, EntryCategory.Parts)
+        fuelVm.changeServiceReminder(true)
+        fuelVm.changeCategory(EntryCategory.Fuel)
+        fuelVm.changeField(EntryField.Amount, "200000")
+        fuelVm.save()
+        withTimeout(5_000) { fuelVm.state.first { it.vehicle == null && it.draft == null } }
         assertEquals(2, database.reminderDao().observeForVehicle(vehicleA.id).first().size)
 
         // 4. MileageConflict keeps toggle ON and saveWithoutMileage() succeeds with date fallback

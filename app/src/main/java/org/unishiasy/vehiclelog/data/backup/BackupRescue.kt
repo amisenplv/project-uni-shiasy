@@ -93,6 +93,15 @@ internal object BackupRescue {
                     e.policyInsurer?.let { insurer ->
                         writer.write(",\"policyInsurer\":"); writer.write(JsonPrimitive(insurer).toString())
                     }
+                    e.policyNumber?.let { number ->
+                        writer.write(",\"policyNumber\":"); writer.write(JsonPrimitive(number).toString())
+                    }
+                    e.policyDiscountPercent?.let { discount ->
+                        writer.write(",\"policyDiscountPercent\":"); writer.write(JsonPrimitive(discount).toString())
+                    }
+                    e.policyCoverageRials?.let { coverage ->
+                        writer.write(",\"policyCoverageRials\":"); writer.write(JsonPrimitive(coverage).toString())
+                    }
                     writer.write("}")
                 }
 
@@ -264,10 +273,15 @@ internal object BackupRescue {
         } else {
             setOf("id", "vehicleId", "category", "occurredOn", "createdAtEpochMillis", "notes", "amountRials", "fuelVolumeMl")
         }
-        val allowed = required + setOf("stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn", "policyReminder", "policyInsurer")
+        val allowed = required + setOf(
+            "stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn",
+            "policyReminder", "policyInsurer", "policyNumber", "policyDiscountPercent", "policyCoverageRials",
+        )
         checkKeys(map, required, allowed)
         val minute = map.optLong("occurredAtMinute")
         checkSnapshot(minute == null || minute in 0L..1439L, BackupError.InvalidEntry)
+        val discount = map.optLong("policyDiscountPercent")
+        checkSnapshot(discount == null || discount in 0L..100L, BackupError.InvalidEntry)
         return EntryEntity(
             map.reqText("id"), map.reqText("vehicleId"), map.reqText("category"), map.reqText("occurredOn"),
             map.reqLong("createdAtEpochMillis"), map.optText("notes"), map.optLong("amountRials"), map.optLong("fuelVolumeMl"),
@@ -275,6 +289,9 @@ internal object BackupRescue {
             map.optText("policyType"), map.optText("policyExpiresOn"), map.optBool("policyReminder", false),
             map.optText("policyInsurer"),
             if (version >= BackupCodec.VERSION_V2) map.optLong("fuelUnitPriceRialsPerLiter") else null,
+            map.optText("policyNumber"),
+            discount?.toInt(),
+            map.optLong("policyCoverageRials"),
         )
     }
 

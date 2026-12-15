@@ -4,10 +4,19 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.graphics.graphicsLayer
+import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
@@ -118,6 +127,7 @@ import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
 import org.unishiasy.vehiclelog.data.EntrySaveResult
 import org.unishiasy.vehiclelog.data.VehicleSaveResult
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
+import org.unishiasy.vehiclelog.data.parseFuelVolumeMl
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
@@ -1136,8 +1146,28 @@ private fun EntryForm(
             EntryTextField(
                 draft.policyInsurer, EntryField.PolicyInsurer, R.string.ledger_policy_optional_insurer, state, ledger,
                 placeholder = R.string.ledger_placeholder_insurer,
+                imeAction = ImeAction.Next,
             )
             PolicyTypeChoices(draft, state, ledger)
+            EntryTextField(
+                draft.policyNumber, EntryField.PolicyNumber, R.string.ledger_policy_optional_number, state, ledger,
+                keyboard = KeyboardType.Text,
+                placeholder = R.string.ledger_placeholder_policy_number,
+                imeAction = ImeAction.Next,
+            )
+            EntryTextField(
+                draft.policyDiscountPercent, EntryField.PolicyDiscount, R.string.ledger_policy_optional_discount, state, ledger,
+                keyboard = KeyboardType.Number,
+                placeholder = R.string.ledger_placeholder_policy_discount,
+                imeAction = ImeAction.Next,
+            )
+            EntryTextField(
+                draft.policyCoverage, EntryField.PolicyCoverage, R.string.ledger_policy_optional_coverage, state, ledger,
+                keyboard = KeyboardType.Decimal,
+                placeholder = R.string.ledger_placeholder_policy_coverage,
+                imeAction = ImeAction.Next,
+                visualTransformation = amountVisualTransformation,
+            )
         }
         EntryMileageFields(draft, state, ledger)
     }
@@ -1256,11 +1286,19 @@ private fun EntryForm(
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Text(
-                    if (detailsExpanded) "▲" else "▼",
-                    modifier = Modifier.clearAndSetSemantics { },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
+                val notesChevronRotation by animateFloatAsState(
+                    targetValue = if (detailsExpanded) 180f else 0f,
+                    animationSpec = tween(durationMillis = 200, easing = FarmoonEaseOut),
+                    label = "notesChevronRotation",
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_expand_more),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { rotationZ = notesChevronRotation }
+                        .clearAndSetSemantics { },
+                    tint = MaterialTheme.colorScheme.outline,
                 )
             }
 
@@ -1420,11 +1458,19 @@ private fun FuelPriceFields(
     ledger: LedgerViewModel,
     amountTransformation: VisualTransformation,
 ) {
-    // 1. Volume first
+    // 1. Volume first (with live tank-capacity check)
+    val tankCapacityMl = state.vehicle?.tankCapacityMl
+    val parsedVolumeMl = parseFuelVolumeMl(draft.volume)
+    val tankOverflowMessage = if (tankCapacityMl != null && parsedVolumeMl != null && parsedVolumeMl > tankCapacityMl) {
+        stringResource(R.string.ledger_volume_exceeds_tank_detail, formatFuelVolumeInput(tankCapacityMl))
+    } else {
+        null
+    }
     EntryTextField(
         draft.volume, EntryField.Volume, R.string.ledger_volume, state, ledger,
         keyboard = KeyboardType.Decimal,
         placeholder = R.string.ledger_placeholder_volume,
+        liveErrorMessage = tankOverflowMessage,
         imeAction = if (draft.fuelPrice == FuelPrice.Custom) ImeAction.Next else ImeAction.Done,
         keyboardActions = KeyboardActions(onDone = { ledger.save() }),
     )
@@ -1463,7 +1509,11 @@ private fun FuelPriceFields(
             }
         }
     }
-    if (draft.fuelPrice == FuelPrice.Custom) {
+    AnimatedVisibility(
+        visible = draft.fuelPrice == FuelPrice.Custom,
+        enter = expandVertically(tween(200, easing = FarmoonEaseOut)) + fadeIn(tween(180, easing = FarmoonEaseOut)),
+        exit = shrinkVertically(tween(160, easing = FarmoonEaseOut)) + fadeOut(tween(120)),
+    ) {
         EntryTextField(
             draft.customFuelPrice, EntryField.UnitPrice, R.string.ledger_fuel_custom_unit_cost, state, ledger,
             keyboard = KeyboardType.Decimal,
@@ -1471,7 +1521,8 @@ private fun FuelPriceFields(
             imeAction = ImeAction.Next,
             visualTransformation = amountTransformation,
         )
-    } else {
+    }
+    if (draft.fuelPrice != FuelPrice.Custom) {
         if (draft.fuelPrice == null) {
             (draft.derivedFuelRate?.let { stringResource(R.string.ledger_fuel_derived_rate, it) }
                 ?: draft.savedFuelRate?.let { stringResource(R.string.ledger_fuel_saved_rate, it) })?.let {
@@ -1488,9 +1539,17 @@ private fun FuelPriceFields(
     }
     // 3. Live calculation preview card (liter x rate, plus override indicator if user entered a different amount)
     val total = draft.displayFuelTotalRials
+    val rateBasedTotal = draft.fuelAmountRials()
     val manualAmountRials = (Money.parseToman(draft.amount) as? TomanParseResult.Amount)?.rials
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.85f,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ),
         shape = VehicleLogShapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -1508,7 +1567,10 @@ private fun FuelPriceFields(
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.primary,
             )
-            if (manualAmountRials != null && total != null && manualAmountRials != total) {
+            if (manualAmountRials != null && rateBasedTotal != null &&
+                draft.autoFilledFuelField != EntryField.Amount &&
+                manualAmountRials != rateBasedTotal
+            ) {
                 Text(
                     text = stringResource(
                         R.string.ledger_fuel_override_preview,
@@ -1517,15 +1579,20 @@ private fun FuelPriceFields(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            } else {
+                Text(
+                    text = stringResource(R.string.ledger_fuel_auto_calculated_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
-    // 4. Optional final amount override (for tips / extra fees)
+    // 4. Final amount (auto-calculated from volume x rate, or editable for tips / extra fees / reverse calculation)
     EntryTextField(
         draft.amount, EntryField.Amount, R.string.ledger_fuel_optional_amount_label, state, ledger,
         keyboard = KeyboardType.Decimal,
         placeholder = R.string.ledger_placeholder_fuel_amount,
-        hint = R.string.ledger_fuel_optional_amount_hint,
         imeAction = ImeAction.Next,
         visualTransformation = amountTransformation,
     )
@@ -1617,12 +1684,41 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        val parsedKm = draft.parsedValidKilometers()
+        val occurredOnGregorian = if (draft.date.isBlank()) draft.originalGregorianDate else JalaliDates.parseJalali(draft.date)
+        val liveConflict = if (!draft.omitMileage && parsedKm != null && occurredOnGregorian != null) {
+            findOdometerConflict(
+                readings = state.allReadings,
+                occurredOnGregorian = occurredOnGregorian,
+                kilometers = parsedKm,
+                excludedEntryId = draft.id.toString().takeIf { draft.editing },
+            )
+        } else {
+            null
+        }
+        val liveConflictMessage = when (liveConflict) {
+            is OdometerConflictDetail.LowerThanEarlier -> stringResource(
+                R.string.ledger_mileage_lower_than_earlier,
+                "\u2066${liveConflict.earlierKm.toString().withPersianDigits()}\u2069",
+                JalaliDates.formatGregorian(liveConflict.earlierDateGregorian)
+                    ?: liveConflict.earlierDateGregorian.withPersianDigits(),
+            )
+            is OdometerConflictDetail.HigherThanLater -> stringResource(
+                R.string.ledger_mileage_higher_than_later,
+                "\u2066${liveConflict.laterKm.toString().withPersianDigits()}\u2069",
+                JalaliDates.formatGregorian(liveConflict.laterDateGregorian)
+                    ?: liveConflict.laterDateGregorian.withPersianDigits(),
+            )
+            null -> null
+        }
+
         EntryTextField(
             draft.mileage, EntryField.Mileage, R.string.ledger_vehicle_kilometers, state, ledger,
             keyboard = KeyboardType.Number,
             enabled = !state.saving && !draft.omitMileage,
             placeholder = R.string.ledger_placeholder_mileage,
             hint = if (draft.originalMileage != null && !draft.omitMileage) R.string.ledger_keep_mileage else null,
+            liveErrorMessage = liveConflictMessage,
             imeAction = ImeAction.Done,
             keyboardActions = KeyboardActions(onDone = { ledger.save() }),
         )
@@ -1712,6 +1808,8 @@ private fun ServiceReminderSection(
                         EntryCategory.OilChange -> R.string.entry_service_reminder_title_oil_change
                         EntryCategory.Repair -> R.string.entry_service_reminder_title_repair
                         EntryCategory.Parts -> R.string.entry_service_reminder_title_parts
+                        EntryCategory.Wash -> R.string.entry_service_reminder_title_wash
+                        EntryCategory.Other -> R.string.entry_service_reminder_title_other
                         else -> R.string.entry_service_reminder_toggle_title
                     },
                 )
@@ -1855,6 +1953,7 @@ private fun EntryTextField(
     enabled: Boolean = !state.saving,
     @StringRes placeholder: Int? = null,
     @StringRes hint: Int? = null,
+    liveErrorMessage: String? = null,
     imeAction: ImeAction = ImeAction.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = if (keyboard == KeyboardType.Text) {
@@ -1864,8 +1963,8 @@ private fun EntryTextField(
     },
 ) {
     val errorRes = state.fieldErrors[field]
-    val errorMessage = errorRes?.let { stringResource(it) }
-    val supportingText = errorRes ?: hint
+    val resolvedError = liveErrorMessage ?: errorRes?.let { stringResource(it) }
+    val supportingMessage = resolvedError ?: hint?.let { stringResource(it) }
     val bringIntoView = remember { BringIntoViewRequester() }
     val firstInvalidField = state.fieldErrors.keys.minByOrNull { it.ordinal }
     LaunchedEffect(firstInvalidField == field) {
@@ -1878,7 +1977,7 @@ private fun EntryTextField(
             .fillMaxWidth()
             .bringIntoViewRequester(bringIntoView)
             .testTag("ledger${field.name}")
-            .semantics { if (errorMessage != null) error(errorMessage) },
+            .semantics { if (resolvedError != null) error(resolvedError) },
         label = { Text(stringResource(label)) },
         placeholder = placeholder?.let {
             {
@@ -1889,9 +1988,9 @@ private fun EntryTextField(
             }
         },
         enabled = enabled,
-        isError = errorRes != null,
+        isError = resolvedError != null,
         shape = VehicleLogShapes.medium,
-        supportingText = supportingText?.let { { Text(stringResource(it)) } },
+        supportingText = supportingMessage?.let { { Text(it) } },
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 2,
         textStyle = MaterialTheme.typography.bodyLarge.copy(

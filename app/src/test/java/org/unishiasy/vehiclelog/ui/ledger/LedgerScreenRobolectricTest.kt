@@ -328,9 +328,9 @@ class LedgerScreenRobolectricTest {
         val station = compose.onNodeWithTag("ledgerStationName")
         assertTrue(mileage.getUnclippedBoundsInRoot().bottom <= station.getUnclippedBoundsInRoot().top)
         assertTrue(station.getUnclippedBoundsInRoot().bottom <= toggle.getUnclippedBoundsInRoot().top)
-        mileage.assertTextContains("کیلومتر خودرو (اختیاری)")
-        station.assertTextContains("نام جایگاه (اختیاری)")
-        toggle.assertTextContains("یادداشت (اختیاری)")
+        mileage.assertTextContains("کیلومتر خودرو")
+        station.assertTextContains("نام جایگاه")
+        toggle.assertTextContains("یادداشت")
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بسته‌شده"))
         compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
@@ -363,7 +363,15 @@ class LedgerScreenRobolectricTest {
         compose.waitForIdle()
         compose.onNodeWithTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
 
-        for (nonService in listOf(EntryCategory.Wash, EntryCategory.Other, EntryCategory.Insurance, EntryCategory.Fuel)) {
+        ledgerVm.changeCategory(EntryCategory.Wash)
+        compose.waitForIdle()
+        compose.onNodeWithTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
+
+        ledgerVm.changeCategory(EntryCategory.Other)
+        compose.waitForIdle()
+        compose.onNodeWithTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
+
+        for (nonService in listOf(EntryCategory.Insurance, EntryCategory.Fuel)) {
             ledgerVm.changeCategory(nonService)
             compose.waitForIdle()
             assertTrue(

@@ -103,3 +103,11 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         db.execSQL("ALTER TABLE `entries` ADD COLUMN `fuelUnitPriceRialsPerLiter` INTEGER")
     }
 }
+
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `policyNumber` TEXT")
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `policyDiscountPercent` INTEGER")
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `policyCoverageRials` INTEGER")
+    }
+}

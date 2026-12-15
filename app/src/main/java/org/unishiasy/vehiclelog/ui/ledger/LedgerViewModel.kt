@@ -25,6 +25,7 @@ import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.EntrySaveResult
 import org.unishiasy.vehiclelog.data.LedgerRepository
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
+import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.JalaliMonth
@@ -36,6 +37,7 @@ internal data class LedgerUiState(
     val vehicle: VehicleEntity? = null,
     val entries: List<HistoryEntry>? = null,
     val latestMileage: Long? = null,
+    val allReadings: List<OdometerReadingEntity> = emptyList(),
     val listFailed: Boolean = false,
     val openingEntry: Boolean = false,
     val draft: EntryDraft? = null,
@@ -213,13 +215,18 @@ internal class LedgerViewModel(
     private fun observe(vehicleId: String) {
         observation?.cancel()
         observation = viewModelScope.launch {
-            combine(repository.observeHistoryForVehicle(vehicleId), repository.observeCurrentMileage(vehicleId), ::Pair)
+            combine(
+                repository.observeHistoryForVehicle(vehicleId),
+                repository.observeCurrentMileage(vehicleId),
+                safeAllReadingsFlow(vehicleId),
+                ::Triple,
+            )
                 .catch { failure ->
                     if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
                     updateState { it.copy(listFailed = true) }
                 }
-                .collect { (entries, mileage) ->
-                    updateState { it.copy(entries = entries, latestMileage = mileage) }
+                .collect { (entries, mileage, readings) ->
+                    updateState { it.copy(entries = entries, latestMileage = mileage, allReadings = readings) }
                 }
         }
     }
@@ -475,17 +482,23 @@ internal class LedgerViewModel(
         it.copy(serviceReminderIntervalMonths = months)
     }
 
-    fun changeField(field: EntryField, value: String) = change(setOf(field)) {
+    fun changeField(field: EntryField, value: String) = change(
+        when (field) {
+            EntryField.Amount, EntryField.Volume, EntryField.UnitPrice ->
+                setOf(EntryField.Amount, EntryField.Volume, EntryField.UnitPrice)
+            else -> setOf(field)
+        },
+    ) {
         when (field) {
             EntryField.Category -> it
-            EntryField.Amount -> it.copy(amount = value)
+            EntryField.Amount -> it.copy(amount = value).withFuelAutoCalculation(EntryField.Amount)
             EntryField.Date -> if (it.category == EntryCategory.Insurance) {
                 it.copy(date = value, policyExpiry = autoPolicyExpiryJalali(value))
             } else {
                 it.copy(date = value)
             }
-            EntryField.Volume -> it.copy(volume = value)
-            EntryField.UnitPrice -> it.copy(customFuelPrice = value)
+            EntryField.Volume -> it.copy(volume = value).withFuelAutoCalculation(EntryField.Volume)
+            EntryField.UnitPrice -> it.copy(customFuelPrice = value).withFuelAutoCalculation(EntryField.UnitPrice)
             EntryField.Mileage -> it.copy(mileage = value)
             EntryField.Notes -> it.copy(notes = value)
             EntryField.StationName -> it.copy(stationName = value)
@@ -493,11 +506,18 @@ internal class LedgerViewModel(
             EntryField.PolicyType -> it.copy(policyType = value)
             EntryField.PolicyExpiry -> it.copy(policyExpiry = value)
             EntryField.PolicyInsurer -> it.copy(policyInsurer = value)
+            EntryField.PolicyNumber -> it.copy(policyNumber = value)
+            EntryField.PolicyDiscount -> it.copy(policyDiscountPercent = value)
+            EntryField.PolicyCoverage -> it.copy(policyCoverage = value)
             EntryField.ServiceReminder -> it
         }
     }
 
-    fun selectFuelPrice(price: FuelPrice) = change(setOf(EntryField.UnitPrice)) { it.copy(fuelPrice = price) }
+    fun selectFuelPrice(price: FuelPrice) = change(
+        setOf(EntryField.UnitPrice, EntryField.Amount, EntryField.Volume),
+    ) {
+        it.copy(fuelPrice = price).withFuelAutoCalculation(EntryField.UnitPrice)
+    }
 
     fun changeFullTank(isFullTank: Boolean) = change(emptySet()) {
         it.copy(isFullTank = isFullTank)
@@ -559,7 +579,10 @@ internal class LedgerViewModel(
         val current = state.value
         val draft = current.draft ?: return
         if (current.saving) return
-        when (val validation = draft.validate(fallbackMileageKm = current.latestMileage)) {
+        when (val validation = draft.validate(
+            fallbackMileageKm = current.latestMileage,
+            tankCapacityMl = current.vehicle?.tankCapacityMl,
+        )) {
             is DraftValidation.Invalid -> setState(current.copy(fieldErrors = validation.errors))
             is DraftValidation.Valid -> {
                 setState(current.copy(saving = true, fieldErrors = emptyMap(), result = null, lastActionWasDelete = false))
@@ -621,6 +644,7 @@ internal class LedgerViewModel(
         handle[KEY_VEHICLE_CATALOG] = vehicle?.catalogKey
         handle[KEY_VEHICLE_YEAR] = vehicle?.productionYear
         handle[KEY_VEHICLE_CALENDAR] = vehicle?.productionYearCalendar
+        handle[KEY_VEHICLE_TANK_CAPACITY_ML] = vehicle?.tankCapacityMl
 
         val draft = state.draft
         handle[KEY_DRAFT_PRESENT] = draft != null
@@ -647,6 +671,9 @@ internal class LedgerViewModel(
         handle[KEY_DRAFT_TIME] = draft?.time
         handle[KEY_POLICY_TYPE] = draft?.policyType
         handle[KEY_POLICY_INSURER] = draft?.policyInsurer
+        handle[KEY_POLICY_NUMBER] = draft?.policyNumber
+        handle[KEY_POLICY_DISCOUNT] = draft?.policyDiscountPercent
+        handle[KEY_POLICY_COVERAGE] = draft?.policyCoverage
         handle[KEY_POLICY_EXPIRY] = draft?.policyExpiry
         handle[KEY_POLICY_REMINDER] = draft?.policyReminder
         handle[KEY_DRAFT_IS_FULL_TANK] = draft?.isFullTank
@@ -682,6 +709,7 @@ internal class LedgerViewModel(
         private const val KEY_VEHICLE_CATALOG = "ledger_vm_vehicle_catalog"
         private const val KEY_VEHICLE_YEAR = "ledger_vm_vehicle_year"
         private const val KEY_VEHICLE_CALENDAR = "ledger_vm_vehicle_calendar"
+        private const val KEY_VEHICLE_TANK_CAPACITY_ML = "ledger_vm_vehicle_tank_capacity_ml"
 
         private const val KEY_DRAFT_CHANGED = "ledger_vm_draft_changed"
         private const val KEY_RETURN_TO_HOME = "ledger_vm_return_to_home"
@@ -705,6 +733,9 @@ internal class LedgerViewModel(
         private const val KEY_DRAFT_NOTES = "ledger_vm_draft_notes"
         private const val KEY_POLICY_TYPE = "ledger_vm_policy_type"
         private const val KEY_POLICY_INSURER = "ledger_vm_policy_insurer"
+        private const val KEY_POLICY_NUMBER = "ledger_vm_policy_number"
+        private const val KEY_POLICY_DISCOUNT = "ledger_vm_policy_discount"
+        private const val KEY_POLICY_COVERAGE = "ledger_vm_policy_coverage"
         private const val KEY_POLICY_EXPIRY = "ledger_vm_policy_expiry"
         private const val KEY_POLICY_REMINDER = "ledger_vm_policy_reminder"
         private const val KEY_DRAFT_TIME = "ledger_vm_draft_time"
@@ -739,6 +770,7 @@ internal class LedgerViewModel(
                         catalogKey = handle.get<String>(KEY_VEHICLE_CATALOG),
                         productionYear = handle.get<Int>(KEY_VEHICLE_YEAR),
                         productionYearCalendar = handle.get<String>(KEY_VEHICLE_CALENDAR),
+                        tankCapacityMl = handle.get<Long>(KEY_VEHICLE_TANK_CAPACITY_ML),
                     )
                 } else null
             } else null
@@ -786,6 +818,9 @@ internal class LedgerViewModel(
                         time = handle.get<String>(KEY_DRAFT_TIME).orEmpty(),
                         policyType = handle.get<String>(KEY_POLICY_TYPE),
                         policyInsurer = handle.get<String>(KEY_POLICY_INSURER).orEmpty(),
+                        policyNumber = handle.get<String>(KEY_POLICY_NUMBER).orEmpty(),
+                        policyDiscountPercent = handle.get<String>(KEY_POLICY_DISCOUNT).orEmpty(),
+                        policyCoverage = handle.get<String>(KEY_POLICY_COVERAGE).orEmpty(),
                         policyExpiry = handle.get<String>(KEY_POLICY_EXPIRY).orEmpty(),
                         policyReminder = handle.get<Boolean>(KEY_POLICY_REMINDER) ?: false,
                         isFullTank = handle.get<Boolean>(KEY_DRAFT_IS_FULL_TANK) == true,

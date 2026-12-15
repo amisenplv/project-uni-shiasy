@@ -135,14 +135,101 @@ class EntryDraftTest {
     }
 
     @Test
-    fun supportsServiceReminderOnlyForServiceCategories() {
+    fun supportsServiceReminderForServiceWashAndOtherCategories() {
         assertTrue(EntryCategory.OilChange.supportsServiceReminder)
         assertTrue(EntryCategory.Repair.supportsServiceReminder)
         assertTrue(EntryCategory.Parts.supportsServiceReminder)
+        assertTrue(EntryCategory.Wash.supportsServiceReminder)
+        assertTrue(EntryCategory.Other.supportsServiceReminder)
         assertFalse(EntryCategory.Fuel.supportsServiceReminder)
         assertFalse(EntryCategory.Insurance.supportsServiceReminder)
-        assertFalse(EntryCategory.Wash.supportsServiceReminder)
-        assertFalse(EntryCategory.Other.supportsServiceReminder)
+        assertEquals("کارواش بعدی", EntryCategory.Wash.defaultServiceReminderTitle())
+        assertEquals("یادآور هزینه بعدی", EntryCategory.Other.defaultServiceReminderTitle())
+    }
+
+    @Test
+    fun fuelTwoOfThreeAutoCalculationComputesMissingFieldAndRespectsManualOverride() {
+        val base = EntryDraft.create(vehicleId, clock).copy(category = EntryCategory.Fuel)
+
+        // 1. Volume + UnitPrice -> auto-fills Amount
+        val withVolAndRate = base
+            .copy(volume = "40").withFuelAutoCalculation(EntryField.Volume)
+            .copy(fuelPrice = FuelPrice.Quota).withFuelAutoCalculation(EntryField.UnitPrice)
+        assertEquals("۶۰٬۰۰۰", withVolAndRate.amount)
+        assertEquals(EntryField.Amount, withVolAndRate.autoFilledFuelField)
+
+        // Manual override of Amount preserves Volume and UnitPrice and clears autoFilledFuelField
+        val overridden = withVolAndRate.copy(amount = "65000").withFuelAutoCalculation(EntryField.Amount)
+        assertEquals("40", overridden.volume)
+        assertEquals(FuelPrice.Quota, overridden.fuelPrice)
+        assertNull(overridden.autoFilledFuelField)
+
+        // 2. UnitPrice + Amount -> auto-fills Volume
+        val withRateAndAmt = base
+            .copy(fuelPrice = FuelPrice.Standard).withFuelAutoCalculation(EntryField.UnitPrice)
+            .copy(amount = "150000").withFuelAutoCalculation(EntryField.Amount)
+        assertEquals("۳۰", withRateAndAmt.volume)
+        assertEquals(EntryField.Volume, withRateAndAmt.autoFilledFuelField)
+
+        // 3. Volume + Amount -> auto-fills UnitPrice (preset match or Custom)
+        val withVolAndAmt = base
+            .copy(volume = "40").withFuelAutoCalculation(EntryField.Volume)
+            .copy(amount = "120000").withFuelAutoCalculation(EntryField.Amount)
+        assertEquals(FuelPrice.Custom, withVolAndAmt.fuelPrice)
+        assertEquals("۳٬۰۰۰", withVolAndAmt.customFuelPrice)
+        assertEquals(EntryField.UnitPrice, withVolAndAmt.autoFilledFuelField)
+    }
+
+    @Test
+    fun fuelVolumeExceedingTankCapacityFailsValidation() {
+        val draft = EntryDraft.create(vehicleId, clock).copy(
+            category = EntryCategory.Fuel,
+            volume = "55",
+            fuelPrice = FuelPrice.Standard,
+        )
+        val invalid = draft.validate(tankCapacityMl = 50_000L) as DraftValidation.Invalid
+        assertEquals(R.string.ledger_volume_exceeds_tank, invalid.errors[EntryField.Volume])
+
+        val valid = draft.copy(volume = "50").validate(tankCapacityMl = 50_000L) as DraftValidation.Valid
+        assertEquals("50", valid.input.fuelVolumeLiters)
+    }
+
+    @Test
+    fun findOdometerConflictDetectsLowerThanEarlierAndHigherThanLater() {
+        val readings = listOf(
+            org.unishiasy.vehiclelog.data.local.OdometerReadingEntity("r1", vehicleId, "2026-03-10", 50_000L, "e1"),
+            org.unishiasy.vehiclelog.data.local.OdometerReadingEntity("r2", vehicleId, "2026-03-20", 52_000L, "e2"),
+        )
+        val lower = findOdometerConflict(readings, "2026-03-25", 51_500L)
+        assertEquals(OdometerConflictDetail.LowerThanEarlier(52_000L, "2026-03-20"), lower)
+
+        val higher = findOdometerConflict(readings, "2026-03-15", 53_000L)
+        assertEquals(OdometerConflictDetail.HigherThanLater(52_000L, "2026-03-20"), higher)
+
+        assertNull(findOdometerConflict(readings, "2026-03-15", 51_000L))
+    }
+
+    @Test
+    fun insurancePolicyDetailsValidateAndSerializeCorrectly() {
+        val base = EntryDraft.create(vehicleId, clock).copy(
+            category = EntryCategory.Insurance,
+            amount = "9000000",
+            policyType = "third_party",
+            policyInsurer = "بیمه ایران",
+            policyNumber = "1405123456",
+            policyDiscountPercent = "35",
+            policyCoverage = "100000000",
+        )
+        val valid = base.validate() as DraftValidation.Valid
+        assertEquals("1405123456", valid.input.policyNumber)
+        assertEquals(35, valid.input.policyDiscountPercent)
+        assertEquals(1_000_000_000L, valid.input.policyCoverageRials)
+
+        val badDiscount = base.copy(policyDiscountPercent = "120").validate() as DraftValidation.Invalid
+        assertEquals(R.string.ledger_policy_discount_invalid, badDiscount.errors[EntryField.PolicyDiscount])
+
+        val badCoverage = base.copy(policyCoverage = "0").validate() as DraftValidation.Invalid
+        assertEquals(R.string.ledger_policy_coverage_invalid, badCoverage.errors[EntryField.PolicyCoverage])
     }
 
     @Test

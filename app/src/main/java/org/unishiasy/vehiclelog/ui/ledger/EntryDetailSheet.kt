@@ -166,6 +166,21 @@ internal fun EntryDetailSheet(
             entry.policyInsurer?.takeIf { it.isNotBlank() }?.let { name ->
                 DetailFieldRow(stringResource(R.string.ledger_policy_insurer), name)
             }
+            entry.policyNumber?.takeIf { it.isNotBlank() }?.let { number ->
+                DetailFieldRow(stringResource(R.string.ledger_policy_number), "\u2066${number.withPersianDigits()}\u2069")
+            }
+            entry.policyDiscountPercent?.let { discount ->
+                DetailFieldRow(
+                    stringResource(R.string.ledger_policy_discount),
+                    stringResource(R.string.ledger_policy_discount_value, discount.toString().withPersianDigits()),
+                )
+            }
+            entry.policyCoverageRials?.let { coverage ->
+                DetailFieldRow(
+                    stringResource(R.string.ledger_policy_coverage),
+                    stringResource(R.string.dashboard_toman, Money.formatTomanInput(coverage)),
+                )
+            }
             entry.policyType?.let { type ->
                 val typeLabel = if (type == "body") R.string.ledger_policy_body else R.string.ledger_policy_third_party
                 DetailFieldRow(stringResource(R.string.ledger_policy_options), stringResource(typeLabel))

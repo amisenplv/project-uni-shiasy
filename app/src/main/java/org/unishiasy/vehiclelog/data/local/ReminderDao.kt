@@ -1,9 +1,16 @@
 package org.unishiasy.vehiclelog.data.local
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
+
+internal data class ActiveReminderContext(
+    @Embedded val reminder: ReminderEntity,
+    val vehicleLabel: String,
+    val currentMileageKm: Long?,
+)
 
 @Dao
 internal interface ReminderDao {
@@ -18,6 +25,24 @@ internal interface ReminderDao {
 
     @Query("SELECT * FROM reminders WHERE state = 'active' AND dueOn IS NOT NULL ORDER BY dueOn, id")
     suspend fun activeDateReminders(): List<ReminderEntity>
+
+    @Query("""
+        SELECT
+            reminders.*,
+            vehicles.displayLabel AS vehicleLabel,
+            (
+                SELECT odometer_readings.kilometers
+                FROM odometer_readings
+                WHERE odometer_readings.vehicleId = reminders.vehicleId
+                ORDER BY odometer_readings.occurredOn DESC, odometer_readings.kilometers DESC
+                LIMIT 1
+            ) AS currentMileageKm
+        FROM reminders
+        INNER JOIN vehicles ON vehicles.id = reminders.vehicleId
+        WHERE reminders.state = 'active'
+        ORDER BY reminders.dueOn, reminders.dueKilometers, reminders.id
+    """)
+    suspend fun activeRemindersWithContext(): List<ActiveReminderContext>
 
     @Query("UPDATE reminders SET state = :state WHERE vehicleId = :vehicleId AND id = :id AND state = 'active'")
     suspend fun finish(vehicleId: String, id: String, state: String): Int
