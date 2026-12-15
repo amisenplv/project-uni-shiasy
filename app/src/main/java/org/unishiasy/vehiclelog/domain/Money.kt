@@ -3,6 +3,7 @@ package org.unishiasy.vehiclelog.domain
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.math.RoundingMode
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 
 internal sealed interface TomanParseResult {
     data class Amount(val rials: Long) : TomanParseResult
@@ -27,18 +28,24 @@ internal object Money {
         return if (rials != null && rials > 0) TomanParseResult.Amount(rials) else TomanParseResult.Invalid
     }
 
-    fun formatTomanInput(amountRials: Long?): String {
+    fun formatTomanInput(amountRials: Long?, language: AppLanguage = AppLanguage.PERSIAN): String {
         if (amountRials == null) return ""
         require(amountRials > 0)
-        return formatTomanTotal(BigInteger.valueOf(amountRials))
+        return formatTomanTotal(BigInteger.valueOf(amountRials), language)
     }
 
-    fun formatTomanTotal(amountRials: BigInteger): String {
+    fun formatTomanTotal(amountRials: BigInteger, language: AppLanguage = AppLanguage.PERSIAN): String {
         val (wholeToman, remainder) = amountRials.abs().divideAndRemainder(BigInteger.valueOf(rialsPerToman.toLong()))
-        val whole = wholeToman.toString().reversed().chunked(3).joinToString("٬").reversed()
-        val amount = if (remainder == BigInteger.ZERO) whole else "$whole٫$remainder"
-        val sign = if (amountRials.signum() < 0) "−" else ""
-        return "$sign$amount".withPersianDigits()
+        val groupSep = if (language == AppLanguage.PERSIAN) "٬" else ","
+        val decimalSep = if (language == AppLanguage.PERSIAN) "٫" else "."
+        val whole = wholeToman.toString().reversed().chunked(3).joinToString(groupSep).reversed()
+        val amount = if (remainder == BigInteger.ZERO) whole else "$whole$decimalSep$remainder"
+        val sign = if (amountRials.signum() < 0) {
+            if (language == AppLanguage.PERSIAN) "−" else "-"
+        } else {
+            ""
+        }
+        return "$sign$amount".withLocaleDigits(language)
     }
 
     fun calculateFuelCost(priceRials: Long, volumeMl: Long, pricedVolumeMl: Long = 1_000): Long? {
@@ -72,11 +79,15 @@ internal object Money {
         }
     }
 
-    fun formatFuelUnitCost(amountRials: Long?, volumeMl: Long?): String? {
+    fun formatFuelUnitCost(
+        amountRials: Long?,
+        volumeMl: Long?,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): String? {
         if (amountRials == null || volumeMl == null || volumeMl <= 0) return null
         val tomanPerLiter = BigDecimal.valueOf(amountRials, 1)
             .divide(BigDecimal.valueOf(volumeMl, 3), 0, RoundingMode.HALF_EVEN)
-        return formatTomanTotal(tomanPerLiter.toBigIntegerExact().multiply(BigInteger.TEN))
+        return formatTomanTotal(tomanPerLiter.toBigIntegerExact().multiply(BigInteger.TEN), language)
     }
 
     fun effectiveFuelUnitPriceRialsPerLiter(
@@ -101,6 +112,8 @@ internal object Money {
         }
     }
 
-    fun formatTomanLabel(amountRials: Long?): String =
-        if (amountRials == null) "مبلغ ثبت نشده" else "${formatTomanInput(amountRials)} تومان"
+    fun formatTomanLabel(amountRials: Long?, language: AppLanguage = AppLanguage.PERSIAN): String = when (language) {
+        AppLanguage.PERSIAN -> if (amountRials == null) "مبلغ ثبت نشده" else "${formatTomanInput(amountRials, language)} تومان"
+        AppLanguage.ENGLISH -> if (amountRials == null) "Amount not set" else "${formatTomanInput(amountRials, language)} Toman"
+    }
 }

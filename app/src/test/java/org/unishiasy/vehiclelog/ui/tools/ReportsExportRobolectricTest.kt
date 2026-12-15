@@ -570,7 +570,7 @@ class ReportsExportRobolectricTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w320dp-h640dp")
+    @Config(sdk = [36], qualifiers = "fa-rIR-w320dp-h640dp")
     fun compact320dp150PercentFontScaleRtlLightAndDarkMeet48dpTargets() {
         val state = ReportsExportUiState(
             vehicleId = "v1",

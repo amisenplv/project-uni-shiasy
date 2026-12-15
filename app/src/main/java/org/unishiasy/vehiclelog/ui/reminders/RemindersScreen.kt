@@ -94,9 +94,13 @@ import org.unishiasy.vehiclelog.data.ReminderState
 import org.unishiasy.vehiclelog.data.ReminderUrgency
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.JalaliDates
-import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
+import org.unishiasy.vehiclelog.ui.components.numericVisualTransformation
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.components.DismissibleHeading
 import org.unishiasy.vehiclelog.ui.components.HeaderCloseButton
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
@@ -459,7 +463,7 @@ internal fun RemindersScreen(
                             Text(
                                 text = stringResource(
                                     R.string.reminders_closed_section,
-                                    closedReminders.size.toString().withPersianDigits(),
+                                    AppFormatters.formatDigits(closedReminders.size, LocalAppLanguage.current),
                                 ),
                                 modifier = Modifier.weight(1f),
                             )
@@ -498,11 +502,13 @@ private fun ReminderForm(
     titleFocusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
     val draft = state.draft
     val titleError = state.showValidation && draft.title.isBlank()
     val dateBased = draft.threshold == ReminderThreshold.Date
     val thresholdError = state.showValidation && if (dateBased) {
-        JalaliDates.parseJalali(draft.date) == null
+        AppCalendar.parseDateInput(draft.date, calendarSystem) == null
     } else {
         parseReminderMileage(draft.mileage) == null
     }
@@ -657,7 +663,7 @@ private fun ReminderForm(
                     )
                 },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
-                visualTransformation = PersianNumericTransformation,
+                visualTransformation = numericVisualTransformation(language),
                 singleLine = true,
                 shape = VehicleLogShapes.medium,
                 keyboardOptions = KeyboardOptions(
@@ -709,12 +715,14 @@ private fun ReminderForm(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     for ((months, labelRes, tag) in presets) {
-                        val targetGregorian = JalaliDates.addMonths(baseDateStr, months)
-                        val targetJalali = targetGregorian?.let(JalaliDates::formatJalaliInput)
-                        if (targetJalali != null) {
+                        val targetGregorian = AppCalendar.addMonths(baseDateStr, months, calendarSystem)
+                        val targetFormatted = targetGregorian?.let {
+                            AppCalendar.formatDateInput(it, calendarSystem, language)
+                        }
+                        if (targetFormatted != null) {
                             LedgerFilterChip(
-                                selected = draft.date.trim() == targetJalali,
-                                onClick = { viewModel.edit { it.copy(date = targetJalali) } },
+                                selected = draft.date.trim() == targetFormatted,
+                                onClick = { viewModel.edit { it.copy(date = targetFormatted) } },
                                 enabled = enabled,
                                 modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
                                 shape = VehicleLogShapes.medium,
@@ -736,7 +744,7 @@ private fun ReminderForm(
                     Text(
                         text = stringResource(
                             R.string.ledger_mileage_reference,
-                            "\u2066${currentMileage.toString().withPersianDigits()}\u2069",
+                            "\u2066${AppFormatters.formatDigits(currentMileage, language)}\u2069",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -878,12 +886,17 @@ private fun ReminderFeedback(message: ReminderMessage) {
 
 @Composable
 internal fun ReminderThresholdText(reminder: ReminderEntity) {
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
     val date = reminder.dueOn
     val label = if (date != null) {
-        stringResource(R.string.reminder_date_summary, JalaliDates.formatGregorian(date).orEmpty())
+        stringResource(
+            R.string.reminder_date_summary,
+            AppCalendar.formatDate(date, calendarSystem, language).orEmpty(),
+        )
     } else {
         val kilometers = reminder.dueKilometers ?: return
-        stringResource(R.string.reminder_mileage_summary, "\u2066${kilometers.toPersianGroupedDigits()}\u2069")
+        stringResource(R.string.reminder_mileage_summary, "\u2066${kilometers.toLocaleGroupedDigits(language)}\u2069")
     }
     Text(
         text = label,
@@ -1018,7 +1031,7 @@ private fun ReminderCard(
                                 Text(
                                     text = stringResource(
                                         R.string.reminders_remaining_km,
-                                        remainingKm.toPersianGroupedDigits(),
+                                        remainingKm.toLocaleGroupedDigits(LocalAppLanguage.current),
                                     ),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                     color = if (isApproaching) semanticColors.onWarning else semanticColors.urgencyNormal,
@@ -1035,7 +1048,7 @@ private fun ReminderCard(
                                 Text(
                                     text = stringResource(
                                         R.string.reminders_remaining_days,
-                                        remainingDays.toPersianGroupedDigits(),
+                                        remainingDays.toLocaleGroupedDigits(LocalAppLanguage.current),
                                     ),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                     color = if (isApproaching) semanticColors.onWarning else semanticColors.urgencyNormal,
@@ -1060,7 +1073,7 @@ private fun ReminderCard(
                         }
 
                         if (progress != null) {
-                            val percentDigits = progress.percent.toString().withPersianDigits()
+                            val percentDigits = AppFormatters.formatDigits(progress.percent, LocalAppLanguage.current)
                             val urgencyLabel = stringResource(
                                 when (progress.urgency) {
                                     ReminderUrgency.DUE -> R.string.reminders_urgency_due
@@ -1082,7 +1095,7 @@ private fun ReminderCard(
                     }
 
                     if (progress != null) {
-                        val percentDigits = progress.percent.toString().withPersianDigits()
+                        val percentDigits = AppFormatters.formatDigits(progress.percent, LocalAppLanguage.current)
                         val progressA11y = stringResource(R.string.reminders_progress_a11y, reminder.title, percentDigits)
                         LinearProgressIndicator(
                             progress = { progress.fraction },

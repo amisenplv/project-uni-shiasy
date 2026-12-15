@@ -26,8 +26,11 @@ import org.unishiasy.vehiclelog.data.isDue
 import org.unishiasy.vehiclelog.data.progress
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.JalaliDates
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal data class ReminderList(
     val rows: List<ReminderEntity>,
@@ -61,6 +64,8 @@ internal class RemindersViewModel(
     private val clock: Clock = Clock.systemUTC(),
     private val savedStateHandle: SavedStateHandle? = null,
     private val reminderThresholds: StateFlow<ReminderThresholds> = MutableStateFlow(ReminderThresholds()),
+    private val appLanguage: StateFlow<AppLanguage> = MutableStateFlow(AppLanguage.PERSIAN),
+    private val calendarSystem: StateFlow<CalendarSystem> = MutableStateFlow(CalendarSystem.JALALI),
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
         restoreInitialState(savedStateHandle).copy(thresholds = reminderThresholds.value),
@@ -151,7 +156,7 @@ internal class RemindersViewModel(
         if (state.value.writing || reminder.state != ReminderState.Active.key) return
         updateState {
             it.copy(
-                draft = ReminderDraft.edit(reminder),
+                draft = ReminderDraft.edit(reminder, calendarSystem.value, appLanguage.value),
                 showValidation = false,
                 message = null,
                 actionId = null,
@@ -176,7 +181,8 @@ internal class RemindersViewModel(
         if (state.value.writing) return
         val nextDraft = if (completed.dueOn != null) {
             val baseDate = completed.dueOn.takeIf { JalaliDates.parseGregorian(it) != null } ?: todayDate().toString()
-            val nextDate = JalaliDates.addMonths(baseDate, 6)?.let(JalaliDates::formatJalaliInput).orEmpty()
+            val nextDate = AppCalendar.addMonths(baseDate, 6, calendarSystem.value)
+                ?.let { AppCalendar.formatDateInput(it, calendarSystem.value, appLanguage.value) }.orEmpty()
             ReminderDraft(
                 id = UUID.randomUUID(),
                 editing = false,
@@ -192,7 +198,7 @@ internal class RemindersViewModel(
                 editing = false,
                 title = completed.title,
                 threshold = ReminderThreshold.Mileage,
-                mileage = nextKm.toString().withPersianDigits(),
+                mileage = AppFormatters.formatDigits(nextKm, appLanguage.value),
             )
         }
         updateState {
@@ -214,7 +220,7 @@ internal class RemindersViewModel(
         val current = state.value
         val vehicle = current.vehicle ?: return
         if (current.writing) return
-        val input = current.draft.input()
+        val input = current.draft.input(calendarSystem.value)
         if (input == null) {
             updateState { it.copy(showValidation = true, message = null, actionId = null) }
             return

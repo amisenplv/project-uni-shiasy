@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tools Hub Entry -->
+    <string name="tools_reports_export_title">Export Reports (PDF &amp; CSV)</string>
+    <string name="tools_reports_export_desc">Service history report, annual summary, and spreadsheet</string>
+
+    <!-- Reports & Export Screen -->
+    <string name="export_screen_title">Export Reports</string>
+    <string name="export_offline_note">All reports are generated offline on your device and saved via the system file picker.</string>
+    <string name="export_vehicle_counts">%1$s total entries (%2$s service &amp; repairs)</string>
+    <string name="export_loading_vehicle">Loading vehicle details…</string>
+    <string name="export_vehicle_unavailable">No active vehicle selected for export.</string>
+    <string name="export_empty_ledger_notice">No entries recorded for this vehicle yet. The exported report will contain vehicle info and headers only.</string>
+
+    <!-- Seller & Maintenance History PDF -->
+    <string name="export_seller_pdf_title">Service &amp; Maintenance History (PDF)</string>
+    <string name="export_seller_pdf_desc">Vehicle details, latest odometer, average fuel economy, and chronological service and repair history.</string>
+    <string name="export_seller_pdf_action">Export Vehicle History PDF</string>
+
+    <!-- Annual Summary PDF -->
+    <string name="export_annual_pdf_title">Annual Expense Summary (PDF)</string>
+    <string name="export_annual_pdf_desc">Total annual spend, category breakdown, total fuel and distance, plus highest and lowest spending months.</string>
+    <string name="export_annual_year_label">Selected year: %1$s</string>
+    <string name="export_annual_year_option">Year %1$s</string>
+    <string name="export_annual_pdf_action">Export %1$s Summary PDF</string>
+
+    <!-- Full Ledger CSV -->
+    <string name="export_full_csv_title">Full Ledger Export (CSV)</string>
+    <string name="export_full_csv_desc">UTF-8 BOM CSV file compatible with Excel and Google Sheets containing all entries for this vehicle.</string>
+    <string name="export_full_csv_action">Export Full CSV File</string>
+
+    <!-- Export Status & Feedback -->
+    <string name="export_status_in_progress">Generating and saving report…</string>
+    <string name="export_status_success">Report saved successfully.</string>
+    <string name="export_status_canceled">Export canceled. Your data remains unchanged.</string>
+    <string name="export_status_file_unavailable">Could not access the chosen location. Try another folder.</string>
+    <string name="export_status_storage_failure">Could not create or save the report. Please try again.</string>
+    <string name="export_status_vehicle_missing">Selected vehicle was not found.</string>
+    <string name="export_status_dismiss">Dismiss</string>
+</resources>

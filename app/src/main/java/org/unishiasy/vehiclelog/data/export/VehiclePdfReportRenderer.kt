@@ -20,9 +20,11 @@ import java.math.BigInteger
 import java.math.RoundingMode
 import java.util.Locale
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.Money
-import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 
 internal sealed interface PdfDrawCommand {
     data class TextBlock(
@@ -63,9 +65,15 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         runCatching { context.resources.getFont(R.font.vazirmatn) }.getOrNull() ?: Typeface.DEFAULT
     }
 
-    private val bidiFormatter: BidiFormatter by lazy {
+    private val bidiFormatterFa: BidiFormatter by lazy {
         BidiFormatter.getInstance(Locale.forLanguageTag("fa"))
     }
+    private val bidiFormatterEn: BidiFormatter by lazy {
+        BidiFormatter.getInstance(Locale.ENGLISH)
+    }
+
+    private fun bidiFor(language: AppLanguage): BidiFormatter =
+        if (language == AppLanguage.PERSIAN) bidiFormatterFa else bidiFormatterEn
 
     private fun makePaint(
         sizeSp: Float,
@@ -77,17 +85,30 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         this.color = color
     }
 
-    fun renderSellerReport(report: SellerHistoryReport, outputStream: OutputStream) {
-        val pages = buildSellerPages(report)
+    fun renderSellerReport(
+        report: SellerHistoryReport,
+        outputStream: OutputStream,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ) {
+        val pages = buildSellerPages(report, language)
         renderPages(pages, outputStream)
     }
 
-    fun renderAnnualSummary(report: AnnualJalaliSummaryReport, outputStream: OutputStream) {
-        val pages = buildAnnualPages(report)
+    fun renderAnnualSummary(
+        report: AnnualJalaliSummaryReport,
+        outputStream: OutputStream,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ) {
+        val pages = buildAnnualPages(report, language)
         renderPages(pages, outputStream)
     }
 
-    internal fun buildSellerPages(report: SellerHistoryReport): List<PdfPageSpec> {
+    internal fun buildSellerPages(
+        report: SellerHistoryReport,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): List<PdfPageSpec> {
+        val isFa = language == AppLanguage.PERSIAN
+        val notRecorded = if (isFa) "ثبت نشده" else "Not recorded"
         val titlePaint = makePaint(15f, COLOR_INK, bold = true)
         val subtitlePaint = makePaint(9.5f, COLOR_MUTED)
         val sectionPaint = makePaint(11f, COLOR_ACCENT, bold = true)
@@ -102,7 +123,7 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         fun startNewPage(continuationTitle: String) {
             pages.add(current)
             current = PageBuilder(pages.size + 1)
-            val headerLayout = createRtlLayout(continuationTitle, subtitlePaint, CONTENT_WIDTH)
+            val headerLayout = createLayout(continuationTitle, subtitlePaint, CONTENT_WIDTH, language)
             current.addText(headerLayout, MARGIN_HORIZONTAL, current.cursorY, continuationTitle)
             current.cursorY += headerLayout.height + 6f
             current.addCommand(
@@ -119,10 +140,18 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         }
 
         // Page 1 header block
-        val titleText = "فرمون | گزارش سوابق فنی و سرویس خودرو"
-        val titleLayout = createRtlLayout(titleText, titlePaint, CONTENT_WIDTH)
-        val metaText = "${report.vehicle.displayLabel} | تاریخ گزارش: ${report.generatedOnJalali}"
-        val metaLayout = createRtlLayout(metaText, subtitlePaint, CONTENT_WIDTH)
+        val titleText = if (isFa) {
+            "فرمون | گزارش سوابق فنی و سرویس خودرو"
+        } else {
+            "Farmoon | Vehicle Service & Maintenance Report"
+        }
+        val titleLayout = createLayout(titleText, titlePaint, CONTENT_WIDTH, language)
+        val metaText = if (isFa) {
+            "${report.vehicle.displayLabel} | تاریخ گزارش: ${report.generatedOnJalali}"
+        } else {
+            "${report.vehicle.displayLabel} | Report date: ${report.generatedOnJalali}"
+        }
+        val metaLayout = createLayout(metaText, subtitlePaint, CONTENT_WIDTH, language)
 
         current.addText(titleLayout, MARGIN_HORIZONTAL, current.cursorY, titleText)
         current.cursorY += titleLayout.height + 4f
@@ -141,23 +170,39 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         current.cursorY += 12f
 
         // Vehicle & KPI summary card
-        val odometerText = report.latestOdometerKm?.let { "${it.toPersianGroupedDigits()} کیلومتر" } ?: "ثبت نشده"
-        val consumptionText = report.averageConsumptionL100Km?.let { "${formatDecimal(it)} لیتر در ۱۰۰ کیلومتر" } ?: "ثبت نشده"
-        val trackedDistanceText = report.totalTrackedDistanceKm?.let { "${it.toPersianGroupedDigits()} کیلومتر" } ?: "ثبت نشده"
+        val kmUnit = if (isFa) "کیلومتر" else "km"
+        val odometerText = report.latestOdometerKm?.let { "${it.toLocaleGroupedDigits(language)} $kmUnit" } ?: notRecorded
+        val consumptionText = report.averageConsumptionL100Km?.let {
+            if (isFa) "${formatDecimal(it, language)} لیتر در ۱۰۰ کیلومتر" else "${formatDecimal(it, language)} L/100 km"
+        } ?: notRecorded
+        val trackedDistanceText = report.totalTrackedDistanceKm?.let { "${it.toLocaleGroupedDigits(language)} $kmUnit" } ?: notRecorded
         val serviceSpentText = if (report.totalServiceSpentRials > BigInteger.ZERO) {
-            "${Money.formatTomanTotal(report.totalServiceSpentRials)} تومان"
+            if (isFa) {
+                "${Money.formatTomanTotal(report.totalServiceSpentRials, language)} تومان"
+            } else {
+                "${Money.formatTomanTotal(report.totalServiceSpentRials, language)} Toman"
+            }
         } else {
-            "ثبت نشده"
+            notRecorded
         }
-        val yearText = report.vehicle.productionYear?.toString()?.withPersianDigits() ?: "ثبت نشده"
+        val yearText = report.vehicle.productionYear?.let { AppFormatters.formatDigits(it, language) } ?: notRecorded
 
-        val kpiLines = listOf(
-            "نام خودرو: ${report.vehicle.displayLabel}  |  سال ساخت: $yearText",
-            "آخرین کارکرد: $odometerText  |  مسافت پایش‌شده: $trackedDistanceText",
-            "میانگین مصرف سوخت: $consumptionText",
-            "تعداد سرویس و هزینه غیرسوخت: ${report.totalServiceCount.toLong().toPersianGroupedDigits()} مورد  |  جمع هزینه: $serviceSpentText",
-        )
-        val kpiLayouts = kpiLines.map { createRtlLayout(it, bodyPaint, CONTENT_WIDTH - 20) }
+        val kpiLines = if (isFa) {
+            listOf(
+                "نام خودرو: ${report.vehicle.displayLabel}  |  سال ساخت: $yearText",
+                "آخرین کارکرد: $odometerText  |  مسافت پایش‌شده: $trackedDistanceText",
+                "میانگین مصرف سوخت: $consumptionText",
+                "تعداد سرویس و هزینه غیرسوخت: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)} مورد  |  جمع هزینه: $serviceSpentText",
+            )
+        } else {
+            listOf(
+                "Vehicle: ${report.vehicle.displayLabel}  |  Model year: $yearText",
+                "Latest odometer: $odometerText  |  Tracked distance: $trackedDistanceText",
+                "Average fuel economy: $consumptionText",
+                "Service & non-fuel entries: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)}  |  Total spend: $serviceSpentText",
+            )
+        }
+        val kpiLayouts = kpiLines.map { createLayout(it, bodyPaint, CONTENT_WIDTH - 20, language) }
         val kpiHeight = kpiLayouts.sumOf { it.height } + (kpiLayouts.size - 1) * 5f + 20f
         current.addCommand(
             PdfDrawCommand.Rect(
@@ -179,14 +224,18 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         current.cursorY += kpiHeight + 14f
 
         // Service table section title
-        val sectionTitle = "فهرست زمانی سرویس‌ها و تعمیرات"
-        val sectionLayout = createRtlLayout(sectionTitle, sectionPaint, CONTENT_WIDTH)
+        val sectionTitle = if (isFa) "فهرست زمانی سرویس‌ها و تعمیرات" else "Chronological Service & Repair Log"
+        val sectionLayout = createLayout(sectionTitle, sectionPaint, CONTENT_WIDTH, language)
         current.addText(sectionLayout, MARGIN_HORIZONTAL, current.cursorY, sectionTitle)
         current.cursorY += sectionLayout.height + 8f
 
         fun drawServiceTableHeader() {
-            val colHeaderText = "تاریخ شمسی   |   نوع سرویس   |   کارکرد   |   مبلغ (تومان)   |   توضیحات"
-            val colLayout = createRtlLayout(colHeaderText, headerPaint, CONTENT_WIDTH - 12)
+            val colHeaderText = if (isFa) {
+                "تاریخ شمسی   |   نوع سرویس   |   کارکرد   |   مبلغ (تومان)   |   توضیحات"
+            } else {
+                "Date   |   Category   |   Odometer   |   Amount (Toman)   |   Notes"
+            }
+            val colLayout = createLayout(colHeaderText, headerPaint, CONTENT_WIDTH - 12, language)
             val headerH = colLayout.height + 12f
             current.addCommand(
                 PdfDrawCommand.Rect(
@@ -204,8 +253,12 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         }
 
         if (report.serviceLogs.isEmpty()) {
-            val emptyText = "سابقهٔ سرویس یا تعمیری برای این خودرو ثبت نشده است."
-            val emptyLayout = createRtlLayout(emptyText, bodyPaint, CONTENT_WIDTH - 20)
+            val emptyText = if (isFa) {
+                "سابقهٔ سرویس یا تعمیری برای این خودرو ثبت نشده است."
+            } else {
+                "No service or repair history recorded for this vehicle."
+            }
+            val emptyLayout = createLayout(emptyText, bodyPaint, CONTENT_WIDTH - 20, language)
             val boxH = emptyLayout.height + 20f
             current.addCommand(
                 PdfDrawCommand.Rect(
@@ -222,22 +275,33 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         } else {
             drawServiceTableHeader()
             for ((index, item) in report.serviceLogs.withIndex()) {
-                val kmText = item.odometerKm?.let { "${it.toPersianGroupedDigits()} کیلومتر" } ?: "ثبت نشده"
-                val amountText = item.amountRials?.let { "${Money.formatTomanTotal(BigInteger.valueOf(it))} تومان" } ?: "مبلغ ثبت نشده"
-                val line1 = "${(index + 1).toLong().toPersianGroupedDigits()}. ${item.jalaliDate}  |  ${item.categoryLabelFa}  |  $kmText  |  $amountText"
+                val kmText = item.odometerKm?.let { "${it.toLocaleGroupedDigits(language)} $kmUnit" } ?: notRecorded
+                val amountText = item.amountRials?.let {
+                    if (isFa) {
+                        "${Money.formatTomanTotal(BigInteger.valueOf(it), language)} تومان"
+                    } else {
+                        "${Money.formatTomanTotal(BigInteger.valueOf(it), language)} Toman"
+                    }
+                } ?: if (isFa) "مبلغ ثبت نشده" else "Amount not set"
+                val line1 = "${(index + 1).toLong().toLocaleGroupedDigits(language)}. ${item.jalaliDate}  |  ${item.categoryLabelFa}  |  $kmText  |  $amountText"
                 val detailParts = listOfNotNull(item.policySummary, item.notes)
                 val detailLine = detailParts.joinToString(" | ")
 
-                val line1Layout = createRtlLayout(line1, bodyBoldPaint, CONTENT_WIDTH - 12)
+                val line1Layout = createLayout(line1, bodyBoldPaint, CONTENT_WIDTH - 12, language)
                 val detailLayout = if (detailLine.isNotEmpty()) {
-                    createRtlLayout(detailLine, captionPaint, CONTENT_WIDTH - 16)
+                    createLayout(detailLine, captionPaint, CONTENT_WIDTH - 16, language)
                 } else {
                     null
                 }
                 val rowHeight = line1Layout.height + (detailLayout?.let { it.height + 3f } ?: 0f) + 12f
 
                 if (current.cursorY + rowHeight > CONTENT_BOTTOM_LIMIT) {
-                    startNewPage("ادامه سوابق سرویس خودرو: ${report.vehicle.displayLabel}")
+                    val contTitle = if (isFa) {
+                        "ادامه سوابق سرویس خودرو: ${report.vehicle.displayLabel}"
+                    } else {
+                        "Service log continued: ${report.vehicle.displayLabel}"
+                    }
+                    startNewPage(contTitle)
                     drawServiceTableHeader()
                 }
 
@@ -271,10 +335,15 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         }
 
         pages.add(current)
-        return finalizeWithFooters(pages, captionPaint)
+        return finalizeWithFooters(pages, captionPaint, language)
     }
 
-    internal fun buildAnnualPages(report: AnnualJalaliSummaryReport): List<PdfPageSpec> {
+    internal fun buildAnnualPages(
+        report: AnnualJalaliSummaryReport,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): List<PdfPageSpec> {
+        val isFa = language == AppLanguage.PERSIAN
+        val notRecorded = if (isFa) "ثبت نشده" else "Not recorded"
         val titlePaint = makePaint(15f, COLOR_INK, bold = true)
         val subtitlePaint = makePaint(9.5f, COLOR_MUTED)
         val sectionPaint = makePaint(11f, COLOR_ACCENT, bold = true)
@@ -289,7 +358,7 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
             if (current.cursorY + neededHeight > CONTENT_BOTTOM_LIMIT) {
                 pages.add(current)
                 current = PageBuilder(pages.size + 1)
-                val headerLayout = createRtlLayout(continuationHeader, subtitlePaint, CONTENT_WIDTH)
+                val headerLayout = createLayout(continuationHeader, subtitlePaint, CONTENT_WIDTH, language)
                 current.addText(headerLayout, MARGIN_HORIZONTAL, current.cursorY, continuationHeader)
                 current.cursorY += headerLayout.height + 6f
                 current.addCommand(
@@ -306,12 +375,24 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
             }
         }
 
-        val yearFa = report.jalaliYear.toString().withPersianDigits()
-        val leapBadge = if (report.isLeapYear) " (سال کبیسه ۳۶۶ روز)" else ""
-        val titleText = "فرمون | خلاصه هزینه سالانه $yearFa$leapBadge"
-        val metaText = "${report.vehicle.displayLabel} | تاریخ گزارش: ${report.generatedOnJalali}"
-        val titleLayout = createRtlLayout(titleText, titlePaint, CONTENT_WIDTH)
-        val metaLayout = createRtlLayout(metaText, subtitlePaint, CONTENT_WIDTH)
+        val yearLabel = AppFormatters.formatDigits(report.jalaliYear, language)
+        val leapBadge = if (report.isLeapYear) {
+            if (isFa) " (سال کبیسه ۳۶۶ روز)" else " (Leap year · 366 days)"
+        } else {
+            ""
+        }
+        val titleText = if (isFa) {
+            "فرمون | خلاصه هزینه سالانه $yearLabel$leapBadge"
+        } else {
+            "Farmoon | Annual Expense Summary $yearLabel$leapBadge"
+        }
+        val metaText = if (isFa) {
+            "${report.vehicle.displayLabel} | تاریخ گزارش: ${report.generatedOnJalali}"
+        } else {
+            "${report.vehicle.displayLabel} | Report date: ${report.generatedOnJalali}"
+        }
+        val titleLayout = createLayout(titleText, titlePaint, CONTENT_WIDTH, language)
+        val metaLayout = createLayout(metaText, subtitlePaint, CONTENT_WIDTH, language)
 
         current.addText(titleLayout, MARGIN_HORIZONTAL, current.cursorY, titleText)
         current.cursorY += titleLayout.height + 4f
@@ -329,27 +410,42 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         )
         current.cursorY += 12f
 
-        val totalSpentFa = "${Money.formatTomanTotal(report.totalSpentRials)} تومان"
-        val fuelSpentFa = "${Money.formatTomanTotal(report.fuelSpentRials)} تومان"
-        val otherSpentFa = "${Money.formatTomanTotal(report.otherSpentRials)} تومان"
-        val litersFa = formatMillilitersAsLiters(report.totalFuelVolumeMl)
-        val distanceFa = report.totalDistanceKm?.let { "${it.toPersianGroupedDigits()} کیلومتر" } ?: "ثبت نشده"
-        val costPerKmFa = report.averageCostPerKmToman?.let { "${formatDecimal(it)} تومان/کیلومتر" } ?: "ثبت نشده"
-        val highestFa = report.highestSpendingMonth?.let {
-            "${it.monthNameFa} (${Money.formatTomanTotal(it.totalRials)} تومان)"
-        } ?: "ثبت نشده"
-        val lowestFa = report.lowestSpendingMonth?.let {
-            "${it.monthNameFa} (${Money.formatTomanTotal(it.totalRials)} تومان)"
-        } ?: "ثبت نشده"
+        val tomanUnit = if (isFa) "تومان" else "Toman"
+        val totalSpentText = "${Money.formatTomanTotal(report.totalSpentRials, language)} $tomanUnit"
+        val fuelSpentText = "${Money.formatTomanTotal(report.fuelSpentRials, language)} $tomanUnit"
+        val otherSpentText = "${Money.formatTomanTotal(report.otherSpentRials, language)} $tomanUnit"
+        val litersText = formatMillilitersAsLiters(report.totalFuelVolumeMl, language)
+        val distanceText = report.totalDistanceKm?.let {
+            if (isFa) "${it.toLocaleGroupedDigits(language)} کیلومتر" else "${it.toLocaleGroupedDigits(language)} km"
+        } ?: notRecorded
+        val costPerKmText = report.averageCostPerKmToman?.let {
+            if (isFa) "${formatDecimal(it, language)} تومان/کیلومتر" else "${formatDecimal(it, language)} Toman/km"
+        } ?: notRecorded
+        val highestText = report.highestSpendingMonth?.let {
+            "${it.monthNameFa} (${Money.formatTomanTotal(it.totalRials, language)} $tomanUnit)"
+        } ?: notRecorded
+        val lowestText = report.lowestSpendingMonth?.let {
+            "${it.monthNameFa} (${Money.formatTomanTotal(it.totalRials, language)} $tomanUnit)"
+        } ?: notRecorded
 
-        val summaryLines = listOf(
-            "جمع هزینه سال $yearFa: $totalSpentFa  (${report.entryCount.toLong().toPersianGroupedDigits()} ثبت: ${report.pricedEntryCount.toLong().toPersianGroupedDigits()} با مبلغ / ${report.unpricedEntryCount.toLong().toPersianGroupedDigits()} بدون مبلغ)",
-            "سوخت: $fuelSpentFa  |  سایر هزینه‌ها: $otherSpentFa",
-            "مجموع سوخت: $litersFa لیتر (${report.fuelFillUpCount.toLong().toPersianGroupedDigits()} سوخت‌گیری)  |  مسافت سال: $distanceFa",
-            "هزینه هر کیلومتر: $costPerKmFa",
-            "پرهزینه‌ترین ماه: $highestFa  |  کم‌هزینه‌ترین ماه: $lowestFa",
-        )
-        val summaryLayouts = summaryLines.map { createRtlLayout(it, bodyPaint, CONTENT_WIDTH - 20) }
+        val summaryLines = if (isFa) {
+            listOf(
+                "جمع هزینه سال $yearLabel: $totalSpentText  (${report.entryCount.toLong().toLocaleGroupedDigits(language)} ثبت: ${report.pricedEntryCount.toLong().toLocaleGroupedDigits(language)} با مبلغ / ${report.unpricedEntryCount.toLong().toLocaleGroupedDigits(language)} بدون مبلغ)",
+                "سوخت: $fuelSpentText  |  سایر هزینه‌ها: $otherSpentText",
+                "مجموع سوخت: $litersText لیتر (${report.fuelFillUpCount.toLong().toLocaleGroupedDigits(language)} سوخت‌گیری)  |  مسافت سال: $distanceText",
+                "هزینه هر کیلومتر: $costPerKmText",
+                "پرهزینه‌ترین ماه: $highestText  |  کم‌هزینه‌ترین ماه: $lowestText",
+            )
+        } else {
+            listOf(
+                "Total $yearLabel spend: $totalSpentText  (${report.entryCount.toLong().toLocaleGroupedDigits(language)} entries: ${report.pricedEntryCount.toLong().toLocaleGroupedDigits(language)} priced / ${report.unpricedEntryCount.toLong().toLocaleGroupedDigits(language)} unpriced)",
+                "Fuel: $fuelSpentText  |  Other expenses: $otherSpentText",
+                "Total fuel: $litersText L (${report.fuelFillUpCount.toLong().toLocaleGroupedDigits(language)} fill-ups)  |  Distance: $distanceText",
+                "Cost per km: $costPerKmText",
+                "Highest month: $highestText  |  Lowest month: $lowestText",
+            )
+        }
+        val summaryLayouts = summaryLines.map { createLayout(it, bodyPaint, CONTENT_WIDTH - 20, language) }
         val summaryHeight = summaryLayouts.sumOf { it.height } + (summaryLayouts.size - 1) * 5f + 20f
         current.addCommand(
             PdfDrawCommand.Rect(
@@ -371,17 +467,22 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         current.cursorY += summaryHeight + 14f
 
         // 7-category breakdown section
-        val catSectionTitle = "تفکیک هزینه‌ها بر اساس دسته‌بندی"
-        val catSectionLayout = createRtlLayout(catSectionTitle, sectionPaint, CONTENT_WIDTH)
-        ensureSpace(catSectionLayout.height + 30f, "ادامه خلاصه سالانه $yearFa")
+        val catSectionTitle = if (isFa) "تفکیک هزینه‌ها بر اساس دسته‌بندی" else "Expense Breakdown by Category"
+        val contSummaryTitle = if (isFa) "ادامه خلاصه سالانه $yearLabel" else "Annual summary continued · $yearLabel"
+        val catSectionLayout = createLayout(catSectionTitle, sectionPaint, CONTENT_WIDTH, language)
+        ensureSpace(catSectionLayout.height + 30f, contSummaryTitle)
         current.addText(catSectionLayout, MARGIN_HORIZONTAL, current.cursorY, catSectionTitle)
         current.cursorY += catSectionLayout.height + 6f
 
         for ((idx, cat) in report.categoryTotals.withIndex()) {
-            val catLine = "${cat.categoryLabelFa}: ${Money.formatTomanTotal(cat.totalRials)} تومان (${formatDecimal(cat.sharePercent)}٪)  |  ${cat.entryCount.toLong().toPersianGroupedDigits()} ثبت"
-            val catLayout = createRtlLayout(catLine, bodyPaint, CONTENT_WIDTH - 12)
+            val catLine = if (isFa) {
+                "${cat.categoryLabelFa}: ${Money.formatTomanTotal(cat.totalRials, language)} تومان (${formatDecimal(cat.sharePercent, language)}٪)  |  ${cat.entryCount.toLong().toLocaleGroupedDigits(language)} ثبت"
+            } else {
+                "${cat.categoryLabelFa}: ${Money.formatTomanTotal(cat.totalRials, language)} Toman (${formatDecimal(cat.sharePercent, language)}%)  |  ${cat.entryCount.toLong().toLocaleGroupedDigits(language)} entries"
+            }
+            val catLayout = createLayout(catLine, bodyPaint, CONTENT_WIDTH - 12, language)
             val rowH = catLayout.height + 8f
-            ensureSpace(rowH, "ادامه خلاصه سالانه $yearFa")
+            ensureSpace(rowH, contSummaryTitle)
             if (idx % 2 == 1) {
                 current.addCommand(
                     PdfDrawCommand.Rect(
@@ -400,17 +501,22 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         current.cursorY += 12f
 
         // 12-month table section
-        val monthSectionTitle = "جدول ماهانه سال $yearFa"
-        val monthSectionLayout = createRtlLayout(monthSectionTitle, sectionPaint, CONTENT_WIDTH)
-        ensureSpace(monthSectionLayout.height + 32f, "ادامه جدول ماهانه سال $yearFa")
+        val monthSectionTitle = if (isFa) "جدول ماهانه سال $yearLabel" else "Monthly Breakdown · $yearLabel"
+        val contMonthTitle = if (isFa) "ادامه جدول ماهانه سال $yearLabel" else "Monthly breakdown continued · $yearLabel"
+        val monthSectionLayout = createLayout(monthSectionTitle, sectionPaint, CONTENT_WIDTH, language)
+        ensureSpace(monthSectionLayout.height + 32f, contMonthTitle)
         current.addText(monthSectionLayout, MARGIN_HORIZONTAL, current.cursorY, monthSectionTitle)
         current.cursorY += monthSectionLayout.height + 6f
 
         for ((idx, m) in report.monthlyTotals.withIndex()) {
-            val monthLine = "${m.monthNameFa}: جمع ${Money.formatTomanTotal(m.totalRials)} تومان  |  سوخت: ${Money.formatTomanTotal(m.fuelRials)}  |  سایر: ${Money.formatTomanTotal(m.otherRials)}  (${m.entryCount.toLong().toPersianGroupedDigits()} ثبت)"
-            val monthLayout = createRtlLayout(monthLine, if (m.totalRials > BigInteger.ZERO) bodyBoldPaint else bodyPaint, CONTENT_WIDTH - 12)
+            val monthLine = if (isFa) {
+                "${m.monthNameFa}: جمع ${Money.formatTomanTotal(m.totalRials, language)} تومان  |  سوخت: ${Money.formatTomanTotal(m.fuelRials, language)}  |  سایر: ${Money.formatTomanTotal(m.otherRials, language)}  (${m.entryCount.toLong().toLocaleGroupedDigits(language)} ثبت)"
+            } else {
+                "${m.monthNameFa}: Total ${Money.formatTomanTotal(m.totalRials, language)} Toman  |  Fuel: ${Money.formatTomanTotal(m.fuelRials, language)}  |  Other: ${Money.formatTomanTotal(m.otherRials, language)}  (${m.entryCount.toLong().toLocaleGroupedDigits(language)} entries)"
+            }
+            val monthLayout = createLayout(monthLine, if (m.totalRials > BigInteger.ZERO) bodyBoldPaint else bodyPaint, CONTENT_WIDTH - 12, language)
             val rowH = monthLayout.height + 8f
-            ensureSpace(rowH, "ادامه جدول ماهانه سال $yearFa")
+            ensureSpace(rowH, contMonthTitle)
             if (idx % 2 == 1) {
                 current.addCommand(
                     PdfDrawCommand.Rect(
@@ -427,7 +533,7 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         }
 
         pages.add(current)
-        return finalizeWithFooters(pages, captionPaint)
+        return finalizeWithFooters(pages, captionPaint, language)
     }
 
     internal fun drawPageOnCanvas(canvas: Canvas, pageSpec: PdfPageSpec) {
@@ -575,11 +681,16 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
     private fun finalizeWithFooters(
         builders: List<PageBuilder>,
         captionPaint: TextPaint,
+        language: AppLanguage = AppLanguage.PERSIAN,
     ): List<PdfPageSpec> {
         val total = builders.size
         return builders.map { builder ->
-            val footerText = "صفحه ${builder.pageNumber.toLong().toPersianGroupedDigits()} از ${total.toLong().toPersianGroupedDigits()}"
-            val footerLayout = createRtlLayout(footerText, captionPaint, CONTENT_WIDTH)
+            val footerText = if (language == AppLanguage.PERSIAN) {
+                "صفحه ${builder.pageNumber.toLong().toLocaleGroupedDigits(language)} از ${total.toLong().toLocaleGroupedDigits(language)}"
+            } else {
+                "Page ${builder.pageNumber.toLong().toLocaleGroupedDigits(language)} of ${total.toLong().toLocaleGroupedDigits(language)}"
+            }
+            val footerLayout = createLayout(footerText, captionPaint, CONTENT_WIDTH, language)
             val footerY = (PAGE_HEIGHT - MARGIN_BOTTOM + 8f).coerceAtMost(PAGE_HEIGHT - footerLayout.height - 8f)
             builder.addCommand(
                 PdfDrawCommand.Line(
@@ -600,20 +711,26 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         }
     }
 
-    private fun createRtlLayout(text: String, paint: TextPaint, width: Int): StaticLayout {
+    private fun createLayout(
+        text: String,
+        paint: TextPaint,
+        width: Int,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): StaticLayout {
         val safeText = sanitizeEmDash(text)
-        val wrapped = bidiFormatter.unicodeWrap(safeText)
+        val wrapped = bidiFor(language).unicodeWrap(safeText)
+        val direction = if (language == AppLanguage.PERSIAN) TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR
         return StaticLayout.Builder
             .obtain(wrapped, 0, wrapped.length, paint, width.coerceAtLeast(1))
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setTextDirection(TextDirectionHeuristics.RTL)
+            .setTextDirection(direction)
             .setLineSpacing(0f, 1.1f)
             .setIncludePad(false)
             .build()
     }
 
-    private fun formatDecimal(value: Double): String {
-        if (!value.isFinite()) return "۰"
+    private fun formatDecimal(value: Double, language: AppLanguage = AppLanguage.PERSIAN): String {
+        if (!value.isFinite()) return AppFormatters.formatDigits(0, language)
         val plain = BigDecimal.valueOf(value)
             .setScale(1, RoundingMode.HALF_UP)
             .stripTrailingZeros()
@@ -621,12 +738,17 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         val dotIndex = plain.indexOf('.')
         val intPart = if (dotIndex >= 0) plain.substring(0, dotIndex) else plain
         val fracPart = if (dotIndex >= 0) plain.substring(dotIndex + 1) else ""
-        val groupedInt = intPart.reversed().chunked(3).joinToString("٬").reversed().withPersianDigits()
-        return if (fracPart.isEmpty()) groupedInt else "$groupedInt٫${fracPart.withPersianDigits()}"
+        val groupSep = if (language == AppLanguage.PERSIAN) "٬" else ","
+        val decSep = if (language == AppLanguage.PERSIAN) "٫" else "."
+        val groupedInt = intPart.reversed().chunked(3).joinToString(groupSep).reversed().withLocaleDigits(language)
+        return if (fracPart.isEmpty()) groupedInt else "$groupedInt$decSep${fracPart.withLocaleDigits(language)}"
     }
 
-    private fun formatMillilitersAsLiters(volumeMl: BigInteger): String {
-        if (volumeMl <= BigInteger.ZERO) return "۰"
+    private fun formatMillilitersAsLiters(
+        volumeMl: BigInteger,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): String {
+        if (volumeMl <= BigInteger.ZERO) return AppFormatters.formatDigits(0, language)
         val liters = BigDecimal(volumeMl)
             .divide(BigDecimal.valueOf(1_000L), 1, RoundingMode.HALF_UP)
             .stripTrailingZeros()
@@ -634,8 +756,10 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         val dotIndex = liters.indexOf('.')
         val intPart = if (dotIndex >= 0) liters.substring(0, dotIndex) else liters
         val fracPart = if (dotIndex >= 0) liters.substring(dotIndex + 1) else ""
-        val groupedInt = intPart.reversed().chunked(3).joinToString("٬").reversed().withPersianDigits()
-        return if (fracPart.isEmpty()) groupedInt else "$groupedInt٫${fracPart.withPersianDigits()}"
+        val groupSep = if (language == AppLanguage.PERSIAN) "٬" else ","
+        val decSep = if (language == AppLanguage.PERSIAN) "٫" else "."
+        val groupedInt = intPart.reversed().chunked(3).joinToString(groupSep).reversed().withLocaleDigits(language)
+        return if (fracPart.isEmpty()) groupedInt else "$groupedInt$decSep${fracPart.withLocaleDigits(language)}"
     }
 
     private class PageBuilder(val pageNumber: Int) {

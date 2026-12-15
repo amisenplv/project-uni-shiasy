@@ -42,12 +42,15 @@ import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.HomeFuelSummary
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.MonthlyCostComparison
 import org.unishiasy.vehiclelog.domain.VehicleStatisticsCalculator
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
 import org.unishiasy.vehiclelog.ui.reminders.millisUntilTehranMidnight
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 data class OdometerDraft(
     val vehicleId: String,
@@ -136,6 +139,8 @@ class HomeViewModel(
     private val reminderRepository: ReminderRepository? = null,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val reminderThresholds: StateFlow<ReminderThresholds> = MutableStateFlow(ReminderThresholds()),
+    private val appLanguage: StateFlow<AppLanguage> = MutableStateFlow(AppLanguage.PERSIAN),
+    private val calendarSystem: StateFlow<CalendarSystem> = MutableStateFlow(CalendarSystem.JALALI),
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
         HomeUiState(
@@ -232,13 +237,17 @@ class HomeViewModel(
     fun openOdometerSheet() {
         val selectedId = state.value.selectedVehicle?.id ?: return
         val today = todayDate()
-        val defaultJalali = JalaliDates.formatJalaliInput(today.toString()).orEmpty()
+        val defaultDate = AppCalendar.formatDateInput(
+            today.toString(),
+            calendarSystem.value,
+            appLanguage.value,
+        ).orEmpty()
         mutableState.update {
             it.copy(
                 odometerFeedbackRes = null,
                 odometerDraft = OdometerDraft(
                     vehicleId = selectedId,
-                    date = defaultJalali,
+                    date = defaultDate,
                 ),
             )
         }
@@ -284,7 +293,11 @@ class HomeViewModel(
 
     fun editStandaloneReading(reading: OdometerReadingEntity) {
         val uuid = runCatching { UUID.fromString(reading.id) }.getOrNull() ?: return
-        val jalali = JalaliDates.formatJalaliInput(reading.occurredOn) ?: reading.occurredOn
+        val formattedDate = AppCalendar.formatDateInput(
+            reading.occurredOn,
+            calendarSystem.value,
+            appLanguage.value,
+        ) ?: reading.occurredOn
         mutableState.update { current ->
             if (current.selectedVehicle?.id != reading.vehicleId || current.odometerDraft?.saving == true) {
                 return@update current
@@ -294,8 +307,8 @@ class HomeViewModel(
                     vehicleId = reading.vehicleId,
                     id = uuid,
                     editing = true,
-                    kilometers = reading.kilometers.toString().withPersianDigits(),
-                    date = jalali,
+                    kilometers = AppFormatters.formatDigits(reading.kilometers, appLanguage.value),
+                    date = formattedDate,
                 ),
             )
         }
@@ -344,7 +357,11 @@ class HomeViewModel(
                         odometerDraft = if (resetEditing) {
                             OdometerDraft(
                                 vehicleId = curDraft.vehicleId,
-                                date = JalaliDates.formatJalaliInput(todayDate().toString()).orEmpty(),
+                                date = AppCalendar.formatDateInput(
+                                    todayDate().toString(),
+                                    calendarSystem.value,
+                                    appLanguage.value,
+                                ).orEmpty(),
                             )
                         } else {
                             curDraft.copy(saving = false, pendingDeleteId = null)
@@ -367,7 +384,7 @@ class HomeViewModel(
         if (draft.saving) return
         val normalizedKm = draft.kilometers.trim().normalizeInputDigits()
         val km = normalizedKm.takeIf { it.isNotEmpty() && it.all { ch -> ch in '0'..'9' } }?.toLongOrNull()
-        val gregorian = JalaliDates.parseJalali(draft.date)
+        val gregorian = AppCalendar.parseDateInput(draft.date, calendarSystem.value)
         val kmError = if (km == null) R.string.ledger_mileage_invalid else null
         val dateError = if (gregorian == null) R.string.ledger_date_invalid else null
         if (kmError != null || dateError != null || km == null || gregorian == null) {
@@ -637,10 +654,12 @@ class HomeViewModel(
                             readings = readings,
                             today = today,
                             targetVehicleId = selectedId,
+                            calendarSystem = calendarSystem.value,
+                            appLanguage = appLanguage.value,
                         )
                         val summary = stats.homeFuelSummary
                         val relativeDate = summary.latestUnitPriceOccurredOn?.let {
-                            JalaliDates.formatRelativePersianDate(it, today)
+                            AppCalendar.formatRelativeDate(it, today, calendarSystem.value, appLanguage.value)
                         }
                         val sparkline = HomeSparklineState(
                             points = summary.sparklinePoints,

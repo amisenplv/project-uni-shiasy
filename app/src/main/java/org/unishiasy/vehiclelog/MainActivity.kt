@@ -1,5 +1,6 @@
 package org.unishiasy.vehiclelog
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -35,6 +36,8 @@ import org.unishiasy.vehiclelog.ui.settings.CloudSettingsViewModel
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogDarkColorScheme
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogLightColorScheme
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.LocaleContextWrapper
 import org.unishiasy.vehiclelog.ui.settings.ThemeMode
 import org.unishiasy.vehiclelog.ui.settings.ThemePalette
 import org.unishiasy.vehiclelog.ui.theme.resolveColorScheme
@@ -44,6 +47,10 @@ import org.unishiasy.vehiclelog.ui.tools.ReportsExportViewModel
 import org.unishiasy.vehiclelog.ui.vehicle.VehicleViewModel
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleContextWrapper.wrap(newBase))
+    }
+
     private val vehicleViewModel: VehicleViewModel by viewModels {
         viewModelFactory {
             initializer {
@@ -59,7 +66,13 @@ class MainActivity : ComponentActivity() {
     private val ledgerViewModel: LedgerViewModel by viewModels {
         viewModelFactory {
             initializer {
-                LedgerViewModel((application as VehicleLedgerApplication).container.ledgerRepository, savedStateHandle = createSavedStateHandle())
+                val app = application as VehicleLedgerApplication
+                LedgerViewModel(
+                    repository = app.container.ledgerRepository,
+                    savedStateHandle = createSavedStateHandle(),
+                    appLanguage = app.container.appearancePreferences.appLanguage,
+                    calendarSystem = app.container.appearancePreferences.calendarSystem,
+                )
             }
         }
     }
@@ -74,6 +87,8 @@ class MainActivity : ComponentActivity() {
                     initialSelectedVehicleId = app.container.selectedVehiclePreferences.getSelectedVehicleId(),
                     onPersistSelectedVehicleId = app.container.selectedVehiclePreferences::setSelectedVehicleId,
                     reminderThresholds = app.container.reminderPreferences.thresholds,
+                    appLanguage = app.container.appearancePreferences.appLanguage,
+                    calendarSystem = app.container.appearancePreferences.calendarSystem,
                 )
             }
         }
@@ -88,6 +103,8 @@ class MainActivity : ComponentActivity() {
                     container.ledgerRepository,
                     savedStateHandle = createSavedStateHandle(),
                     reminderThresholds = container.reminderPreferences.thresholds,
+                    appLanguage = container.appearancePreferences.appLanguage,
+                    calendarSystem = container.appearancePreferences.calendarSystem,
                 )
             }
         }
@@ -126,6 +143,7 @@ class MainActivity : ComponentActivity() {
                     ledgerRepository = app.container.ledgerRepository,
                     resolver = app.contentResolver,
                     savedStateHandle = createSavedStateHandle(),
+                    calendarSystem = app.container.appearancePreferences.calendarSystem,
                 )
             }
         }
@@ -172,7 +190,9 @@ class MainActivity : ComponentActivity() {
             ) { initialDarkTheme },
         )
         applyWindowTheme(initialDarkTheme, appliedPalette)
-        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        val initialLanguage = container.appearancePreferences.appLanguage.value
+        window.decorView.layoutDirection =
+            if (initialLanguage == AppLanguage.PERSIAN) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         handleNotificationDeepLink(intent)
         val vehicles = vehicleViewModel
         val ledger = ledgerViewModel
@@ -184,6 +204,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by container.appearancePreferences.themeMode.collectAsState()
             val themePalette by container.appearancePreferences.themePalette.collectAsState()
+            val appLanguage by container.appearancePreferences.appLanguage.collectAsState()
+            val calendarSystem by container.appearancePreferences.calendarSystem.collectAsState()
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -196,22 +218,25 @@ class MainActivity : ComponentActivity() {
                     appliedPalette = themePalette
                 }
             }
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                VehicleLogTheme(themePalette = themePalette, darkTheme = darkTheme) {
-                    LedgerHost(
-                        vehicles = vehicles,
-                        ledger = ledger,
-                        home = home,
-                        reminders = reminders,
-                        backupSettings = backupSettings,
-                        cloudSettings = cloudSettings,
-                        appearancePreferences = container.appearancePreferences,
-                        backupPreferences = container.backupPreferences,
-                        reportsExport = reportsExport,
-                        reminderPreferences = container.reminderPreferences,
-                    ) {
-                        ReminderNotificationOptions(container.reminderNotifications, container::reconcileReminderSchedule)
-                    }
+            VehicleLogTheme(
+                themePalette = themePalette,
+                appLanguage = appLanguage,
+                calendarSystem = calendarSystem,
+                darkTheme = darkTheme,
+            ) {
+                LedgerHost(
+                    vehicles = vehicles,
+                    ledger = ledger,
+                    home = home,
+                    reminders = reminders,
+                    backupSettings = backupSettings,
+                    cloudSettings = cloudSettings,
+                    appearancePreferences = container.appearancePreferences,
+                    backupPreferences = container.backupPreferences,
+                    reportsExport = reportsExport,
+                    reminderPreferences = container.reminderPreferences,
+                ) {
+                    ReminderNotificationOptions(container.reminderNotifications, container::reconcileReminderSchedule)
                 }
             }
         }

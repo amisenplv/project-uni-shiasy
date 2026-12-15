@@ -83,6 +83,9 @@ import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
+import org.unishiasy.vehiclelog.domain.CalendarMonth
 import org.unishiasy.vehiclelog.domain.HomeFuelSummary
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.JalaliMonth
@@ -90,11 +93,14 @@ import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.MonthCostBreakdown
 import org.unishiasy.vehiclelog.domain.MonthlyCostComparison
 import org.unishiasy.vehiclelog.domain.VehicleStatisticsCalculator
-import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.components.CircularIconBadge
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
+import org.unishiasy.vehiclelog.ui.components.FarmoonWordmark
 import org.unishiasy.vehiclelog.ui.components.LedgerSettingsAction
 import org.unishiasy.vehiclelog.ui.components.NoticeBanner
 import org.unishiasy.vehiclelog.ui.components.NoticeTone
@@ -134,7 +140,9 @@ internal fun HomeScreen(
     LaunchedEffect(viewModel, today) {
         viewModel.refreshToday()
     }
-    val month = remember(today) { JalaliDates.monthOf(today) }
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
+    val month = remember(today, calendarSystem) { AppCalendar.monthOf(today, calendarSystem)?.toJalaliMonth() }
     val monthlyReport by viewModel.monthlyReport.collectAsStateWithLifecycle()
     val monthlyReportState by viewModel.monthlyReportState.collectAsStateWithLifecycle()
     val vehicles = state.vehicles.orEmpty()
@@ -191,23 +199,10 @@ internal fun HomeScreen(
         topBar = {
             LedgerTopBar(
                 title = stringResource(R.string.app_name),
-                leadingBrandIcon = {
-                    Surface(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .testTag("homeBrandBadge"),
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_farmoon_brand),
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
+                titleContent = {
+                    FarmoonWordmark(
+                        modifier = Modifier.testTag("homeBrandBadge"),
+                    )
                 },
             ) {
                 if (onOpenSettings != null) LedgerSettingsAction(onOpenSettings)
@@ -215,11 +210,11 @@ internal fun HomeScreen(
                     val bellDescription = when {
                         dueCount > 0 -> stringResource(
                             R.string.home_view_reminders_due_count,
-                            dueCount.toString().withPersianDigits(),
+                            AppFormatters.formatDigits(dueCount, language),
                         )
                         state.approachingRemindersCount > 0 -> stringResource(
                             R.string.home_view_reminders_approaching_count,
-                            state.approachingRemindersCount.toString().withPersianDigits(),
+                            AppFormatters.formatDigits(state.approachingRemindersCount, language),
                         )
                         else -> stringResource(R.string.home_view_reminders)
                     }
@@ -238,7 +233,7 @@ internal fun HomeScreen(
                                         contentColor = MaterialTheme.colorScheme.onError,
                                     ) {
                                         Text(
-                                            text = dueCount.toString().withPersianDigits(),
+                                            text = AppFormatters.formatDigits(dueCount, language),
                                             style = MaterialTheme.typography.labelSmall,
                                         )
                                     }
@@ -319,7 +314,7 @@ internal fun HomeScreen(
                     is HomeSectionState.Loaded -> if (mileageState.data == null) {
                         stringResource(R.string.ledger_mileage_reference_empty)
                     } else {
-                        stringResource(R.string.ledger_kilometers, "\u2066${mileageState.data.toPersianGroupedDigits()}\u2069")
+                        stringResource(R.string.ledger_kilometers, "\u2066${mileageState.data.toLocaleGroupedDigits(language)}\u2069")
                     }
                 }
                 HomeVehicleCard(
@@ -437,7 +432,7 @@ internal fun HomeScreen(
                                     Text(
                                         text = stringResource(
                                             R.string.home_reminders_approaching_banner,
-                                            state.approachingRemindersCount.toString().withPersianDigits(),
+                                            AppFormatters.formatDigits(state.approachingRemindersCount, language),
                                         ),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -474,7 +469,7 @@ internal fun HomeScreen(
                     report == null -> stringResource(R.string.dashboard_loading)
                     else -> stringResource(
                         R.string.dashboard_toman,
-                        Money.formatTomanTotal(currentMonthTotal ?: BigInteger.ZERO),
+                        Money.formatTomanTotal(currentMonthTotal ?: BigInteger.ZERO, language),
                     )
                 }
                 val entrySummary = if (displayedMonth != null && !reportFailed && report != null) {
@@ -485,22 +480,24 @@ internal fun HomeScreen(
                         entryCount == 0 -> stringResource(R.string.home_monthly_empty_note)
                         pricedCount == 0 -> stringResource(
                             R.string.home_monthly_unpriced_only_note,
-                            unpricedCount.toString().withPersianDigits(),
+                            AppFormatters.formatDigits(unpricedCount, language),
                         )
                         unpricedCount > 0 -> stringResource(
                             R.string.home_monthly_mixed_note,
-                            pricedCount.toString().withPersianDigits(),
-                            unpricedCount.toString().withPersianDigits(),
+                            AppFormatters.formatDigits(pricedCount, language),
+                            AppFormatters.formatDigits(unpricedCount, language),
                         )
                         else -> stringResource(
                             R.string.home_monthly_priced_only_note,
-                            pricedCount.toString().withPersianDigits(),
+                            AppFormatters.formatDigits(pricedCount, language),
                         )
                     }
                 } else null
                 HomeMonthlyCostCard(
                     value = costValue,
-                    month = displayedMonth?.let { JalaliDates.formatMonth(it) },
+                    month = displayedMonth?.let {
+                        AppCalendar.formatMonth(CalendarMonth(it.year, it.month), calendarSystem, language)
+                    },
                     entrySummary = entrySummary,
                     isError = reportFailed,
                     onRetry = viewModel::retryMonthlyReport,
@@ -523,6 +520,8 @@ internal fun HomeScreen(
                             readings = state.standaloneReadings,
                             today = today,
                             targetVehicleId = selectedVehicle.id,
+                            calendarSystem = calendarSystem,
+                            appLanguage = language,
                         )
                     } else {
                         null
@@ -531,7 +530,7 @@ internal fun HomeScreen(
                 val fuelSummary = state.fuelSummary ?: fallbackStats?.homeFuelSummary
                 val latestFuelPriceRelativeDate = state.latestFuelPriceRelativeDate
                     ?: fallbackStats?.homeFuelSummary?.latestUnitPriceOccurredOn?.let {
-                        JalaliDates.formatRelativePersianDate(it, today)
+                        AppCalendar.formatRelativeDate(it, today, calendarSystem, language)
                     }
                 val monthlyComparison = state.monthlyComparison ?: fallbackStats?.monthlyComparison
                 val sparklineState = state.sparklineState ?: fallbackStats?.homeFuelSummary?.let { summary ->
@@ -828,12 +827,13 @@ private fun HomeFuelSummaryCard(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Text(
-                                    text = when {
-                                        avgConsumption == null -> stringResource(R.string.home_consumption_insufficient)
-                                        avgConsumption < 0.05 -> stringResource(R.string.home_consumption_below_display_precision)
-                                        else -> "${formatConsumptionL100Km(avgConsumption)} ${stringResource(R.string.trip_unit_liter)}"
-                                    },
+                                    val language = LocalAppLanguage.current
+                                    Text(
+                                        text = when {
+                                            avgConsumption == null -> stringResource(R.string.home_consumption_insufficient)
+                                            avgConsumption < 0.05 -> stringResource(R.string.home_consumption_below_display_precision)
+                                            else -> "${formatConsumptionL100Km(avgConsumption, language)} ${stringResource(R.string.trip_unit_liter)}"
+                                        },
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -857,11 +857,15 @@ private fun HomeFuelSummaryCard(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                val language = LocalAppLanguage.current
                                 Text(
                                     text = when {
                                         latestConsumption == null -> stringResource(R.string.home_fuel_not_recorded)
                                         latestConsumption < 0.05 -> stringResource(R.string.home_consumption_below_display_precision)
-                                        else -> "\u2066${formatConsumptionL100Km(latestConsumption)}\u2069 ${stringResource(R.string.trip_unit_liter)}/۱۰۰ کیلومتر"
+                                        else -> stringResource(
+                                            R.string.stats_consumption_l100_value,
+                                            "\u2066${formatConsumptionL100Km(latestConsumption, language)}\u2069",
+                                        )
                                     },
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -884,7 +888,7 @@ private fun HomeFuelSummaryCard(
                                     } else {
                                         stringResource(
                                             R.string.home_fuel_delta_from_avg,
-                                            formatDeltaFromAverage(deltaFromAvg),
+                                            formatDeltaFromAverage(deltaFromAvg, LocalAppLanguage.current),
                                         )
                                     }
                                     Surface(
@@ -946,7 +950,7 @@ private fun HomeFuelSummaryCard(
                                 Text(
                                     text = stringResource(
                                         R.string.ledger_rate_per_liter,
-                                        "\u2066${Money.formatTomanInput(unitPrice)}\u2069",
+                                        "\u2066${Money.formatTomanInput(unitPrice, LocalAppLanguage.current)}\u2069",
                                     ),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -1018,7 +1022,10 @@ private fun HomeCostComparisonCard(
                     }
                     Surface(shape = VehicleLogShapes.small, color = pillBg) {
                         Text(
-                            text = stringResource(R.string.home_cost_mom_delta, formatSignedPercent(deltaPct)),
+                            text = stringResource(
+                                R.string.home_cost_mom_delta,
+                                formatSignedPercent(deltaPct, LocalAppLanguage.current),
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = pillFg,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -1098,12 +1105,19 @@ private fun MonthCostComparisonColumn(
     breakdown: MonthCostBreakdown,
     modifier: Modifier = Modifier,
 ) {
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
+    val monthLabel = AppCalendar.formatMonth(
+        org.unishiasy.vehiclelog.domain.CalendarMonth(breakdown.month.year, breakdown.month.month),
+        calendarSystem,
+        language,
+    )
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = "$label (${JalaliDates.formatMonth(breakdown.month)})",
+            text = "$label ($monthLabel)",
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -1147,7 +1161,7 @@ private fun ComparisonAmountRow(
             modifier = Modifier.padding(end = 6.dp),
         )
         Text(
-            text = stringResource(R.string.dashboard_toman, "\u2066${Money.formatTomanTotal(amountRials)}\u2069"),
+            text = stringResource(R.string.dashboard_toman, "\u2066${Money.formatTomanTotal(amountRials, LocalAppLanguage.current)}\u2069"),
             style = if (emphasize) {
                 MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
             } else {
@@ -1255,10 +1269,11 @@ private fun HomeTrendsSparklineCard(
                                         isWorse -> semanticColors.onWarning
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     }
+                                    val language = LocalAppLanguage.current
                                     Text(
                                         text = stringResource(
                                             R.string.home_trends_change_vs_prev,
-                                            formatSignedPercent(deltaPct),
+                                            formatSignedPercent(deltaPct, language),
                                         ),
                                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = fg,
@@ -1268,7 +1283,7 @@ private fun HomeTrendsSparklineCard(
                                     Text(
                                         text = stringResource(
                                             R.string.home_trends_baseline_avg,
-                                            "\u2066${formatConsumptionL100Km(baseline)}\u2069",
+                                            "\u2066${formatConsumptionL100Km(baseline, LocalAppLanguage.current)}\u2069",
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1313,36 +1328,40 @@ private fun HomeTrendsSparklineCard(
     }
 }
 
-private fun formatConsumptionL100Km(value: Double): String {
-    if (!value.isFinite()) return "۰"
-    return String.format(Locale.US, "%.1f", value)
-        .replace('.', '٫')
-        .withPersianDigits()
+private fun formatConsumptionL100Km(value: Double, language: AppLanguage): String {
+    if (!value.isFinite()) return AppFormatters.formatDigits(0, language)
+    return AppFormatters.formatDecimal(value, 1, language)
 }
 
-private fun formatDeltaFromAverage(deltaL100Km: Double): String {
-    if (!deltaL100Km.isFinite()) return "۰"
-    val sign = if (deltaL100Km < 0.0) "−" else "+"
-    return "\u2066$sign${formatConsumptionL100Km(abs(deltaL100Km))}\u2069"
+private fun formatDeltaFromAverage(deltaL100Km: Double, language: AppLanguage): String {
+    if (!deltaL100Km.isFinite()) return AppFormatters.formatDigits(0, language)
+    val minus = if (language == AppLanguage.PERSIAN) "−" else "-"
+    val sign = if (deltaL100Km < 0.0) minus else "+"
+    return "\u2066$sign${formatConsumptionL100Km(abs(deltaL100Km), language)}\u2069"
 }
 
-private fun formatSignedPercent(percent: Double): String {
-    if (!percent.isFinite()) return "\u2066۰٪\u2069"
+private fun formatSignedPercent(percent: Double, language: AppLanguage): String {
+    val pctSymbol = if (language == AppLanguage.PERSIAN) "٪" else "%"
+    if (!percent.isFinite()) return "\u2066${AppFormatters.formatDigits(0, language)}$pctSymbol\u2069"
     val absPct = abs(percent)
     val roundedInt = absPct.roundToLong()
     val body = if (absPct >= 10.0 && abs(absPct - roundedInt) < 0.05) {
-        roundedInt.toString().withPersianDigits()
+        AppFormatters.formatDigits(roundedInt, language)
     } else {
         val oneDec = String.format(Locale.US, "%.1f", absPct)
-        val trimmed = if (oneDec.endsWith(".0")) oneDec.dropLast(2) else oneDec.replace('.', '٫')
-        trimmed.withPersianDigits()
+        val trimmed = if (oneDec.endsWith(".0")) oneDec.dropLast(2) else oneDec
+        when (language) {
+            AppLanguage.PERSIAN -> trimmed.replace('.', '٫').let { AppFormatters.formatDigits(it, language) }
+            AppLanguage.ENGLISH -> trimmed
+        }
     }
+    val minus = if (language == AppLanguage.PERSIAN) "−" else "-"
     val sign = when {
-        percent <= -0.05 -> "−"
+        percent <= -0.05 -> minus
         percent >= 0.05 -> "+"
         else -> ""
     }
-    return "\u2066$sign$body٪\u2069"
+    return "\u2066$sign$body$pctSymbol\u2069"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1377,8 +1396,9 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    entry.amountRials?.let { stringResource(R.string.dashboard_toman, Money.formatTomanInput(it)) }
-                        ?: stringResource(R.string.ledger_unpriced),
+                    entry.amountRials?.let {
+                        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, LocalAppLanguage.current))
+                    } ?: stringResource(R.string.ledger_unpriced),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

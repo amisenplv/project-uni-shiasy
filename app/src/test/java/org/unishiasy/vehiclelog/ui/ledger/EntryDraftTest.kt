@@ -61,7 +61,7 @@ class EntryDraftTest {
         assertEquals("۲۰", mismatchedDetailed.input.fuelVolumeLiters)
         assertEquals(15_000L, mismatchedDetailed.input.fuelUnitPriceRialsPerLiter)
 
-        val service = draft.copy(category = EntryCategory.Parts, volume = "invalid")
+        val service = draft.copy(category = EntryCategory.Parts, volume = "invalid", mileage = "50000")
         val valid = service.validate() as DraftValidation.Valid
         assertNull(valid.input.amountRials)
         assertNull(valid.input.fuelVolumeLiters)
@@ -245,17 +245,18 @@ class EntryDraftTest {
         assertEquals(46_000L, kmReminder.dueKilometers)
         assertEquals("تعویض روغن بعدی", kmReminder.title)
 
-        val withoutKm = base.copy(category = EntryCategory.Repair, mileage = "").validate() as DraftValidation.Valid
-        val dateReminder = checkNotNull(withoutKm.serviceReminder)
+        val washWithoutKm = base.copy(category = EntryCategory.Wash, amount = "200000", mileage = "").validate() as DraftValidation.Valid
+        val dateReminder = checkNotNull(washWithoutKm.serviceReminder)
         assertNull(dateReminder.dueKilometers)
         assertEquals("2026-09-23", dateReminder.dueOn)
-        assertEquals("پیگیری تعمیر بعدی", dateReminder.title)
+        assertEquals("کارواش بعدی", dateReminder.title)
     }
 
     @Test
     fun serviceReminderExplicitCriterionHandlesFallbackOverflowLeapDayAndEditMode() {
         val repairDraft = EntryDraft.create(vehicleId, clock).copy(
-            category = EntryCategory.Parts,
+            category = EntryCategory.Wash,
+            amount = "200000",
             createServiceReminder = true,
             serviceReminderThreshold = ReminderThreshold.Mileage,
             serviceReminderIntervalKm = 10_000L,
@@ -304,4 +305,30 @@ class EntryDraftTest {
         assertNull(edited.serviceReminder)
     }
 
+    @Test
+    fun partNameRoundTripsInNotesAndPopulatesServiceReminderTitle() {
+        val partsDraft = EntryDraft.create(vehicleId, clock).copy(
+            category = EntryCategory.Parts,
+            partName = "تسمه تایم",
+            mileage = "60000",
+            notes = "جنس اصلی",
+            createServiceReminder = true,
+            serviceReminderThreshold = ReminderThreshold.Date,
+        )
+        val valid = partsDraft.validate() as DraftValidation.Valid
+        assertEquals("قطعه: تسمه تایم\nجنس اصلی", valid.input.notes)
+        assertEquals("تعویض بعدی: تسمه تایم", valid.serviceReminder?.title)
+
+        val (extractedPart, extractedNotes) = extractPartAndNotes(EntryCategory.Parts, valid.input.notes)
+        assertEquals("تسمه تایم", extractedPart)
+        assertEquals("جنس اصلی", extractedNotes)
+
+        // Explicit serviceReminderPartName overrides partName in reminder title
+        val repairWithSeparateReminderPart = partsDraft.copy(
+            category = EntryCategory.Repair,
+            partName = "جلوبندی",
+            serviceReminderPartName = "لنت ترمز",
+        ).validate() as DraftValidation.Valid
+        assertEquals("تعمیر بعدی: لنت ترمز", repairWithSeparateReminderPart.serviceReminder?.title)
+    }
 }

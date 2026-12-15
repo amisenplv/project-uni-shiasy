@@ -51,9 +51,11 @@ import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import org.unishiasy.vehiclelog.R
-import org.unishiasy.vehiclelog.domain.JalaliDateParts
-import org.unishiasy.vehiclelog.domain.JalaliDates
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
+import org.unishiasy.vehiclelog.domain.CalendarDateParts
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
 @Composable
@@ -64,33 +66,38 @@ internal fun JalaliDatePickerDialog(
     onDismiss: () -> Unit,
     showTodayShortcut: Boolean = true,
 ) {
-    val firstYear = JalaliDates.firstSupportedYear
-    val today = JalaliDates.jalaliPartsOf(todayDate)
-    val initial = JalaliDates.parseJalaliParts(initialDateText) ?: today ?: JalaliDateParts(firstYear, 1, 1)
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
+    val firstYear = AppCalendar.firstSupportedYear(calendarSystem)
+    val lastYear = AppCalendar.lastSupportedYear(calendarSystem)
+    val today = AppCalendar.partsOf(todayDate, calendarSystem)
+    val initial = AppCalendar.parseDateParts(initialDateText, calendarSystem)
+        ?: today
+        ?: CalendarDateParts(firstYear, 1, 1)
     var todayRequest by rememberSaveable { mutableIntStateOf(0) }
     val startingDate = today.takeIf { todayRequest > 0 } ?: initial
-    val (yearWheel, monthWheel, dayWheel) = key(todayRequest) {
+    val (yearWheel, monthWheel, dayWheel) = key(todayRequest, calendarSystem) {
         Triple(
-            rememberLazyListState(startingDate.year - firstYear),
-            rememberLazyListState(startingDate.month - 1),
-            rememberLazyListState(startingDate.day - 1),
+            rememberLazyListState((startingDate.year - firstYear).coerceIn(0, lastYear - firstYear)),
+            rememberLazyListState((startingDate.month - 1).coerceIn(0, 11)),
+            rememberLazyListState((startingDate.day - 1).coerceIn(0, 30)),
         )
     }
     val density = LocalDensity.current
     val rowHeight = if (density.fontScale >= 1.3f) 64.dp else 48.dp
     val rowPixels = with(density) { rowHeight.roundToPx() }
-    val years = firstYear..JalaliDates.lastSupportedYear
+    val years = firstYear..lastYear
     val months = 1..12
     val year = years.first + yearWheel.centerIndex(rowPixels, years.count())
     val month = months.first + monthWheel.centerIndex(rowPixels, months.count())
-    val monthLength = JalaliDates.monthLength(year, month)
-    var settledMonthLength by remember(yearWheel, monthWheel) { mutableIntStateOf(monthLength) }
-    LaunchedEffect(yearWheel, monthWheel, rowPixels) {
+    val monthLength = AppCalendar.monthLength(year, month, calendarSystem)
+    var settledMonthLength by remember(yearWheel, monthWheel, calendarSystem) { mutableIntStateOf(monthLength) }
+    LaunchedEffect(yearWheel, monthWheel, rowPixels, calendarSystem) {
         snapshotFlow {
             if (yearWheel.isScrollInProgress || monthWheel.isScrollInProgress) null else {
                 val settledYear = years.first + yearWheel.centerIndex(rowPixels, years.count())
                 val settledMonth = months.first + monthWheel.centerIndex(rowPixels, months.count())
-                JalaliDates.monthLength(settledYear, settledMonth)
+                AppCalendar.monthLength(settledYear, settledMonth, calendarSystem)
             }
         }.collect { length -> if (length != null) settledMonthLength = length }
     }
@@ -124,12 +131,19 @@ internal fun JalaliDatePickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        PickerWheel(R.string.date_picker_day, "jalaliPickerDay", days, dayWheel, rowHeight, rowPixels, Modifier.weight(1f))
+                        val numberFormat = { value: Int -> AppFormatters.formatDigits(value, language) }
+                        PickerWheel(
+                            R.string.date_picker_day, "jalaliPickerDay", days, dayWheel, rowHeight, rowPixels,
+                            Modifier.weight(1f), numberFormat,
+                        )
                         PickerWheel(
                             R.string.date_picker_month, "jalaliPickerMonth", months, monthWheel, rowHeight, rowPixels,
-                            Modifier.weight(1.5f), JalaliDates::monthName,
+                            Modifier.weight(1.5f), { AppCalendar.monthName(it, calendarSystem, language) },
                         )
-                        PickerWheel(R.string.date_picker_year, "jalaliPickerYear", years, yearWheel, rowHeight, rowPixels, Modifier.weight(1f))
+                        PickerWheel(
+                            R.string.date_picker_year, "jalaliPickerYear", years, yearWheel, rowHeight, rowPixels,
+                            Modifier.weight(1f), numberFormat,
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -146,7 +160,9 @@ internal fun JalaliDatePickerDialog(
                             }
                         }
                         Button(
-                            onClick = { onSelectDate(JalaliDates.formatJalaliParts(year, month, day)) },
+                            onClick = {
+                                onSelectDate(AppCalendar.formatParts(year, month, day, calendarSystem, language))
+                            },
                             enabled = settled,
                             modifier = Modifier.heightIn(min = 48.dp).testTag("jalaliPickerConfirm"),
                         ) {
@@ -174,9 +190,11 @@ internal fun PickerWheel(
     rowHeight: Dp,
     rowPixels: Int,
     modifier: Modifier,
-    format: (Int) -> String = { it.toString().withPersianDigits() },
+    format: ((Int) -> String)? = null,
 ) {
     val label = stringResource(heading)
+    val language = LocalAppLanguage.current
+    val resolvedFormat: (Int) -> String = format ?: { AppFormatters.formatDigits(it, language) }
     val selectedIndex = state.centerIndex(rowPixels, values.count())
     val scope = rememberCoroutineScope()
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -205,7 +223,7 @@ internal fun PickerWheel(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            format(value),
+                            resolvedFormat(value),
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodySmall,
                             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer

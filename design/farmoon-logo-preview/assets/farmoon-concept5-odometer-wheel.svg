@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Farmoon Concept 5 — Dashboard odometer and steering wheel">
+  <!-- Upper dashboard gauge arc (mint active efficiency zone) -->
+  <path
+    d="M 21.5 54 A 32.5 32.5 0 0 1 86.5 54"
+    fill="none"
+    stroke="#59DDB0"
+    stroke-width="8.2"
+    stroke-linecap="round"
+  />
+  <!-- Lower steering wheel rim -->
+  <path
+    d="M 86.5 54 A 32.5 32.5 0 0 1 21.5 54"
+    fill="none"
+    stroke="#101412"
+    stroke-width="8.2"
+    stroke-linecap="round"
+  />
+  <!-- Gauge tick marks -->
+  <path
+    d="M 54 29 V 34 M 36.3 36.3 L 39.8 39.8 M 71.7 36.3 L 68.2 39.8"
+    stroke="#075A63"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+  <!-- Horizontal & lower steering wheel spokes -->
+  <path
+    d="M 22.5 54 H 45.5 M 62.5 54 H 85.5 M 54 62.5 V 85.5"
+    stroke="#101412"
+    stroke-width="7.4"
+    stroke-linecap="round"
+  />
+  <!-- Odometer needle rising cleanly to upper-right -->
+  <path
+    d="M 54 54 L 70.5 37.5"
+    stroke="#59DDB0"
+    stroke-width="4.4"
+    stroke-linecap="round"
+  />
+  <!-- Center hub -->
+  <circle cx="54" cy="54" r="7.5" fill="#101412" />
+  <circle cx="54" cy="54" r="3.2" fill="#59DDB0" />
+</svg>

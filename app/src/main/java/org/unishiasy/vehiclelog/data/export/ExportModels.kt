@@ -8,10 +8,13 @@ import java.time.LocalDate
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.JalaliMonth
 import org.unishiasy.vehiclelog.domain.VehicleStatisticsCalculator
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 enum class ReportExportType(val mimeType: String) {
     SELLER_MAINTENANCE_PDF("application/pdf"),
@@ -107,22 +110,25 @@ internal object VehicleReportBuilder {
         readings: List<OdometerReadingEntity>,
         today: LocalDate,
         targetVehicleId: String? = null,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
     ): List<Int> {
-        val currentYear = JalaliDates.monthOf(today)?.year ?: 1405
+        val currentYear = AppCalendar.monthOf(today, calendarSystem)?.year
+            ?: if (calendarSystem == CalendarSystem.JALALI) 1405 else today.year
+        val firstYear = AppCalendar.firstSupportedYear(calendarSystem)
         val years = sortedSetOf<Int>(compareByDescending { it })
         years.add(currentYear)
-        years.add((currentYear - 1).coerceAtLeast(JalaliDates.firstSupportedYear))
+        years.add((currentYear - 1).coerceAtLeast(firstYear))
         for (entry in entries) {
             if (targetVehicleId != null && entry.vehicleId != targetVehicleId) continue
             JalaliDates.parseGregorian(entry.occurredOn)
-                ?.let(JalaliDates::monthOf)
+                ?.let { AppCalendar.monthOf(it, calendarSystem) }
                 ?.year
                 ?.let(years::add)
         }
         for (reading in readings) {
             if (targetVehicleId != null && reading.vehicleId != targetVehicleId) continue
             JalaliDates.parseGregorian(reading.occurredOn)
-                ?.let(JalaliDates::monthOf)
+                ?.let { AppCalendar.monthOf(it, calendarSystem) }
                 ?.year
                 ?.let(years::add)
         }
@@ -134,6 +140,8 @@ internal object VehicleReportBuilder {
         entries: List<HistoryEntry>,
         readings: List<OdometerReadingEntity>,
         today: LocalDate,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+        language: AppLanguage = AppLanguage.PERSIAN,
     ): SellerHistoryReport {
         val vehicleEntries = entries.filter { it.vehicleId == vehicle.id }
         val vehicleReadings = readings.filter { it.vehicleId == vehicle.id }
@@ -142,6 +150,8 @@ internal object VehicleReportBuilder {
             readings = vehicleReadings,
             today = today,
             targetVehicleId = vehicle.id,
+            calendarSystem = calendarSystem,
+            appLanguage = language,
         )
 
         val latestOdometer = stats.distanceStats.latestOdometerKm
@@ -165,22 +175,23 @@ internal object VehicleReportBuilder {
             SellerServiceLogItem(
                 id = entry.id,
                 occurredOn = entry.occurredOn,
-                jalaliDate = JalaliDates.formatJalaliInput(entry.occurredOn) ?: entry.occurredOn.withPersianDigits(),
+                jalaliDate = AppCalendar.formatDateInput(entry.occurredOn, calendarSystem, language)
+                    ?: entry.occurredOn.withLocaleDigits(language),
                 categoryKey = entry.category,
-                categoryLabelFa = categoryLabelFa(entry.category),
+                categoryLabelFa = categoryLabel(entry.category, language),
                 odometerKm = entry.linkedOdometerKm,
                 amountRials = rials,
                 notes = entry.notes?.trim()?.takeIf { it.isNotEmpty() },
-                policySummary = policySummaryFa(entry),
+                policySummary = policySummary(entry, calendarSystem, language),
             )
         }
 
-        val generatedOnJalali = JalaliDates.formatJalaliInput(today.toString())
-            ?: today.toString().withPersianDigits()
+        val generatedOn = AppCalendar.formatDateInput(today.toString(), calendarSystem, language)
+            ?: today.toString().withLocaleDigits(language)
 
         return SellerHistoryReport(
             vehicle = vehicle,
-            generatedOnJalali = generatedOnJalali,
+            generatedOnJalali = generatedOn,
             latestOdometerKm = latestOdometer,
             averageConsumptionL100Km = stats.homeFuelSummary.averageConsumptionL100Km,
             totalTrackedDistanceKm = stats.distanceStats.totalTrackedDistanceKm,
@@ -196,6 +207,8 @@ internal object VehicleReportBuilder {
         entries: List<HistoryEntry>,
         readings: List<OdometerReadingEntity>,
         today: LocalDate,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+        language: AppLanguage = AppLanguage.PERSIAN,
     ): AnnualJalaliSummaryReport {
         val vehicleEntries = entries.filter { it.vehicleId == vehicle.id }
         val vehicleReadings = readings.filter { it.vehicleId == vehicle.id }
@@ -204,8 +217,10 @@ internal object VehicleReportBuilder {
             readings = vehicleReadings,
             today = today,
             targetVehicleId = vehicle.id,
+            calendarSystem = calendarSystem,
+            appLanguage = language,
         )
-        val yearRange = JalaliDates.yearRange(jalaliYear)
+        val yearRange = AppCalendar.yearRange(jalaliYear, calendarSystem)
 
         var totalSpentRials = BigInteger.ZERO
         var fuelSpentRials = BigInteger.ZERO
@@ -238,7 +253,7 @@ internal object VehicleReportBuilder {
         for (entry in vehicleEntries) {
             val date = JalaliDates.parseGregorian(entry.occurredOn) ?: continue
             if (yearRange == null || date !in yearRange) continue
-            val jMonth = JalaliDates.monthOf(date) ?: continue
+            val jMonth = AppCalendar.monthOf(date, calendarSystem) ?: continue
             if (jMonth.year != jalaliYear) continue
 
             entryCount++
@@ -293,7 +308,7 @@ internal object VehicleReportBuilder {
             }
             AnnualCategoryBreakdown(
                 categoryKey = key,
-                categoryLabelFa = categoryLabelFa(key),
+                categoryLabelFa = categoryLabel(key, language),
                 totalRials = acc.totalRials,
                 entryCount = acc.count,
                 pricedCount = acc.priced,
@@ -306,7 +321,7 @@ internal object VehicleReportBuilder {
             val acc = monthAccs.getValue(monthNumber)
             AnnualMonthSummary(
                 month = JalaliMonth(jalaliYear, monthNumber),
-                monthNameFa = JalaliDates.monthName(monthNumber),
+                monthNameFa = AppCalendar.monthName(monthNumber, calendarSystem, language),
                 totalRials = acc.totalRials,
                 fuelRials = acc.fuelRials,
                 otherRials = acc.otherRials,
@@ -322,13 +337,13 @@ internal object VehicleReportBuilder {
             VehicleStatisticsCalculator.calculatePeriodDistanceKm(vehicleReadings, it, vehicle.id)
         }
         val avgCostPerKm = VehicleStatisticsCalculator.calculateCostPerKmToman(totalSpentRials, totalDistanceKm)
-        val generatedOnJalali = JalaliDates.formatJalaliInput(today.toString())
-            ?: today.toString().withPersianDigits()
+        val generatedOnJalali = AppCalendar.formatDateInput(today.toString(), calendarSystem, language)
+            ?: today.toString().withLocaleDigits(language)
 
         return AnnualJalaliSummaryReport(
             vehicle = vehicle,
             jalaliYear = jalaliYear,
-            isLeapYear = JalaliDates.isLeapYear(jalaliYear),
+            isLeapYear = AppCalendar.isLeapYear(jalaliYear, calendarSystem),
             generatedOnJalali = generatedOnJalali,
             latestOdometerKm = stats.distanceStats.latestOdometerKm,
             totalSpentRials = totalSpentRials,
@@ -348,30 +363,54 @@ internal object VehicleReportBuilder {
         )
     }
 
-    fun categoryLabelFa(categoryKey: String): String = when (categoryKey) {
-        "fuel" -> "سوخت"
-        "oil_change" -> "تعویض روغن"
-        "repair" -> "تعمیر"
-        "insurance" -> "بیمه"
-        "wash" -> "کارواش"
-        "parts" -> "تعویض قطعات"
-        "other" -> "سایر"
-        else -> categoryKey
-    }
+    fun categoryLabel(categoryKey: String, language: AppLanguage = AppLanguage.PERSIAN): String =
+        when (language) {
+            AppLanguage.PERSIAN -> when (categoryKey) {
+                "fuel" -> "سوخت"
+                "oil_change" -> "تعویض روغن"
+                "repair" -> "تعمیر"
+                "insurance" -> "بیمه"
+                "wash" -> "کارواش"
+                "parts" -> "تعویض قطعات"
+                "other" -> "سایر"
+                else -> categoryKey
+            }
+            AppLanguage.ENGLISH -> when (categoryKey) {
+                "fuel" -> "Fuel"
+                "oil_change" -> "Oil change"
+                "repair" -> "Repair"
+                "insurance" -> "Insurance"
+                "wash" -> "Car wash"
+                "parts" -> "Parts"
+                "other" -> "Other"
+                else -> categoryKey
+            }
+        }
 
-    fun policySummaryFa(entry: HistoryEntry): String? {
+    fun categoryLabelFa(categoryKey: String): String = categoryLabel(categoryKey, AppLanguage.PERSIAN)
+
+    fun policySummary(
+        entry: HistoryEntry,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): String? {
         if (!entry.category.equals("insurance", ignoreCase = true)) return null
         val parts = mutableListOf<String>()
         when (entry.policyType) {
-            "third_party" -> parts.add("شخص ثالث")
-            "body" -> parts.add("بدنه")
+            "third_party" -> parts.add(if (language == AppLanguage.PERSIAN) "شخص ثالث" else "Third-party")
+            "body" -> parts.add(if (language == AppLanguage.PERSIAN) "بدنه" else "Comprehensive")
             else -> entry.policyType?.takeIf { it.isNotBlank() }?.let(parts::add)
         }
         entry.policyInsurer?.trim()?.takeIf { it.isNotEmpty() }?.let(parts::add)
         entry.policyExpiresOn?.let { exp ->
-            val jalaliExp = JalaliDates.formatJalaliInput(exp) ?: exp.withPersianDigits()
-            parts.add("انقضا $jalaliExp")
+            val formattedExp = AppCalendar.formatDateInput(exp, calendarSystem, language)
+                ?: exp.withLocaleDigits(language)
+            val prefix = if (language == AppLanguage.PERSIAN) "انقضا" else "Expires"
+            parts.add("$prefix $formattedExp")
         }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" / ")
     }
+
+    fun policySummaryFa(entry: HistoryEntry): String? =
+        policySummary(entry, CalendarSystem.JALALI, AppLanguage.PERSIAN)
 }

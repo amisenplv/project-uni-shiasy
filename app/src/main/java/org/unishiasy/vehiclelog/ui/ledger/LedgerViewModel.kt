@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -27,8 +28,11 @@ import org.unishiasy.vehiclelog.data.LedgerRepository
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.JalaliMonth
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 import org.unishiasy.vehiclelog.domain.StatisticsTimeframe
 import org.unishiasy.vehiclelog.domain.VehicleStatisticsCalculator
 import org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold
@@ -63,6 +67,8 @@ internal class LedgerViewModel(
     private val clock: Clock = Clock.systemUTC(),
     private val savedStateHandle: SavedStateHandle? = null,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val appLanguage: StateFlow<AppLanguage> = MutableStateFlow(AppLanguage.PERSIAN),
+    private val calendarSystem: StateFlow<CalendarSystem> = MutableStateFlow(CalendarSystem.JALALI),
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle))
     val state = mutableState.asStateFlow()
@@ -92,7 +98,7 @@ internal class LedgerViewModel(
             todayTrigger.value = today
         }
         val dash = state.value.dashboard ?: return
-        val todayMonth = JalaliDates.monthOf(today)
+        val todayMonth = AppCalendar.monthOf(today, calendarSystem.value)?.toJalaliMonth()
         if (dash.currentMonth != todayMonth) {
             val updatedDashboard = if (dash.selectedMonth == dash.currentMonth) {
                 dash.copy(currentMonth = todayMonth, selectedMonth = todayMonth)
@@ -118,7 +124,12 @@ internal class LedgerViewModel(
         setState(
             current.copy(
                 vehicle = vehicle,
-                draft = EntryDraft.create(vehicle.id, clock).copy(category = initialCategory),
+                draft = EntryDraft.create(
+                    vehicle.id,
+                    clock,
+                    calendarSystem.value,
+                    appLanguage.value,
+                ).copy(category = initialCategory),
                 returnToHome = current.vehicle == null,
                 result = null,
                 lastActionWasDelete = false,
@@ -238,7 +249,15 @@ internal class LedgerViewModel(
             current.entryPendingDeletion != null || current.deleting
         ) return
         refreshToday()
-        setState(current.copy(dashboard = MonthlyDashboardState.open(clock, initialTab = initialTab)))
+        setState(
+            current.copy(
+                dashboard = MonthlyDashboardState.open(
+                    clock,
+                    initialTab = initialTab,
+                    calendarSystem = calendarSystem.value,
+                ),
+            ),
+        )
         observeDashboard(vehicle.id)
     }
 
@@ -289,6 +308,8 @@ internal class LedgerViewModel(
                         readings = readings,
                         today = today,
                         targetVehicleId = vehicleId,
+                        calendarSystem = calendarSystem.value,
+                        appLanguage = appLanguage.value,
                     )
                 }
             }
@@ -331,7 +352,13 @@ internal class LedgerViewModel(
         val current = state.value
         val vehicle = current.vehicle ?: return
         if (current.draft != null || current.openingEntry || current.deleting) return
-        setState(current.copy(draft = EntryDraft.create(vehicle.id, clock), result = null, lastActionWasDelete = false))
+        setState(
+            current.copy(
+                draft = EntryDraft.create(vehicle.id, clock, calendarSystem.value, appLanguage.value),
+                result = null,
+                lastActionWasDelete = false,
+            ),
+        )
     }
 
     fun editEntry(id: String) {
@@ -458,7 +485,11 @@ internal class LedgerViewModel(
         it.copy(
             category = category,
             createServiceReminder = it.createServiceReminder && category.supportsServiceReminder,
-            policyExpiry = if (category == EntryCategory.Insurance) autoPolicyExpiryJalali(it.date) else it.policyExpiry,
+            policyExpiry = if (category == EntryCategory.Insurance) {
+                autoPolicyExpiry(it.date, calendarSystem.value, appLanguage.value)
+            } else {
+                it.policyExpiry
+            },
         )
     }
 
@@ -493,7 +524,7 @@ internal class LedgerViewModel(
             EntryField.Category -> it
             EntryField.Amount -> it.copy(amount = value).withFuelAutoCalculation(EntryField.Amount)
             EntryField.Date -> if (it.category == EntryCategory.Insurance) {
-                it.copy(date = value, policyExpiry = autoPolicyExpiryJalali(value))
+                it.copy(date = value, policyExpiry = autoPolicyExpiry(value, calendarSystem.value, appLanguage.value))
             } else {
                 it.copy(date = value)
             }
@@ -501,6 +532,8 @@ internal class LedgerViewModel(
             EntryField.UnitPrice -> it.copy(customFuelPrice = value).withFuelAutoCalculation(EntryField.UnitPrice)
             EntryField.Mileage -> it.copy(mileage = value)
             EntryField.Notes -> it.copy(notes = value)
+            EntryField.PartName -> it.copy(partName = value)
+            EntryField.ServiceReminderPart -> it.copy(serviceReminderPartName = value)
             EntryField.StationName -> it.copy(stationName = value)
             EntryField.Time -> it.copy(time = value)
             EntryField.PolicyType -> it.copy(policyType = value)
@@ -582,6 +615,8 @@ internal class LedgerViewModel(
         when (val validation = draft.validate(
             fallbackMileageKm = current.latestMileage,
             tankCapacityMl = current.vehicle?.tankCapacityMl,
+            calendar = calendarSystem.value,
+            language = appLanguage.value,
         )) {
             is DraftValidation.Invalid -> setState(current.copy(fieldErrors = validation.errors))
             is DraftValidation.Valid -> {
@@ -667,6 +702,8 @@ internal class LedgerViewModel(
         handle[KEY_DRAFT_ORIGINAL_MILEAGE] = draft?.originalMileage
         handle[KEY_DRAFT_OMIT_MILEAGE] = draft?.omitMileage
         handle[KEY_DRAFT_NOTES] = draft?.notes
+        handle[KEY_DRAFT_PART_NAME] = draft?.partName
+        handle[KEY_SERVICE_REMINDER_PART] = draft?.serviceReminderPartName
         handle[KEY_DRAFT_STATION_NAME] = draft?.stationName
         handle[KEY_DRAFT_TIME] = draft?.time
         handle[KEY_POLICY_TYPE] = draft?.policyType
@@ -739,6 +776,8 @@ internal class LedgerViewModel(
         private const val KEY_POLICY_EXPIRY = "ledger_vm_policy_expiry"
         private const val KEY_POLICY_REMINDER = "ledger_vm_policy_reminder"
         private const val KEY_DRAFT_TIME = "ledger_vm_draft_time"
+        private const val KEY_DRAFT_PART_NAME = "ledger_vm_draft_part_name"
+        private const val KEY_SERVICE_REMINDER_PART = "ledger_vm_service_reminder_part"
         private const val KEY_DRAFT_STATION_NAME = "ledger_vm_draft_station_name"
         private const val KEY_DRAFT_IS_FULL_TANK = "ledger_vm_draft_is_full_tank"
         private const val KEY_SERVICE_REMINDER = "ledger_vm_service_reminder"
@@ -814,6 +853,8 @@ internal class LedgerViewModel(
                         originalMileage = handle.get<Long>(KEY_DRAFT_ORIGINAL_MILEAGE),
                         omitMileage = handle.get<Boolean>(KEY_DRAFT_OMIT_MILEAGE) == true,
                         notes = handle.get<String>(KEY_DRAFT_NOTES).orEmpty(),
+                        partName = handle.get<String>(KEY_DRAFT_PART_NAME).orEmpty(),
+                        serviceReminderPartName = handle.get<String>(KEY_SERVICE_REMINDER_PART).orEmpty(),
                         stationName = handle.get<String>(KEY_DRAFT_STATION_NAME).orEmpty(),
                         time = handle.get<String>(KEY_DRAFT_TIME).orEmpty(),
                         policyType = handle.get<String>(KEY_POLICY_TYPE),

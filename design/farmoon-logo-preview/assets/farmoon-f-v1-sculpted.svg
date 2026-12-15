@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Farmoon F-Wheel V1 — Sculpted Automotive Steering F">
+  <!-- Outer steering wheel rim with subtle open lower-right relief so the F breathes -->
+  <path
+    d="M 88.8 66.2 A 37 37 0 1 1 88.2 40.2"
+    fill="none"
+    stroke="#101412"
+    stroke-width="9.5"
+    stroke-linecap="round"
+  />
+  <!-- Sculpted integrated F-Spoke:
+       The vertical stem curves organically from the inner-left rim,
+       the top arm follows the inner upper arch of the steering wheel,
+       and the middle arm tapers like a real automotive steering spoke -->
+  <path
+    d="M 38 82.5
+       V 41.5
+       C 38 33.8, 43.2 29, 51.5 29
+       H 76.5
+       C 79.5 29, 81.5 31.2, 81.5 34.2
+       C 81.5 37.2, 79.5 39.2, 76.5 39.2
+       H 53.5
+       C 50.2 39.2, 48.5 40.8, 48.5 44.0
+       V 50.5
+       H 69.5
+       C 72.5 50.5, 74.5 52.5, 74.5 55.4
+       C 74.5 58.3, 72.5 60.2, 69.5 60.2
+       H 48.5
+       V 82.5
+       C 48.5 85.4, 46.2 87.5, 43.2 87.5
+       C 40.2 87.5, 38 85.4, 38 82.5 Z"
+    fill="#101412"
+  />
+  <!-- Mint steering hub / right-side spoke completion accent -->
+  <path
+    d="M 55.5 69.5 C 62 67.5, 71 65.5, 81 66.2"
+    fill="none"
+    stroke="#59DDB0"
+    stroke-width="7.2"
+    stroke-linecap="round"
+  />
+  <!-- Subtle mint center horn dot -->
+  <circle cx="43.2" cy="55.4" r="3.4" fill="#59DDB0" />
+</svg>

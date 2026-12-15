@@ -1773,3 +1773,15 @@ The bridge observed 12 explicit fixture GETs and three PUTs, including the test-
 **Done:** Four weeks of evidence and a driver product decision are documented. Directory work requires a separate scope decision.
 
 **Evidence and completion notes:** Pending.
+
+---
+
+## English localization and dual-calendar support (in progress — 2026-12-15)
+
+- Implemented full English (`values-en/`) localization, dynamic RTL/LTR switching (`LocaleContextWrapper`, `MainActivity`, `VehicleLogTheme`, `vehicleLogTypography`), locale-aware number/Toman formatters (`AppFormatters`, `Money`, `TomanVisualTransformation`), and independent Jalali/Gregorian calendar support (`AppCalendar`, `JalaliDatePickerDialog`, `MonthlyReporting`, `VehicleStatistics`, `LedgerCharts`, notifications, CSV/PDF exports) per [plan.md](tasks/english-localization/plan.md) and [todo.md](tasks/english-localization/todo.md).
+- Added [app/src/test/resources/robolectric.properties](app/src/test/resources/robolectric.properties) (`qualifiers=fa-rIR`) and localization/dual-calendar test suites (`AppFormattersTest`, `AppCalendarTest`, `DualCalendarReportingTest`, `EnglishLocalizationRobolectricTest`, `MainActivityLocalizationRobolectricTest`).
+- **Automated verification after final edit:**
+  - `./gradlew :app:testDebugUnitTest --tests '*AppearancePreferencesTest' --tests '*MoneyTest' --tests '*AppFormattersTest' --tests '*AppCalendarTest' --tests '*DualCalendarReportingTest' --tests '*EnglishLocalizationRobolectricTest' --tests '*MainActivityLocalizationRobolectricTest' --tests '*ReportsExport*' --tests '*ReminderNotifications*' :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --console=plain` -> `BUILD SUCCESSFUL in 32s`.
+  - Targeted unit/Robolectric XML totals: **43 tests, 0 failures, 0 errors, 0 skipped** across `AppearancePreferencesTest` (2), `MoneyTest` (9), `AppFormattersTest` (2), `AppCalendarTest` (4), `DualCalendarReportingTest` (2), `EnglishLocalizationRobolectricTest` (1), `MainActivityLocalizationRobolectricTest` (1), `ReminderNotificationsRobolectricTest` (10), and `ReportsExportRobolectricTest` (12).
+  - `:app:lintDebug`, `:app:assembleDebug`, and `:app:assembleDebugAndroidTest` succeeded with 0 lint errors.
+- **Open / unverified items:** Full unfiltered `:app:testDebugUnitTest` was not re-run after fixing the 3 localization test issues (an earlier run had 6 pre-existing failures in `HomeScreenRobolectricTest`, `AppJourneyRobolectricTest`, and `Tier3CrossFeatureE2eTest` from pre-existing uncommitted UI edits); `:app:lintRelease`, connected emulator/device UI verification, and spoken TalkBack checks remain pending.

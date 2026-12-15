@@ -31,7 +31,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.LocalTime
 import org.unishiasy.vehiclelog.R
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -48,7 +49,8 @@ internal fun EntryTimePickerDialog(
     val rowHeight = if (density.fontScale >= 1.3f) 64.dp else 48.dp
     val rowPixels = with(density) { rowHeight.roundToPx() }
     val settled = !hours.isScrollInProgress && !minutes.isScrollInProgress
-    val format = { value: Int -> value.toString().padStart(2, '0').withPersianDigits() }
+    val language = LocalAppLanguage.current
+    val format = { value: Int -> value.toString().padStart(2, '0').withLocaleDigits(language) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {

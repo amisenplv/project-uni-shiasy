@@ -373,6 +373,7 @@ internal fun LedgerTopBar(
     subtitleVehicle: VehicleEntity? = null,
     compact: Boolean = false,
     leadingBrandIcon: (@Composable () -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val fontScale = LocalDensity.current.fontScale
@@ -384,12 +385,16 @@ internal fun LedgerTopBar(
             ) {
                 leadingBrandIcon?.invoke()
                 Column {
-                    Text(
-                        text = title,
-                        modifier = Modifier.semantics { heading() },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (titleContent != null) {
+                        titleContent()
+                    } else {
+                        Text(
+                            text = title,
+                            modifier = Modifier.semantics { heading() },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 val subtitleText = subtitleVehicle?.displayLabel ?: subtitle
                 if (subtitleText != null) {
                     Row(

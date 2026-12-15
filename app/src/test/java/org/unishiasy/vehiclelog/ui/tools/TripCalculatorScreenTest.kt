@@ -223,7 +223,7 @@ class TripCalculatorScreenTest {
 
         val presets = listOf(
             Triple(1500, "۱٬۵۰۰", "۱۵٬۰۰۰"),
-            Triple(3000, "۳٬۰۰۰", "۳۰٬۰۰۰"),
+            Triple(5000, "۵٬۰۰۰", "۵۰٬۰۰۰"),
             Triple(10000, "۱۰٬۰۰۰", "۱۰۰٬۰۰۰"),
         )
         for ((rate, label, expectedCost) in presets) {
@@ -248,7 +248,7 @@ class TripCalculatorScreenTest {
         compose.onNodeWithTag("tripRateInput").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("tripConsumptionInput").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("ratePreset:1500").assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithTag("ratePreset:3000").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("ratePreset:5000").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("ratePreset:10000").assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("tripResetButton").assertHeightIsAtLeast(48.dp)
     }
@@ -272,22 +272,22 @@ class TripCalculatorScreenTest {
         compose.waitForIdle()
         compose.onNodeWithTag("tripRateInput").assertTextContains("۱۵۰۰")
 
-        // Apply preset 3000, verify tripRateInput displays ۳۰۰۰
-        compose.onNodeWithTag("ratePreset:3000").performScrollTo().performClick()
+        // Apply preset 5000, verify tripRateInput displays ۵۰۰۰
+        compose.onNodeWithTag("ratePreset:5000").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("tripRateInput").assertTextContains("۳۰۰۰")
+        compose.onNodeWithTag("tripRateInput").assertTextContains("۵۰۰۰")
 
-        // Verify estimated cost displays ۲۲٬۵۰۰ تومان and fuel displays ۷٫۵ لیتر
-        compose.onNodeWithTag("tripTotalCost").assertTextContains("۲۲٬۵۰۰", substring = true)
+        // Verify estimated cost displays ۳۷٬۵۰۰ تومان and fuel displays ۷٫۵ لیتر
+        compose.onNodeWithTag("tripTotalCost").assertTextContains("۳۷٬۵۰۰", substring = true)
         compose.onNodeWithTag("tripTotalFuel").assertTextContains("۷٫۵", substring = true)
 
         // Test deletion/replacement in consumption (replace with 8.0),
-        // verify calculation updates cleanly to ۸ لیتر and ۲۴٬۰۰۰ تومان
+        // verify calculation updates cleanly to ۸ لیتر and ۴۰٬۰۰۰ تومان
         compose.onNodeWithTag("tripConsumptionInput").performTextReplacement("8.0")
         compose.waitForIdle()
         compose.onNodeWithTag("tripConsumptionInput").assertTextContains("۸٫۰")
         compose.onNodeWithTag("tripTotalFuel").assertTextContains("۸", substring = true)
-        compose.onNodeWithTag("tripTotalCost").assertTextContains("۲۴٬۰۰۰", substring = true)
+        compose.onNodeWithTag("tripTotalCost").assertTextContains("۴۰٬۰۰۰", substring = true)
     }
 
     @Test
@@ -391,9 +391,9 @@ class TripCalculatorScreenTest {
         compose.onNodeWithTag("tripDistanceSource:BUDGET").performScrollTo().performClick()
         compose.onNodeWithTag("tripBudgetInput").performScrollTo().performTextReplacement("300000")
         compose.onNodeWithTag("tripConsumptionInput").performScrollTo().performTextReplacement("7.0")
-        compose.onNodeWithTag("ratePreset:3000").performScrollTo().performClick()
+        compose.onNodeWithTag("ratePreset:5000").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("tripReachableDistance").assertTextContains("۱٬۴۲۸", substring = true)
+        compose.onNodeWithTag("tripReachableDistance").assertTextContains("۸۵۷", substring = true)
 
         compose.onNodeWithTag("tripBudgetInput").performScrollTo().performTextReplacement("90000000")
         compose.onNodeWithTag("tripConsumptionInput").performScrollTo().performTextReplacement("0.5")
@@ -486,7 +486,7 @@ class TripCalculatorScreenTest {
             compose.onNodeWithTag("tripMode:REACHABLE_DISTANCE").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             compose.onNodeWithTag("tripMode:FUEL_CONSUMPTION").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             compose.onNodeWithTag("tripMode:REQUIRED_FUEL").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
-            compose.onNodeWithTag("ratePreset:3000").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+            compose.onNodeWithTag("ratePreset:5000").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             compose.onNodeWithTag("tripResetButton").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         }
     }

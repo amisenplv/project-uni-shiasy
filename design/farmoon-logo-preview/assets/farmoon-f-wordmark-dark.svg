@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 108" width="420" height="108" role="img" aria-label="Farmoon logo lockup — dark mode">
+  <!-- Circular F Steering Monogram -->
+  <g transform="translate(8, 0)">
+    <circle cx="54" cy="54" r="39" fill="none" stroke="#ECF3EF" stroke-width="9.5" />
+    <path
+      d="M 21 59.5 L 33 61.5 M 68 61.5 L 87 59.5 M 49 69.5 L 52.5 89 M 63 69.5 L 59.5 89"
+      fill="none"
+      stroke="#87B7A4"
+      stroke-width="6.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      opacity="0.72"
+    />
+    <path d="M 48 63.5 H 66 L 61.5 71 H 52.5 Z" fill="#59DDB0" />
+    <path
+      d="M 35 84.5 V 30.5 H 80.5 V 40.5 H 45.5 V 50.5 H 73 V 60.2 H 45.5 V 86.5 Z"
+      fill="#ECF3EF"
+    />
+  </g>
+  <!-- Continuation wordmark: "armoon" optically aligned to the F baseline -->
+  <text
+    x="114"
+    y="77"
+    fill="#ECF3EF"
+    font-family="'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif"
+    font-size="74"
+    font-weight="800"
+    letter-spacing="-2.4"
+  >armoon</text>
+</svg>

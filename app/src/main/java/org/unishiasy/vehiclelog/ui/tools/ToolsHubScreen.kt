@@ -55,7 +55,6 @@ fun ToolsHubScreen(
     bottomBar: @Composable () -> Unit = {},
     onOpenReportsExport: (() -> Unit)? = null,
 ) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
             modifier = modifier
                 .fillMaxSize()
@@ -126,7 +125,6 @@ fun ToolsHubScreen(
                 )
             }
         }
-    }
 }
 
 @Composable

@@ -44,6 +44,9 @@ class LedgerRepository internal constructor(
     private val mutatePolicyReminder: suspend (UUID, suspend () -> Int) -> Int = { _, mutate -> mutate() },
     private val onPolicyReminderChanged: () -> Unit = {},
     private val gateWrite: suspend () -> Unit = {},
+    private val appLanguage: () -> org.unishiasy.vehiclelog.ui.settings.AppLanguage = {
+        org.unishiasy.vehiclelog.ui.settings.AppLanguage.PERSIAN
+    },
 ) {
     private val dao = database.ledgerDao()
     private val reminders = database.reminderDao()
@@ -234,7 +237,12 @@ class LedgerRepository internal constructor(
         val reminderId = policyReminderId(id).toString()
         if (old?.policyReminder == true) reminders.deletePolicyReminder(reminderId, old.vehicleId)
         if (input.policyReminder) {
-            val title = if (input.policyType == "body") "انقضای بیمه بدنه" else "انقضای بیمه شخص ثالث"
+            val title = when (appLanguage()) {
+                org.unishiasy.vehiclelog.ui.settings.AppLanguage.PERSIAN ->
+                    if (input.policyType == "body") "انقضای بیمه بدنه" else "انقضای بیمه شخص ثالث"
+                org.unishiasy.vehiclelog.ui.settings.AppLanguage.ENGLISH ->
+                    if (input.policyType == "body") "Comprehensive insurance expiry" else "Third-party insurance expiry"
+            }
             reminders.insert(ReminderEntity(reminderId, input.vehicleId, title, input.policyExpiresOn, null, "active"))
         }
     }

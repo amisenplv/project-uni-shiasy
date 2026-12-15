@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screen & Tabs -->
+    <string name="stats_screen_title">Stats &amp; Charts</string>
+    <string name="stats_prev_month">Previous month</string>
+    <string name="stats_next_month">Next month</string>
+    <string name="stats_tab_costs">Costs</string>
+    <string name="stats_tab_fillups">Fill-ups</string>
+    <string name="stats_tab_distance">Distance</string>
+    <string name="stats_tab_charts">Charts</string>
+
+    <!-- Shared Period & Empty Labels -->
+    <string name="stats_period_all_time">All Time</string>
+    <string name="stats_period_this_year">This Year</string>
+    <string name="stats_period_previous_year">Last Year</string>
+    <string name="stats_period_this_month">This Month</string>
+    <string name="stats_period_previous_month">Last Month</string>
+    <string name="stats_not_recorded">Not recorded</string>
+
+    <!-- Fill-ups Tab -->
+    <string name="stats_fillups_hero_title">Total Fuel</string>
+    <string name="stats_fillups_total_liters">%1$s L</string>
+    <string name="stats_fillups_count_label">%1$s fill-ups</string>
+    <string name="stats_fillups_unknown_volume_note">%1$s fill-ups had no volume recorded and are excluded from total liters.</string>
+    <string name="stats_fillups_periods_title">Fill-ups by Period</string>
+    <string name="stats_fillups_period_value">%1$s fill-ups (%2$s L)</string>
+    <string name="stats_consumption_summary_title">Fuel Consumption (L/100 km)</string>
+    <string name="stats_avg_consumption">Overall Average</string>
+    <string name="stats_best_consumption">Best Economy</string>
+    <string name="stats_worst_consumption">Highest Consumption</string>
+    <string name="stats_consumption_l100_value">%1$s L/100 km</string>
+    <string name="stats_fillups_extremes_title">Volume &amp; Price Range</string>
+    <string name="stats_min_volume">Min Volume</string>
+    <string name="stats_max_volume">Max Volume</string>
+    <string name="stats_min_unit_price">Lowest Fuel Rate</string>
+    <string name="stats_max_unit_price">Highest Fuel Rate</string>
+    <string name="stats_latest_unit_price">Latest Fuel Rate</string>
+
+    <!-- Costs Tab -->
+    <string name="stats_cost_per_km_title">Cost per km</string>
+    <string name="stats_toman_per_km_value">%1$s Toman/km</string>
+    <string name="stats_toman_per_km_sub_point_one">Less than 0.1 Toman/km</string>
+    <string name="stats_best_cost_per_km">Lowest Cost/km</string>
+    <string name="stats_worst_cost_per_km">Highest Cost/km</string>
+    <string name="stats_cost_per_km_empty_hint">At least two odometer readings and a priced entry are needed to calculate cost per km.</string>
+    <string name="stats_costs_periods_title">Total Costs by Period</string>
+    <string name="stats_costs_bills_averages_title">Min, Max &amp; Average Costs</string>
+    <string name="stats_lowest_bill">Lowest Cost</string>
+    <string name="stats_highest_bill">Highest Cost</string>
+    <string name="stats_daily_average_cost">Daily Average</string>
+    <string name="stats_monthly_average_cost">Monthly Average</string>
+    <string name="stats_unpriced_excluded_note">%1$s unpriced entries are excluded from cost totals.</string>
+
+    <!-- Distance Tab -->
+    <string name="stats_distance_hero_title">Distance Driven</string>
+    <string name="stats_latest_odometer">Latest Odometer</string>
+    <string name="stats_distance_periods_title">Distance by Period</string>
+    <string name="stats_distance_averages_title">Distance Averages</string>
+    <string name="stats_daily_average_km">Daily Average</string>
+    <string name="stats_monthly_average_km">Monthly Average</string>
+    <string name="stats_distance_source_note">Distance is calculated from odometer readings logged with entries and standalone odometer logs.</string>
+
+    <!-- Charts Tab -->
+    <string name="stats_timeframe_label">Chart Timeframe</string>
+    <string name="stats_timeframe_all_time">All Time</string>
+    <string name="stats_timeframe_this_year">This Year</string>
+    <string name="stats_timeframe_previous_year">Last Year</string>
+    <string name="stats_timeframe_last_6_months">Last 6 Months</string>
+    <string name="stats_chart_consumption_title">Fuel Consumption Trend</string>
+    <string name="stats_chart_spending_title">Monthly Spending (Fuel &amp; Other)</string>
+    <string name="stats_chart_price_title">Fuel Price per Liter Trend</string>
+</resources>

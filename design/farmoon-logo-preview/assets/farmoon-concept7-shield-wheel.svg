@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Farmoon Concept 7 — Trust shield with minimalist steering wheel">
+  <!-- Geometric fintech shield -->
+  <path
+    d="M 54 14
+       L 86 24.5
+       V 53.5
+       C 86 73.8, 72.2 87.2, 54 94
+       C 35.8 87.2, 22 73.8, 22 53.5
+       V 24.5
+       Z"
+    fill="#101412"
+  />
+  <!-- Subtle inner shield contour -->
+  <path
+    d="M 54 20.5 L 80 29 V 53 C 80 69.5, 68.8 81, 54 87.2 C 39.2 81, 28 69.5, 28 53 V 29 Z"
+    fill="none"
+    stroke="#075A63"
+    stroke-width="2.4"
+  />
+  <!-- Clean steering wheel inside the shield -->
+  <circle cx="54" cy="51.5" r="19" fill="none" stroke="#FFFFFF" stroke-width="5.6" />
+  <!-- Mint horizon / top grip bar -->
+  <path
+    d="M 41 37.2 A 19 19 0 0 1 67 37.2"
+    fill="none"
+    stroke="#59DDB0"
+    stroke-width="5.6"
+    stroke-linecap="round"
+  />
+  <!-- Spokes -->
+  <path
+    d="M 37.5 50.5 L 48.5 52 M 59.5 52 L 70.5 50.5 M 54 57 V 69"
+    stroke="#FFFFFF"
+    stroke-width="4.6"
+    stroke-linecap="round"
+  />
+  <circle cx="54" cy="52" r="4.6" fill="#59DDB0" />
+</svg>

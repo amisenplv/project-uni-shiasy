@@ -58,8 +58,10 @@ import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.data.cloud.CloudBinding
 import org.unishiasy.vehiclelog.data.cloud.CloudIssue
 import org.unishiasy.vehiclelog.data.cloud.CloudRetry
-import org.unishiasy.vehiclelog.domain.JalaliDates
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 
 @Composable
 internal fun CloudSettingsScreen(viewModel: CloudSettingsViewModel, onBack: () -> Unit) {
@@ -130,7 +132,13 @@ internal fun CloudSettingsScreen(viewModel: CloudSettingsViewModel, onBack: () -
                             if (ack == null) {
                                 Text(stringResource(R.string.cloud_no_ack))
                             } else {
-                                Text(stringResource(R.string.cloud_last_ack, cloudDate(ack.time)), Modifier.testTag("cloudAck"))
+                                Text(
+                                    stringResource(
+                                        R.string.cloud_last_ack,
+                                        cloudDate(ack.time, LocalCalendarSystem.current, LocalAppLanguage.current),
+                                    ),
+                                    Modifier.testTag("cloudAck"),
+                                )
                                 Text(stringResource(R.string.cloud_revision))
                                 Text(ack.revision, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr))
                             }
@@ -206,7 +214,11 @@ internal fun CloudSettingsScreen(viewModel: CloudSettingsViewModel, onBack: () -
         )
     }
     state.review?.let { review ->
-        val text = review.snapshot?.let { stringResource(R.string.cloud_replace_explained, cloudDate(it.time)) }
+        val language = LocalAppLanguage.current
+        val calendarSystem = LocalCalendarSystem.current
+        val text = review.snapshot?.let {
+            stringResource(R.string.cloud_replace_explained, cloudDate(it.time, calendarSystem, language))
+        }
             ?: stringResource(R.string.cloud_empty_review)
         CloudConfirmation(
             R.string.cloud_review, text, R.string.cloud_send_new,
@@ -221,8 +233,10 @@ internal fun CloudSettingsScreen(viewModel: CloudSettingsViewModel, onBack: () -
             },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.cloud_restore_ack, cloudDate(snapshot.time)))
-                    Text(stringResource(R.string.cloud_restore_expiry, cloudDate(snapshot.expires)))
+                    val language = LocalAppLanguage.current
+                    val calendarSystem = LocalCalendarSystem.current
+                    Text(stringResource(R.string.cloud_restore_ack, cloudDate(snapshot.time, calendarSystem, language)))
+                    Text(stringResource(R.string.cloud_restore_expiry, cloudDate(snapshot.expires, calendarSystem, language)))
                     Text(stringResource(R.string.cloud_revision))
                     Text(snapshot.revision, Modifier.testTag("cloudRestoreRevision"),
                         style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr))
@@ -334,10 +348,17 @@ private fun CloudConfirmation(title: Int, text: String, action: Int, confirm: ()
     )
 }
 
-private fun cloudDate(value: Instant): String {
+private fun cloudDate(
+    value: Instant,
+    calendar: CalendarSystem = CalendarSystem.JALALI,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
     val local = value.atZone(ZoneId.of("Asia/Tehran"))
-    val date = JalaliDates.formatGregorian(local.toLocalDate().toString()) ?: local.toLocalDate().toString()
-    return "$date، ${local.format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)).withPersianDigits()}"
+    val date = AppCalendar.formatDate(local.toLocalDate().toString(), calendar, language)
+        ?: local.toLocalDate().toString()
+    val sep = if (language == AppLanguage.PERSIAN) "، " else ", "
+    val time = local.format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)).withLocaleDigits(language)
+    return "$date$sep$time"
 }
 
 private fun issueLabel(issue: CloudIssue): Int = when (issue) {

@@ -58,8 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.export.ReportExportType
-import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.AppFormatters
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.components.CircularIconBadge
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.NoticeBanner
@@ -151,8 +152,7 @@ internal fun ReportsExportScreen(
     val colors = MaterialTheme.colorScheme
     var yearMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        BackHandler(enabled = !state.isExporting, onBack = onBack)
+    BackHandler(enabled = !state.isExporting, onBack = onBack)
 
         Scaffold(
             modifier = modifier.fillMaxSize(),
@@ -204,8 +204,8 @@ internal fun ReportsExportScreen(
                                 Text(
                                     text = stringResource(
                                         R.string.export_vehicle_counts,
-                                        state.entryCount.toLong().toPersianGroupedDigits(),
-                                        state.serviceEntryCount.toLong().toPersianGroupedDigits(),
+                                        state.entryCount.toLong().toLocaleGroupedDigits(LocalAppLanguage.current),
+                                        state.serviceEntryCount.toLong().toLocaleGroupedDigits(LocalAppLanguage.current),
                                     ),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = colors.onSurface,
@@ -330,7 +330,7 @@ internal fun ReportsExportScreen(
                                             Text(
                                                 text = stringResource(
                                                     R.string.export_annual_year_label,
-                                                    state.selectedAnnualYear.toString().withPersianDigits(),
+                                                    AppFormatters.formatDigits(state.selectedAnnualYear, LocalAppLanguage.current),
                                                 ),
                                                 style = MaterialTheme.typography.bodyMedium,
                                             )
@@ -355,7 +355,7 @@ internal fun ReportsExportScreen(
                                                 Text(
                                                     text = stringResource(
                                                         R.string.export_annual_year_option,
-                                                        year.toString().withPersianDigits(),
+                                                        AppFormatters.formatDigits(year, LocalAppLanguage.current),
                                                     ),
                                                     modifier = Modifier.semantics { selected = isCurrent },
                                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
@@ -385,7 +385,7 @@ internal fun ReportsExportScreen(
                                 Text(
                                     text = stringResource(
                                         R.string.export_annual_pdf_action,
-                                        state.selectedAnnualYear.toString().withPersianDigits(),
+                                        AppFormatters.formatDigits(state.selectedAnnualYear, LocalAppLanguage.current),
                                     ),
                                     softWrap = true,
                                 )
@@ -434,7 +434,6 @@ internal fun ReportsExportScreen(
                 }
             }
         }
-    }
 }
 
 @Composable

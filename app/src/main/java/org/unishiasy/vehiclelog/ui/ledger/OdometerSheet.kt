@@ -54,12 +54,15 @@ import java.time.LocalDate
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
-import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.components.DismissibleHeading
 import org.unishiasy.vehiclelog.ui.components.JalaliDatePickerDialog
 import org.unishiasy.vehiclelog.ui.home.OdometerDraft
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.SheetShape
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
@@ -82,11 +85,13 @@ internal fun OdometerSheet(
     onDismiss: () -> Unit,
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
     val focusManager = LocalFocusManager.current
     var showDatePicker by rememberSaveable(draft.id) { mutableStateOf(false) }
 
-    val todayJalali = JalaliDates.formatJalaliInput(todayDate.toString())
-    val yesterdayJalali = JalaliDates.formatJalaliInput(todayDate.minusDays(1).toString())
+    val todayJalali = AppCalendar.formatDateInput(todayDate.toString(), calendarSystem, language)
+    val yesterdayJalali = AppCalendar.formatDateInput(todayDate.minusDays(1).toString(), calendarSystem, language)
 
     if (showDatePicker) {
         JalaliDatePickerDialog(
@@ -177,7 +182,7 @@ internal fun OdometerSheet(
                 Text(
                     text = stringResource(
                         R.string.ledger_mileage_reference,
-                        "\u2066${currentMileage.toString().withPersianDigits()}\u2069",
+                        "\u2066${AppFormatters.formatDigits(currentMileage, language)}\u2069",
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -189,7 +194,7 @@ internal fun OdometerSheet(
             val parsedKm = draft.kilometers.trim().normalizeInputDigits()
                 .takeIf { it.isNotEmpty() && it.all { ch -> ch in '0'..'9' } }
                 ?.toLongOrNull()
-            val parsedGregorian = JalaliDates.parseJalali(draft.date)
+            val parsedGregorian = AppCalendar.parseDateInput(draft.date, calendarSystem)
             val liveConflict = if (parsedKm != null && parsedGregorian != null) {
                 findOdometerConflict(
                     readings = allReadings.ifEmpty { standaloneReadings },
@@ -203,15 +208,15 @@ internal fun OdometerSheet(
             val liveConflictMessage = when (liveConflict) {
                 is OdometerConflictDetail.LowerThanEarlier -> stringResource(
                     R.string.ledger_mileage_lower_than_earlier,
-                    "\u2066${liveConflict.earlierKm.toString().withPersianDigits()}\u2069",
-                    JalaliDates.formatGregorian(liveConflict.earlierDateGregorian)
-                        ?: liveConflict.earlierDateGregorian.withPersianDigits(),
+                    "\u2066${AppFormatters.formatDigits(liveConflict.earlierKm, language)}\u2069",
+                    AppCalendar.formatDate(liveConflict.earlierDateGregorian, calendarSystem, language)
+                        ?: liveConflict.earlierDateGregorian.withLocaleDigits(language),
                 )
                 is OdometerConflictDetail.HigherThanLater -> stringResource(
                     R.string.ledger_mileage_higher_than_later,
-                    "\u2066${liveConflict.laterKm.toString().withPersianDigits()}\u2069",
-                    JalaliDates.formatGregorian(liveConflict.laterDateGregorian)
-                        ?: liveConflict.laterDateGregorian.withPersianDigits(),
+                    "\u2066${AppFormatters.formatDigits(liveConflict.laterKm, language)}\u2069",
+                    AppCalendar.formatDate(liveConflict.laterDateGregorian, calendarSystem, language)
+                        ?: liveConflict.laterDateGregorian.withLocaleDigits(language),
                 )
                 null -> null
             }
@@ -359,10 +364,11 @@ internal fun OdometerSheet(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (reading in standaloneReadings) {
-                        val dateText = JalaliDates.formatGregorian(reading.occurredOn) ?: reading.occurredOn.withPersianDigits()
+                        val dateText = AppCalendar.formatDate(reading.occurredOn, calendarSystem, language)
+                            ?: reading.occurredOn.withLocaleDigits(language)
                         val kmText = stringResource(
                             R.string.ledger_kilometers,
-                            "\u2066${reading.kilometers.toString().withPersianDigits()}\u2069",
+                            "\u2066${AppFormatters.formatDigits(reading.kilometers, language)}\u2069",
                         )
                         val editLabel = "${stringResource(R.string.odometer_edit_action)} $kmText"
                         val deleteLabel = "${stringResource(R.string.ledger_delete)} $kmText"

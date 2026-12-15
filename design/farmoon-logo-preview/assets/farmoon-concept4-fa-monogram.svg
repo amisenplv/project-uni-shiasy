@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Farmoon Concept 4 — Persian Fe monogram steering wheel">
+  <!-- Mint dot of Persian "ف" (also evokes GPS pin / status indicator) -->
+  <circle cx="67.5" cy="21.5" r="6.2" fill="#59DDB0" />
+  <!-- Circular head of "ف" doubling as a stylized steering wheel ring -->
+  <circle cx="67.5" cy="46.5" r="14.5" fill="none" stroke="#101412" stroke-width="8.2" />
+  <!-- Subtle steering spokes inside the loop -->
+  <path d="M 55.5 46.5 H 79.5 M 67.5 46.5 V 58.5" stroke="#075A63" stroke-width="3.2" stroke-linecap="round" />
+  <circle cx="67.5" cy="46.5" r="3.4" fill="#59DDB0" />
+  <!-- Sweeping geometric bowl of "ف" extending leftward like an open road / horizon -->
+  <path
+    d="M 81.8 49.5
+       C 82.5 72.5, 69.5 84.5, 45.5 84.5
+       C 29.0 84.5, 20.5 76.5, 20.5 64.0
+       V 57.5"
+    fill="none"
+    stroke="#101412"
+    stroke-width="8.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Mint road/ledger highlight line nested cleanly along the inner sweep -->
+  <path
+    d="M 65.5 73.5 C 58.0 76.8, 49.5 77.5, 39.5 76.8"
+    fill="none"
+    stroke="#59DDB0"
+    stroke-width="3.4"
+    stroke-linecap="round"
+  />
+</svg>

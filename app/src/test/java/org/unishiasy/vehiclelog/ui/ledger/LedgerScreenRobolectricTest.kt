@@ -402,6 +402,8 @@ class LedgerScreenRobolectricTest {
         assertTrue(mileageChip.getUnclippedBoundsInRoot().bottom - mileageChip.getUnclippedBoundsInRoot().top >= 48.dp)
         assertTrue(dateChip.getUnclippedBoundsInRoot().bottom - dateChip.getUnclippedBoundsInRoot().top >= 48.dp)
 
+        mileageChip.performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("ledgerAmount").performScrollTo().performTextInput("800000")
         compose.onNodeWithTag("ledgerMileage").performScrollTo().performTextInput("12500")
         val kmChip = compose.onNodeWithTag("serviceReminderIntervalKm:5000").performScrollTo()

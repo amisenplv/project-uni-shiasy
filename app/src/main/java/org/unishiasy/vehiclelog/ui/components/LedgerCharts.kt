@@ -55,11 +55,14 @@ import java.math.RoundingMode
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.ConsumptionChartPoint
 import org.unishiasy.vehiclelog.domain.FuelPricePoint
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.MonthlySpendingBar
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
@@ -196,58 +199,85 @@ internal fun normalizeStackedBars(
     return maxTotal to result
 }
 
-internal fun formatChartDecimal(value: Double, decimals: Int = 1): String {
-    if (!value.isFinite()) return "۰"
-    val formatted = String.format(Locale.US, "%.${decimals}f", value)
-        .replace('.', '٫')
-    return formatted.withPersianDigits()
+internal fun formatChartDecimal(
+    value: Double,
+    decimals: Int = 1,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    if (!value.isFinite()) return AppFormatters.formatDigits(0, language)
+    return AppFormatters.formatDecimal(value, decimals, language)
 }
 
-internal fun formatCompactTomanFromRials(rials: BigInteger): String {
+internal fun formatCompactTomanFromRials(
+    rials: BigInteger,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
     val absRials = rials.abs()
-    if (absRials == BigInteger.ZERO) return "۰"
+    if (absRials == BigInteger.ZERO) return AppFormatters.formatDigits(0, language)
     val toman = BigDecimal(absRials).divide(BigDecimal.TEN, MathContext.DECIMAL64)
-    val sign = if (rials.signum() < 0) "−" else ""
+    val sign = if (rials.signum() < 0) (if (language == AppLanguage.PERSIAN) "−" else "-") else ""
     val body = when {
-        toman < BigDecimal.ONE -> "کمتر از ۱"
+        toman < BigDecimal.ONE -> if (language == AppLanguage.PERSIAN) "کمتر از ۱" else "< 1"
         toman < BigDecimal(1_000L) ->
-            toman.setScale(0, RoundingMode.HALF_EVEN).toPlainString().withPersianDigits()
-        toman < BigDecimal(1_000_000L) ->
-            "${formatScaledBigDecimal(toman, BigDecimal(1_000L))} هزار"
-        toman < BigDecimal(1_000_000_000L) ->
-            "${formatScaledBigDecimal(toman, BigDecimal(1_000_000L))} میلیون"
-        toman < BigDecimal(1_000_000_000_000L) ->
-            "${formatScaledBigDecimal(toman, BigDecimal(1_000_000_000L))} میلیارد"
-        toman < BigDecimal("1000000000000000") ->
-            "${formatScaledBigDecimal(toman, BigDecimal("1000000000000"))} هزار میلیارد"
+            toman.setScale(0, RoundingMode.HALF_EVEN).toPlainString().withLocaleDigits(language)
+        toman < BigDecimal(1_000_000L) -> {
+            val v = formatScaledBigDecimal(toman, BigDecimal(1_000L), language)
+            if (language == AppLanguage.PERSIAN) "$v هزار" else "${v}K"
+        }
+        toman < BigDecimal(1_000_000_000L) -> {
+            val v = formatScaledBigDecimal(toman, BigDecimal(1_000_000L), language)
+            if (language == AppLanguage.PERSIAN) "$v میلیون" else "${v}M"
+        }
+        toman < BigDecimal(1_000_000_000_000L) -> {
+            val v = formatScaledBigDecimal(toman, BigDecimal(1_000_000_000L), language)
+            if (language == AppLanguage.PERSIAN) "$v میلیارد" else "${v}B"
+        }
+        toman < BigDecimal("1000000000000000") -> {
+            val v = formatScaledBigDecimal(toman, BigDecimal("1000000000000"), language)
+            if (language == AppLanguage.PERSIAN) "$v هزار میلیارد" else "${v}T"
+        }
         else -> {
             val integerStr = toman.toBigInteger().toString()
             val exp = integerStr.length - 1
             val lead = integerStr.first()
             val second = integerStr.getOrNull(1)?.takeIf { it != '0' }
-            val mantissa = if (second != null) "$lead٫$second" else "$lead"
-            "${mantissa}×۱۰^$exp".withPersianDigits()
+            val decSep = if (language == AppLanguage.PERSIAN) "٫" else "."
+            val mantissa = if (second != null) "$lead$decSep$second" else "$lead"
+            if (language == AppLanguage.PERSIAN) {
+                "${mantissa}×۱۰^$exp".withLocaleDigits(language)
+            } else {
+                "${mantissa}e$exp"
+            }
         }
     }
     return "$sign$body"
 }
 
-private fun formatScaledBigDecimal(value: BigDecimal, divisor: BigDecimal): String {
+private fun formatScaledBigDecimal(
+    value: BigDecimal,
+    divisor: BigDecimal,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
     val scaled = value.divide(divisor, 1, RoundingMode.HALF_EVEN)
     val stripped = scaled.stripTrailingZeros()
+    val decSep = if (language == AppLanguage.PERSIAN) "٫" else "."
     val text = if (stripped.scale() <= 0) {
         stripped.toBigInteger().toString()
     } else {
-        scaled.toPlainString().replace('.', '٫')
+        scaled.toPlainString().replace(".", decSep)
     }
-    return text.withPersianDigits()
+    return text.withLocaleDigits(language)
 }
 
-internal fun formatCompactTomanPerLiter(toman: Double): String {
-    if (!toman.isFinite() || toman <= 0.0) return "۰"
+internal fun formatCompactTomanPerLiter(
+    toman: Double,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    if (!toman.isFinite() || toman <= 0.0) return AppFormatters.formatDigits(0, language)
     val rounded = toman.roundToLong()
-    val grouped = rounded.toString().reversed().chunked(3).joinToString("٬").reversed()
-    return grouped.withPersianDigits()
+    val groupSep = if (language == AppLanguage.PERSIAN) "٬" else ","
+    val grouped = rounded.toString().reversed().chunked(3).joinToString(groupSep).reversed()
+    return grouped.withLocaleDigits(language)
 }
 
 @Composable
@@ -289,19 +319,34 @@ fun TrendsSparkline(
         )
     }
 
-    val summaryDescription = remember(normalized, points, average) {
+    val language = LocalAppLanguage.current
+    val summaryDescription = remember(normalized, points, average, language) {
         val count = normalized.normalizedY.size
         if (count == 0) {
-            "نمودار روند مصرف سوخت: داده‌ای برای نمایش وجود ندارد."
+            if (language == AppLanguage.PERSIAN) {
+                "نمودار روند مصرف سوخت: داده‌ای برای نمایش وجود ندارد."
+            } else {
+                "Fuel economy trend chart: no data to display."
+            }
         } else {
             val latestRaw = points[normalized.validIndices[count - 1]]
-            val base = "نمودار روند مصرف سوخت با ${count.toString().withPersianDigits()} نقطه، " +
-                "آخرین مقدار ${formatChartDecimal(latestRaw)} لیتر در صد کیلومتر"
+            val countStr = AppFormatters.formatDigits(count, language)
+            val latestStr = formatChartDecimal(latestRaw, language = language)
             val safeAvg = average?.takeIf { it.isFinite() && it >= 0.0 }
-            if (safeAvg != null) {
-                "$base، میانگین ${formatChartDecimal(safeAvg)} لیتر در صد کیلومتر"
+            if (language == AppLanguage.PERSIAN) {
+                val base = "نمودار روند مصرف سوخت با $countStr نقطه، آخرین مقدار $latestStr لیتر در صد کیلومتر"
+                if (safeAvg != null) {
+                    "$base، میانگین ${formatChartDecimal(safeAvg, language = language)} لیتر در صد کیلومتر"
+                } else {
+                    base
+                }
             } else {
-                base
+                val base = "Fuel economy trend with $countStr points, latest $latestStr L/100 km"
+                if (safeAvg != null) {
+                    "$base, average ${formatChartDecimal(safeAvg, language = language)} L/100 km"
+                } else {
+                    base
+                }
             }
         }
     }
@@ -412,24 +457,33 @@ fun ConsumptionTrendChart(
         averageL100Km?.takeIf { it.isFinite() && it >= 0.0 }
     }
 
+    val language = LocalAppLanguage.current
     Column(modifier = modifier.fillMaxWidth()) {
         if (normalized.normalizedY.isEmpty()) {
             ChartEmptyStateCard(
-                message = "دادهٔ کافی برای نمایش روند مصرف سوخت وجود ندارد.",
-                accessibilitySummary = "نمودار روند مصرف سوخت: دادهٔ کافی برای نمایش وجود ندارد.",
+                message = if (language == AppLanguage.PERSIAN) {
+                    "دادهٔ کافی برای نمایش روند مصرف سوخت وجود ندارد."
+                } else {
+                    "Not enough data to display fuel economy trend."
+                },
+                accessibilitySummary = if (language == AppLanguage.PERSIAN) {
+                    "نمودار روند مصرف سوخت: دادهٔ کافی برای نمایش وجود ندارد."
+                } else {
+                    "Fuel economy trend chart: not enough data to display."
+                },
             )
             return@Column
         }
 
-        val yTopLayout = remember(normalized.maxValue, labelStyle, textMeasurer) {
-            textMeasurer.measure(formatChartDecimal(normalized.maxValue), style = labelStyle, maxLines = 1, softWrap = false)
+        val yTopLayout = remember(normalized.maxValue, labelStyle, textMeasurer, language) {
+            textMeasurer.measure(formatChartDecimal(normalized.maxValue, language = language), style = labelStyle, maxLines = 1, softWrap = false)
         }
-        val yMidLayout = remember(normalized.minValue, normalized.maxValue, labelStyle, textMeasurer) {
+        val yMidLayout = remember(normalized.minValue, normalized.maxValue, labelStyle, textMeasurer, language) {
             val mid = (normalized.minValue + normalized.maxValue) * 0.5
-            textMeasurer.measure(formatChartDecimal(mid), style = labelStyle, maxLines = 1, softWrap = false)
+            textMeasurer.measure(formatChartDecimal(mid, language = language), style = labelStyle, maxLines = 1, softWrap = false)
         }
-        val yBotLayout = remember(normalized.minValue, labelStyle, textMeasurer) {
-            textMeasurer.measure(formatChartDecimal(normalized.minValue), style = labelStyle, maxLines = 1, softWrap = false)
+        val yBotLayout = remember(normalized.minValue, labelStyle, textMeasurer, language) {
+            textMeasurer.measure(formatChartDecimal(normalized.minValue, language = language), style = labelStyle, maxLines = 1, softWrap = false)
         }
 
         val count = normalized.normalizedY.size
@@ -480,13 +534,27 @@ fun ConsumptionTrendChart(
                 if (c < minCons) minCons = c
                 if (c > maxCons) maxCons = c
             }
-            val base = "نمودار روند مصرف سوخت با ${count.toString().withPersianDigits()} بازه " +
-                "از ${points[firstIdx].jalaliLabel} تا ${points[lastIdx].jalaliLabel}، " +
-                "کمینه ${formatChartDecimal(minCons)} و بیشینه ${formatChartDecimal(maxCons)} لیتر در صد کیلومتر"
-            if (safeAverage != null) {
-                "$base، میانگین ${formatChartDecimal(safeAverage)} لیتر"
+            val countStr = AppFormatters.formatDigits(count, language)
+            val minStr = formatChartDecimal(minCons, language = language)
+            val maxStr = formatChartDecimal(maxCons, language = language)
+            if (language == AppLanguage.PERSIAN) {
+                val base = "نمودار روند مصرف سوخت با $countStr بازه " +
+                    "از ${points[firstIdx].jalaliLabel} تا ${points[lastIdx].jalaliLabel}، " +
+                    "کمینه $minStr و بیشینه $maxStr لیتر در صد کیلومتر"
+                if (safeAverage != null) {
+                    "$base، میانگین ${formatChartDecimal(safeAverage, language = language)} لیتر"
+                } else {
+                    base
+                }
             } else {
-                base
+                val base = "Fuel economy trend with $countStr intervals " +
+                    "from ${points[firstIdx].jalaliLabel} to ${points[lastIdx].jalaliLabel}, " +
+                    "min $minStr and max $maxStr L/100 km"
+                if (safeAverage != null) {
+                    "$base, average ${formatChartDecimal(safeAverage, language = language)} L"
+                } else {
+                    base
+                }
             }
         }
 
@@ -497,11 +565,16 @@ fun ConsumptionTrendChart(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            ChartLegendSwatch(color = lineColor, label = "مصرف (لیتر/۱۰۰ کیلومتر)", isDashed = false)
+            ChartLegendSwatch(
+                color = lineColor,
+                label = if (language == AppLanguage.PERSIAN) "مصرف (لیتر/۱۰۰ کیلومتر)" else "Economy (L/100 km)",
+                isDashed = false,
+            )
             if (safeAverage != null) {
+                val avgStr = formatChartDecimal(safeAverage, language = language)
                 ChartLegendSwatch(
                     color = avgColor,
-                    label = "میانگین: ${formatChartDecimal(safeAverage)} لیتر",
+                    label = if (language == AppLanguage.PERSIAN) "میانگین: $avgStr لیتر" else "Average: $avgStr L",
                     isDashed = true,
                 )
             }
@@ -556,24 +629,33 @@ fun MonthlySpendingStackedBarChart(
         normalizeStackedBars(bars)
     }
 
+    val language = LocalAppLanguage.current
     Column(modifier = modifier.fillMaxWidth()) {
         if (normalizedBars.isEmpty() || maxTotalRials <= BigInteger.ZERO) {
             ChartEmptyStateCard(
-                message = "هزینه‌ای در این بازه ثبت نشده است.",
-                accessibilitySummary = "نمودار ستونی هزینهٔ ماهانه: هزینه‌ای در این بازه ثبت نشده است.",
+                message = if (language == AppLanguage.PERSIAN) {
+                    "هزینه‌ای در این بازه ثبت نشده است."
+                } else {
+                    "No expenses recorded in this period."
+                },
+                accessibilitySummary = if (language == AppLanguage.PERSIAN) {
+                    "نمودار ستونی هزینهٔ ماهانه: هزینه‌ای در این بازه ثبت نشده است."
+                } else {
+                    "Monthly spending bar chart: no expenses recorded in this period."
+                },
             )
             return@Column
         }
 
         val midRials = remember(maxTotalRials) { maxTotalRials.divide(BigInteger.valueOf(2L)) }
-        val yTopLayout = remember(maxTotalRials, labelStyle, textMeasurer) {
-            textMeasurer.measure(formatCompactTomanFromRials(maxTotalRials), style = labelStyle, maxLines = 1, softWrap = false)
+        val yTopLayout = remember(maxTotalRials, labelStyle, textMeasurer, language) {
+            textMeasurer.measure(formatCompactTomanFromRials(maxTotalRials, language), style = labelStyle, maxLines = 1, softWrap = false)
         }
-        val yMidLayout = remember(midRials, labelStyle, textMeasurer) {
-            textMeasurer.measure(formatCompactTomanFromRials(midRials), style = labelStyle, maxLines = 1, softWrap = false)
+        val yMidLayout = remember(midRials, labelStyle, textMeasurer, language) {
+            textMeasurer.measure(formatCompactTomanFromRials(midRials, language), style = labelStyle, maxLines = 1, softWrap = false)
         }
-        val yBotLayout = remember(labelStyle, textMeasurer) {
-            textMeasurer.measure("۰", style = labelStyle, maxLines = 1, softWrap = false)
+        val yBotLayout = remember(labelStyle, textMeasurer, language) {
+            textMeasurer.measure(AppFormatters.formatDigits(0, language), style = labelStyle, maxLines = 1, softWrap = false)
         }
 
         val count = normalizedBars.size
@@ -591,11 +673,16 @@ fun MonthlySpendingStackedBarChart(
             lastLabel?.let { textMeasurer.measure(it, style = labelStyle, maxLines = 1, softWrap = false) }
         }
 
-        val summary = remember(normalizedBars, maxTotalRials) {
+        val summary = remember(normalizedBars, maxTotalRials, language) {
             val firstMonth = normalizedBars.first().monthLabel
             val lastMonth = normalizedBars.last().monthLabel
-            "نمودار ستونی هزینهٔ ماهانه برای ${count.toString().withPersianDigits()} ماه " +
-                "از $firstMonth تا $lastMonth، بیشترین هزینهٔ ماهانه ${Money.formatTomanTotal(maxTotalRials)} تومان"
+            val countStr = AppFormatters.formatDigits(count, language)
+            val maxStr = Money.formatTomanTotal(maxTotalRials, language)
+            if (language == AppLanguage.PERSIAN) {
+                "نمودار ستونی هزینهٔ ماهانه برای $countStr ماه از $firstMonth تا $lastMonth، بیشترین هزینهٔ ماهانه $maxStr تومان"
+            } else {
+                "Monthly spending bar chart for $countStr months from $firstMonth to $lastMonth, highest monthly spend $maxStr Toman"
+            }
         }
 
         FlowRow(
@@ -605,8 +692,16 @@ fun MonthlySpendingStackedBarChart(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            ChartLegendSwatch(color = fuelColor, label = "سوخت", isDashed = false)
-            ChartLegendSwatch(color = otherColor, label = "سایر هزینه‌ها", isDashed = false)
+            ChartLegendSwatch(
+                color = fuelColor,
+                label = if (language == AppLanguage.PERSIAN) "سوخت" else "Fuel",
+                isDashed = false,
+            )
+            ChartLegendSwatch(
+                color = otherColor,
+                label = if (language == AppLanguage.PERSIAN) "سایر هزینه‌ها" else "Other expenses",
+                isDashed = false,
+            )
         }
 
         Canvas(
@@ -732,24 +827,33 @@ fun FuelPriceTrendChart(
         )
     }
 
+    val language = LocalAppLanguage.current
     Column(modifier = modifier.fillMaxWidth()) {
         if (normalized.normalizedY.isEmpty()) {
             ChartEmptyStateCard(
-                message = "قیمتی در این بازه ثبت نشده است.",
-                accessibilitySummary = "نمودار روند قیمت سوخت: قیمتی در این بازه ثبت نشده است.",
+                message = if (language == AppLanguage.PERSIAN) {
+                    "قیمتی در این بازه ثبت نشده است."
+                } else {
+                    "No fuel prices recorded in this period."
+                },
+                accessibilitySummary = if (language == AppLanguage.PERSIAN) {
+                    "نمودار روند قیمت سوخت: قیمتی در این بازه ثبت نشده است."
+                } else {
+                    "Fuel price trend chart: no prices recorded in this period."
+                },
             )
             return@Column
         }
 
-        val yTopLayout = remember(normalized.maxValue, labelStyle, textMeasurer) {
-            textMeasurer.measure(formatCompactTomanPerLiter(normalized.maxValue), style = labelStyle, maxLines = 1, softWrap = false)
+        val yTopLayout = remember(normalized.maxValue, labelStyle, textMeasurer, language) {
+            textMeasurer.measure(formatCompactTomanPerLiter(normalized.maxValue, language), style = labelStyle, maxLines = 1, softWrap = false)
         }
-        val yMidLayout = remember(normalized.minValue, normalized.maxValue, labelStyle, textMeasurer) {
+        val yMidLayout = remember(normalized.minValue, normalized.maxValue, labelStyle, textMeasurer, language) {
             val mid = (normalized.minValue + normalized.maxValue) * 0.5
-            textMeasurer.measure(formatCompactTomanPerLiter(mid), style = labelStyle, maxLines = 1, softWrap = false)
+            textMeasurer.measure(formatCompactTomanPerLiter(mid, language), style = labelStyle, maxLines = 1, softWrap = false)
         }
-        val yBotLayout = remember(normalized.minValue, labelStyle, textMeasurer) {
-            textMeasurer.measure(formatCompactTomanPerLiter(normalized.minValue), style = labelStyle, maxLines = 1, softWrap = false)
+        val yBotLayout = remember(normalized.minValue, labelStyle, textMeasurer, language) {
+            textMeasurer.measure(formatCompactTomanPerLiter(normalized.minValue, language), style = labelStyle, maxLines = 1, softWrap = false)
         }
 
         val count = normalized.normalizedY.size
@@ -792,12 +896,18 @@ fun FuelPriceTrendChart(
             )
         }
 
-        val latestFormatted = remember(lastPoint) {
-            Money.formatTomanInput(lastPoint.unitPriceRialsPerLiter)
+        val latestFormatted = remember(lastPoint, language) {
+            Money.formatTomanInput(lastPoint.unitPriceRialsPerLiter, language)
         }
-        val summary = remember(count, firstPoint, lastPoint, latestFormatted) {
-            "نمودار روند قیمت هر لیتر سوخت با ${count.toString().withPersianDigits()} رکورد " +
-                "از ${firstPoint.jalaliLabel} تا ${lastPoint.jalaliLabel}، آخرین قیمت $latestFormatted تومان"
+        val summary = remember(count, firstPoint, lastPoint, latestFormatted, language) {
+            val countStr = AppFormatters.formatDigits(count, language)
+            if (language == AppLanguage.PERSIAN) {
+                "نمودار روند قیمت هر لیتر سوخت با $countStr رکورد " +
+                    "از ${firstPoint.jalaliLabel} تا ${lastPoint.jalaliLabel}، آخرین قیمت $latestFormatted تومان"
+            } else {
+                "Fuel price per liter trend with $countStr entries " +
+                    "from ${firstPoint.jalaliLabel} to ${lastPoint.jalaliLabel}, latest price $latestFormatted Toman"
+            }
         }
 
         FlowRow(
@@ -807,9 +917,17 @@ fun FuelPriceTrendChart(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            ChartLegendSwatch(color = lineColor, label = "قیمت هر لیتر (تومان)", isDashed = false)
+            ChartLegendSwatch(
+                color = lineColor,
+                label = if (language == AppLanguage.PERSIAN) "قیمت هر لیتر (تومان)" else "Price per liter (Toman)",
+                isDashed = false,
+            )
             Text(
-                text = "آخرین: \u2066$latestFormatted\u2069 تومان",
+                text = if (language == AppLanguage.PERSIAN) {
+                    "آخرین: \u2066$latestFormatted\u2069 تومان"
+                } else {
+                    "Latest: $latestFormatted Toman"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

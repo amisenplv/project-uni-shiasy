@@ -360,7 +360,7 @@ class Tier2BoundaryE2eTest : E2eTestHarness() {
         scrollAndClickTag("tripDistanceSource:BUDGET")
         replaceTextTag("tripBudgetInput", "0", scrollTo = true)
         replaceTextTag("tripConsumptionInput", "8", scrollTo = true)
-        scrollAndClickTag("ratePreset:3000")
+        scrollAndClickTag("ratePreset:5000")
         assertTrue(compose.onAllNodesWithText("NaN").fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodesWithText("Infinity").fetchSemanticsNodes().isEmpty())
 
@@ -780,7 +780,7 @@ class Tier2BoundaryE2eTest : E2eTestHarness() {
         openTripCalculatorFromTools()
         assertMinimumTouchTarget("tripBackButton", 48.dp)
         assertMinimumTouchTarget("tripMode:TRIP_COST", 48.dp, scrollTo = true)
-        assertMinimumTouchTarget("ratePreset:3000", 48.dp, scrollTo = true)
+        assertMinimumTouchTarget("ratePreset:5000", 48.dp, scrollTo = true)
         assertMinimumTouchTarget("tripResetButton", 48.dp, scrollTo = true)
         scrollAndClickTag("tripBackButton")
 
@@ -852,7 +852,7 @@ class Tier2BoundaryE2eTest : E2eTestHarness() {
 
         openEntryFormFromFab("selectorOption:expense")
         clickTag("ledgerCategory")
-        clickTag("ledgerCategory:oil_change")
+        clickTag("ledgerCategory:wash")
         replaceTextTag("ledgerAmount", "500000", scrollTo = true)
         scrollAndClickTag("entryCreateServiceReminderToggle")
         clickTag("ledgerSave")

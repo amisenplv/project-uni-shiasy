@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.remember
 import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -51,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -63,6 +66,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -1386,40 +1390,87 @@ private fun MetricHighlightTile(
 @Composable
 private fun MonthSelector(state: MonthlyDashboardState, onSelect: (JalaliMonth) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val months = state.availableMonths
+    val currentIndex = months.indexOf(state.selectedMonth)
+    val newerMonth = if (currentIndex > 0) months[currentIndex - 1] else null
+    val olderMonth = if (currentIndex >= 0 && currentIndex < months.lastIndex) months[currentIndex + 1] else null
     val label = state.selectedMonth?.let(JalaliDates::formatMonth) ?: stringResource(R.string.dashboard_choose_month)
+
     Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = { expanded = true },
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag("dashboardMonth"),
-            shape = VehicleLogShapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                .heightIn(min = 48.dp),
+            shape = VehicleLogShapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                IconButton(
+                    onClick = { olderMonth?.let(onSelect) },
+                    enabled = olderMonth != null,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("dashboardPrevMonth"),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_calendar),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+                        painter = painterResource(R.drawable.ic_chevron_end),
+                        contentDescription = stringResource(R.string.stats_prev_month),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { scaleX = -1f },
+                        tint = if (olderMonth != null) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                        },
                     )
-                    Text(label, style = MaterialTheme.typography.bodyLarge)
                 }
-                Text("▼", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clickable(onClick = { expanded = true })
+                        .testTag("dashboardMonth"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                IconButton(
+                    onClick = { newerMonth?.let(onSelect) },
+                    enabled = newerMonth != null,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("dashboardNextMonth"),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_chevron_end),
+                        contentDescription = stringResource(R.string.stats_next_month),
+                        modifier = Modifier.size(20.dp),
+                        tint = if (newerMonth != null) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                        },
+                    )
+                }
             }
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            for (month in state.availableMonths) {
+            for (month in months) {
                 val isCurrent = month == state.selectedMonth
                 DropdownMenuItem(
                     text = {

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Farmoon F-Wheel V4 — True Negative-Space Steering Wheel F">
+  <!-- Bold outer circular wheel body with strategic right-side opening -->
+  <path
+    d="M 54 14
+       A 40 40 0 1 0 86.5 77.2
+       L 78.2 71.2
+       A 29.8 29.8 0 1 1 54 24.2
+       H 84
+       A 5.2 5.2 0 0 0 84 14
+       Z"
+    fill="#101412"
+  />
+  <!-- Inner vertical steering spoke + curved F spine fused into the top & bottom rim -->
+  <path
+    d="M 41 21
+       H 52
+       V 88
+       H 41
+       Z"
+    fill="#101412"
+  />
+  <!-- Sculpted ergonomic middle steering spoke (mint) extending cleanly across the wheel to form F's middle bar -->
+  <path
+    d="M 19.5 49.5
+       C 31 51.5, 40 52, 52 52
+       H 76.5
+       C 79.5 52, 82 54.4, 82 57.4
+       C 82 60.4, 79.5 62.8, 76.5 62.8
+       H 52
+       C 40 62.8, 30 61.5, 19.5 59.5
+       Z"
+    fill="#59DDB0"
+  />
+  <!-- Clean circular center hub cutout on the intersection -->
+  <circle cx="46.5" cy="57.4" r="4.8" fill="#101412" />
+</svg>

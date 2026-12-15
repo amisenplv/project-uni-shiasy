@@ -460,6 +460,7 @@ class Tier3CrossFeatureE2eTest : E2eTestHarness() {
         scrollAndClickTag("entryCreateServiceReminderToggle")
         scrollAndClickTag("entryCreateServiceReminderToggle")
         replaceTextTag("ledgerAmount", "300000", scrollTo = true)
+        replaceTextTag("ledgerMileage", "12200", scrollTo = true)
         clickTag("ledgerSave")
         waitForTag("homeScreen")
         assertTrue(runBlocking { container.reminderRepository.observeForVehicle(vehicle.id).first() }.isEmpty())

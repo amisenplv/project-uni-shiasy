@@ -13,11 +13,15 @@ import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.parseFuelVolumeMl
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.TomanParseResult
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 import org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold
 
 internal enum class EntryCategory(val key: String, @field:StringRes val label: Int) {
@@ -37,16 +41,75 @@ internal enum class FuelPrice(val rialsPerLiter: Long?) {
     Custom(null),
 }
 
-internal fun autoPolicyExpiryJalali(issuedDateJalali: String): String {
-    val gregorian = JalaliDates.parseJalali(issuedDateJalali) ?: return ""
-    val plusOneYear = JalaliDates.addMonths(gregorian, 12) ?: return ""
-    return JalaliDates.formatJalaliInput(plusOneYear).orEmpty()
+internal fun autoPolicyExpiry(
+    issuedDateInput: String,
+    calendar: CalendarSystem = CalendarSystem.JALALI,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    val gregorian = AppCalendar.parseDateInput(issuedDateInput, calendar) ?: return ""
+    val plusOneYear = AppCalendar.addMonths(gregorian, 12, calendar) ?: return ""
+    return AppCalendar.formatDateInput(plusOneYear, calendar, language).orEmpty()
 }
+
+internal fun autoPolicyExpiryJalali(issuedDateJalali: String): String =
+    autoPolicyExpiry(issuedDateJalali, CalendarSystem.JALALI, AppLanguage.PERSIAN)
 
 internal enum class EntryField {
     Category, Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time,
+    PartName, ServiceReminderPart,
     PolicyType, PolicyExpiry, PolicyInsurer, PolicyNumber, PolicyDiscount, PolicyCoverage,
     ServiceReminder,
+}
+
+internal val commonCarPartsFa = listOf(
+    "لنت ترمز",
+    "تسمه تایم",
+    "باتری",
+    "شمع",
+    "لاستیک",
+    "جلوبندی",
+    "دیسک و صفحه",
+    "فیلتر",
+)
+
+internal val commonCarPartsEn = listOf(
+    "Brake pads",
+    "Timing belt",
+    "Battery",
+    "Spark plugs",
+    "Tires",
+    "Suspension",
+    "Clutch kit",
+    "Filter",
+)
+
+internal val commonCarParts = commonCarPartsFa
+
+internal fun commonCarPartsFor(language: AppLanguage): List<String> = when (language) {
+    AppLanguage.PERSIAN -> commonCarPartsFa
+    AppLanguage.ENGLISH -> commonCarPartsEn
+}
+
+private const val PART_NOTE_PREFIX = "قطعه: "
+
+internal fun extractPartAndNotes(category: EntryCategory?, rawNotes: String?): Pair<String, String> {
+    val text = rawNotes.orEmpty()
+    if (category != EntryCategory.Repair && category != EntryCategory.Parts) return "" to text
+    val lines = text.lines()
+    val first = lines.firstOrNull().orEmpty()
+    if (!first.startsWith(PART_NOTE_PREFIX)) return "" to text
+    val part = first.removePrefix(PART_NOTE_PREFIX).trim()
+    val rest = lines.drop(1).joinToString("\n").trimStart('\n')
+    return part to rest
+}
+
+internal fun combinePartAndNotes(category: EntryCategory?, partName: String, notes: String): String {
+    val trimmedNotes = notes.trim()
+    if (category != EntryCategory.Repair && category != EntryCategory.Parts) return trimmedNotes
+    val trimmedPart = partName.trim()
+    if (trimmedPart.isEmpty()) return trimmedNotes
+    val header = "$PART_NOTE_PREFIX$trimmedPart"
+    return if (trimmedNotes.isEmpty()) header else "$header\n$trimmedNotes"
 }
 
 internal const val DEFAULT_SERVICE_INTERVAL_KM = 5_000L
@@ -61,18 +124,41 @@ internal val EntryCategory.supportsServiceReminder: Boolean
         this == EntryCategory.Wash ||
         this == EntryCategory.Other
 
-internal fun EntryCategory.defaultServiceReminderTitle(): String = when (this) {
-    EntryCategory.OilChange -> "تعویض روغن بعدی"
-    EntryCategory.Repair -> "پیگیری تعمیر بعدی"
-    EntryCategory.Parts -> "بازبینی قطعات بعدی"
-    EntryCategory.Wash -> "کارواش بعدی"
-    EntryCategory.Other -> "یادآور هزینه بعدی"
-    else -> ""
+internal fun EntryCategory.defaultServiceReminderTitle(
+    partName: String = "",
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    val cleanPart = partName.trim()
+    return when (language) {
+        AppLanguage.PERSIAN -> when (this) {
+            EntryCategory.OilChange -> "تعویض روغن بعدی"
+            EntryCategory.Repair -> if (cleanPart.isNotEmpty()) "تعمیر بعدی: $cleanPart" else "پیگیری تعمیر بعدی"
+            EntryCategory.Parts -> if (cleanPart.isNotEmpty()) "تعویض بعدی: $cleanPart" else "بازبینی قطعات بعدی"
+            EntryCategory.Wash -> "کارواش بعدی"
+            EntryCategory.Other -> "یادآور هزینه بعدی"
+            else -> ""
+        }
+        AppLanguage.ENGLISH -> when (this) {
+            EntryCategory.OilChange -> "Next oil change"
+            EntryCategory.Repair -> if (cleanPart.isNotEmpty()) "Next repair: $cleanPart" else "Next repair follow-up"
+            EntryCategory.Parts -> if (cleanPart.isNotEmpty()) "Next replacement: $cleanPart" else "Next parts check"
+            EntryCategory.Wash -> "Next car wash"
+            EntryCategory.Other -> "Next expense reminder"
+            else -> ""
+        }
+    }
 }
 
-internal fun formatFuelVolumeInput(volumeMl: Long): String =
-    java.math.BigDecimal.valueOf(volumeMl, 3).stripTrailingZeros().toPlainString()
-        .replace('.', '٫').withPersianDigits()
+internal fun formatFuelVolumeInput(
+    volumeMl: Long,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    val plain = java.math.BigDecimal.valueOf(volumeMl, 3).stripTrailingZeros().toPlainString()
+    return when (language) {
+        AppLanguage.PERSIAN -> AppFormatters.formatDigits(plain.replace('.', '٫'), language)
+        AppLanguage.ENGLISH -> plain
+    }
+}
 
 internal sealed interface OdometerConflictDetail {
     data class LowerThanEarlier(val earlierKm: Long, val earlierDateGregorian: String) : OdometerConflictDetail
@@ -105,8 +191,12 @@ internal fun findOdometerConflict(
     return null
 }
 
-internal fun computeNextServiceDate(baseGregorian: String, months: Int): String? =
-    JalaliDates.addMonths(baseGregorian, months) ?: runCatching {
+internal fun computeNextServiceDate(
+    baseGregorian: String,
+    months: Int,
+    calendar: CalendarSystem = CalendarSystem.JALALI,
+): String? =
+    AppCalendar.addMonths(baseGregorian, months, calendar) ?: runCatching {
         LocalDate.parse(baseGregorian).plusMonths(months.toLong())
             .takeIf { it.year in 1..9999 }?.toString()
     }.getOrNull()
@@ -128,6 +218,8 @@ internal data class EntryDraft(
     val originalMileage: Long? = null,
     val omitMileage: Boolean = false,
     val notes: String = "",
+    val partName: String = "",
+    val serviceReminderPartName: String = "",
     val stationName: String = "",
     val isFullTank: Boolean = false,
     val time: String = "",
@@ -149,45 +241,56 @@ internal data class EntryDraft(
     val serviceReminderIntervalMonths: Int = DEFAULT_SERVICE_INTERVAL_MONTHS,
 ) {
     companion object {
-        fun create(vehicleId: String, clock: Clock): EntryDraft {
+        fun create(
+            vehicleId: String,
+            clock: Clock,
+            calendar: CalendarSystem = CalendarSystem.JALALI,
+            language: AppLanguage = AppLanguage.PERSIAN,
+        ): EntryDraft {
             val instant = clock.instant()
             val date = JalaliDates.captureDefaultDate(Clock.fixed(instant, ZoneOffset.UTC))
-            val jalaliDate = JalaliDates.formatJalaliInput(date.toString()).orEmpty()
+            val formattedDate = AppCalendar.formatDateInput(date.toString(), calendar, language).orEmpty()
             return EntryDraft(
                 vehicleId, UUID.randomUUID(), instant.toEpochMilli(),
-                date = jalaliDate,
-                policyExpiry = autoPolicyExpiryJalali(jalaliDate),
+                date = formattedDate,
+                policyExpiry = autoPolicyExpiry(formattedDate, calendar, language),
             )
         }
 
-        fun edit(saved: EntryWithReading): EntryDraft? {
+        fun edit(
+            saved: EntryWithReading,
+            calendar: CalendarSystem = CalendarSystem.JALALI,
+            language: AppLanguage = AppLanguage.PERSIAN,
+        ): EntryDraft? {
             val entry = saved.entry
             val id = runCatching { UUID.fromString(entry.id) }.getOrNull() ?: return null
             val category = EntryCategory.entries.firstOrNull { it.key == entry.category } ?: return null
-            val jalali = JalaliDates.formatJalaliInput(entry.occurredOn)
+            val formattedDate = AppCalendar.formatDateInput(entry.occurredOn, calendar, language)
+            val (parsedPartName, parsedNotes) = extractPartAndNotes(category, entry.notes)
             return EntryDraft(
                 vehicleId = entry.vehicleId,
                 id = id,
                 createdAt = entry.createdAtEpochMillis,
                 editing = true,
                 category = category,
-                amount = Money.formatTomanInput(entry.amountRials),
-                date = jalali.orEmpty(),
-                originalGregorianDate = entry.occurredOn.takeIf { jalali == null },
-                volume = entry.fuelVolumeMl?.let(::formatFuelVolumeInput).orEmpty(),
-                mileage = saved.reading?.kilometers?.toString()?.withPersianDigits().orEmpty(),
+                amount = Money.formatTomanInput(entry.amountRials, language),
+                date = formattedDate.orEmpty(),
+                originalGregorianDate = entry.occurredOn.takeIf { formattedDate == null },
+                volume = entry.fuelVolumeMl?.let { formatFuelVolumeInput(it, language) }.orEmpty(),
+                mileage = saved.reading?.kilometers?.let { AppFormatters.formatDigits(it, language) }.orEmpty(),
                 originalMileage = saved.reading?.kilometers,
-                notes = entry.notes.orEmpty(),
+                notes = parsedNotes,
+                partName = parsedPartName,
                 stationName = entry.stationName.orEmpty(),
                 isFullTank = entry.isFullTank,
                 time = formatEntryTime(entry.occurredAtMinute).orEmpty(),
                 policyType = entry.policyType,
-                policyExpiry = entry.policyExpiresOn?.let(JalaliDates::formatJalaliInput).orEmpty(),
+                policyExpiry = entry.policyExpiresOn?.let { AppCalendar.formatDateInput(it, calendar, language) }.orEmpty(),
                 policyReminder = entry.policyReminder,
                 policyInsurer = entry.policyInsurer.orEmpty(),
                 policyNumber = entry.policyNumber.orEmpty(),
-                policyDiscountPercent = entry.policyDiscountPercent?.toString()?.withPersianDigits().orEmpty(),
-                policyCoverage = Money.formatTomanInput(entry.policyCoverageRials),
+                policyDiscountPercent = entry.policyDiscountPercent?.let { AppFormatters.formatDigits(it, language) }.orEmpty(),
+                policyCoverage = Money.formatTomanInput(entry.policyCoverageRials, language),
                 originalFuelAmountRials = entry.amountRials.takeIf { category == EntryCategory.Fuel },
                 originalFuelVolumeMl = entry.fuelVolumeMl,
                 fuelPrice = entry.fuelUnitPriceRialsPerLiter?.let { rate ->
@@ -195,13 +298,16 @@ internal data class EntryDraft(
                 },
                 customFuelPrice = entry.fuelUnitPriceRialsPerLiter?.takeIf { rate ->
                     FuelPrice.entries.none { it.rialsPerLiter == rate }
-                }?.let { Money.formatTomanInput(it) }.orEmpty(),
+                }?.let { Money.formatTomanInput(it, language) }.orEmpty(),
             )
         }
     }
 
+    fun savedFuelRate(language: AppLanguage = AppLanguage.PERSIAN): String? =
+        Money.formatFuelUnitCost(originalFuelAmountRials, originalFuelVolumeMl, language)
+
     val savedFuelRate: String?
-        get() = Money.formatFuelUnitCost(originalFuelAmountRials, originalFuelVolumeMl)
+        get() = savedFuelRate(AppLanguage.PERSIAN)
 
     private val explicitFuelRateRials: Long?
         get() = when (fuelPrice) {
@@ -332,7 +438,12 @@ internal data class EntryDraft(
             ReminderThreshold.Date
         }
 
-    fun validate(fallbackMileageKm: Long? = null, tankCapacityMl: Long? = null): DraftValidation {
+    fun validate(
+        fallbackMileageKm: Long? = null,
+        tankCapacityMl: Long? = null,
+        calendar: CalendarSystem = CalendarSystem.JALALI,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): DraftValidation {
         val category = category ?: return DraftValidation.Invalid(
             mapOf(EntryField.Category to R.string.ledger_category_invalid),
         )
@@ -380,7 +491,7 @@ internal data class EntryDraft(
                 null
             }
         }
-        val gregorian = if (date.isBlank()) originalGregorianDate else JalaliDates.parseJalali(date)
+        val gregorian = if (date.isBlank()) originalGregorianDate else AppCalendar.parseDateInput(date, calendar)
         if (gregorian == null) errors[EntryField.Date] = R.string.ledger_date_invalid
         val minute = time.trim().takeIf(String::isNotEmpty)?.let { text ->
             val parsed = runCatching {
@@ -390,7 +501,9 @@ internal data class EntryDraft(
             parsed?.let { it.hour * 60 + it.minute }
         }
         val isPolicy = category == EntryCategory.Insurance
-        val expiry = policyExpiry.takeIf { isPolicy && it.isNotBlank() }?.let(JalaliDates::parseJalali)
+        val expiry = policyExpiry.takeIf { isPolicy && it.isNotBlank() }?.let {
+            AppCalendar.parseDateInput(it, calendar)
+        }
         val discountPercent = if (isPolicy && policyDiscountPercent.isNotBlank()) {
             val normalized = policyDiscountPercent.trim().normalizeInputDigits()
             val parsed = normalized.takeIf { it.all { ch -> ch in '0'..'9' } }?.toIntOrNull()
@@ -421,13 +534,20 @@ internal data class EntryDraft(
                 (expiry != null && (policyType == null || (gregorian != null && expiry < gregorian)))
             ) errors[EntryField.PolicyExpiry] = R.string.ledger_policy_expiry_invalid
         }
+        val requiresMileage = (category == EntryCategory.OilChange ||
+            category == EntryCategory.Repair ||
+            category == EntryCategory.Parts) && !(editing && originalMileage == null)
         val kilometers = if (omitMileage || mileage.isBlank()) {
+            if (requiresMileage && !omitMileage) {
+                errors[EntryField.Mileage] = R.string.ledger_mileage_required
+            }
             null
         } else {
             val parsed = parsedValidKilometers()
             if (parsed == null) errors[EntryField.Mileage] = R.string.ledger_mileage_invalid
             parsed
         }
+        val reminderPart = serviceReminderPartName.trim().ifEmpty { partName.trim() }
         val serviceReminder = if (!editing && category.supportsServiceReminder && createServiceReminder && gregorian != null) {
             when (effectiveServiceReminderThreshold()) {
                 ReminderThreshold.Mileage -> {
@@ -439,20 +559,20 @@ internal data class EntryDraft(
                         null
                     } else {
                         ReminderInput(
-                            title = category.defaultServiceReminderTitle(),
+                            title = category.defaultServiceReminderTitle(reminderPart, language),
                             dueOn = null,
                             dueKilometers = saturatingAddKilometers(baseKm, serviceReminderIntervalKm),
                         )
                     }
                 }
                 ReminderThreshold.Date -> {
-                    val dueOn = computeNextServiceDate(gregorian, serviceReminderIntervalMonths)
+                    val dueOn = computeNextServiceDate(gregorian, serviceReminderIntervalMonths, calendar)
                     if (dueOn == null) {
                         errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_date_overflow
                         null
                     } else {
                         ReminderInput(
-                            title = category.defaultServiceReminderTitle(),
+                            title = category.defaultServiceReminderTitle(reminderPart, language),
                             dueOn = dueOn,
                             dueKilometers = null,
                         )
@@ -476,8 +596,8 @@ internal data class EntryDraft(
                 occurredOn = gregorian,
                 amountRials = rials,
                 fuelVolumeLiters = liters,
-                notes = notes,
-                stationName = stationName.trim().takeIf { it.isNotBlank() },
+                notes = combinePartAndNotes(category, partName, notes),
+                stationName = stationName.trim().takeIf { (isFuel || category == EntryCategory.Wash) && it.isNotBlank() },
                 isFullTank = isFullTank && category == EntryCategory.Fuel,
                 occurredAtMinute = minute,
                 policyType = policyType.takeIf { isPolicy },
@@ -506,11 +626,17 @@ internal sealed interface DraftValidation {
     ) : DraftValidation
 }
 
-internal fun formatEntryTime(minute: Int?): String? = minute?.let {
-    "${(it / 60).toString().padStart(2, '0')}:${(it % 60).toString().padStart(2, '0')}".withPersianDigits()
+internal fun formatEntryTime(minute: Int?, language: AppLanguage = AppLanguage.PERSIAN): String? = minute?.let {
+    "${(it / 60).toString().padStart(2, '0')}:${(it % 60).toString().padStart(2, '0')}".withLocaleDigits(language)
 }
 
-internal fun formatEntryDate(occurredOn: String, minute: Int?): String {
-    val day = JalaliDates.formatGregorian(occurredOn) ?: "\u2066${occurredOn.withPersianDigits()}\u2069"
-    return formatEntryTime(minute)?.let { "$day · \u2066$it\u2069" } ?: day
+internal fun formatEntryDate(
+    occurredOn: String,
+    minute: Int?,
+    calendar: CalendarSystem = CalendarSystem.JALALI,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    val day = AppCalendar.formatDate(occurredOn, calendar, language)
+        ?: "\u2066${occurredOn.withLocaleDigits(language)}\u2069"
+    return formatEntryTime(minute, language)?.let { "$day · \u2066$it\u2069" } ?: day
 }

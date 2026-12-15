@@ -130,12 +130,14 @@ import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
 import org.unishiasy.vehiclelog.data.parseFuelVolumeMl
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.TomanParseResult
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
-import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.components.CircularIconBadge
 import org.unishiasy.vehiclelog.ui.components.DismissibleHeading
 import org.unishiasy.vehiclelog.ui.components.HeaderCloseButton
@@ -149,15 +151,18 @@ import org.unishiasy.vehiclelog.ui.components.EntrySelectorSheet
 import org.unishiasy.vehiclelog.ui.components.JalaliDatePickerDialog
 import org.unishiasy.vehiclelog.ui.components.EntryTimePickerDialog
 import org.unishiasy.vehiclelog.ui.components.MainTab
-import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
+import org.unishiasy.vehiclelog.ui.components.numericVisualTransformation
 import org.unishiasy.vehiclelog.ui.components.TomanVisualTransformation
 import org.unishiasy.vehiclelog.ui.home.HomeScreen
 import org.unishiasy.vehiclelog.ui.home.HomeViewModel
 import org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold
 import org.unishiasy.vehiclelog.ui.reminders.RemindersScreen
 import org.unishiasy.vehiclelog.ui.reminders.RemindersViewModel
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.settings.AppearancePreferences
 import org.unishiasy.vehiclelog.ui.settings.BackupPreferences
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.settings.BackupSettingsScreen
 import org.unishiasy.vehiclelog.ui.settings.BackupSettingsViewModel
 import org.unishiasy.vehiclelog.ui.settings.CloudSettingsViewModel
@@ -533,20 +538,26 @@ private fun HistoryView(
                 Text(stringResource(R.string.dashboard_title))
             }
 
+            val language = LocalAppLanguage.current
+            val calendarSystem = LocalCalendarSystem.current
             var searchQuery by rememberSaveable(vehicle.id) { mutableStateOf("") }
             var selectedCategoryKey by rememberSaveable(vehicle.id) { mutableStateOf<String?>(null) }
             val filterState = HistoryFilterState(query = searchQuery, categoryKey = selectedCategoryKey)
             val categoryLabels = EntryCategory.entries.associate { it.key to stringResource(it.label) }
             val fallbackGroupLabel = stringResource(R.string.history_month_other)
-            val monthGroups = remember(state.entries, searchQuery, selectedCategoryKey, categoryLabels, fallbackGroupLabel) {
+            val monthGroups = remember(
+                state.entries, searchQuery, selectedCategoryKey, categoryLabels, fallbackGroupLabel, calendarSystem, language,
+            ) {
                 state.entries?.let { entries ->
-                    filterAndGroupHistory(entries, filterState, categoryLabels, fallbackGroupLabel)
+                    filterAndGroupHistory(
+                        entries, filterState, categoryLabels, fallbackGroupLabel, calendarSystem, language,
+                    )
                 }.orEmpty()
             }
-            val displayItems = remember(monthGroups) {
+            val displayItems = remember(monthGroups, language) {
                 monthGroups.flatMap { group ->
                     val summary = if (group.totalRials > BigInteger.ZERO) {
-                        Money.formatTomanTotal(group.totalRials)
+                        Money.formatTomanTotal(group.totalRials, language)
                     } else null
                     group.entries.mapIndexed { idx, entry ->
                         HistoryDisplayItem(
@@ -778,16 +789,18 @@ private fun HistoryView(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
     val category = EntryCategory.entries.firstOrNull { it.key == entry.category }
     val categoryLabel = stringResource((category ?: EntryCategory.Other).label)
-    val date = formatEntryDate(entry.occurredOn, entry.occurredAtMinute)
+    val date = formatEntryDate(entry.occurredOn, entry.occurredAtMinute, calendarSystem, language)
     val mileage = entry.linkedOdometerKm?.let {
-        stringResource(R.string.ledger_kilometers, "\u2066${it.toPersianGroupedDigits()}\u2069")
+        stringResource(R.string.ledger_kilometers, "\u2066${it.toLocaleGroupedDigits(language)}\u2069")
     } ?: if (category?.let { allowsUnpricedEntry(it.key) } == true) {
         stringResource(R.string.ledger_no_recorded_mileage)
     } else null
     val amount = entry.amountRials?.let {
-        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it))
+        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
     } ?: stringResource(R.string.ledger_unpriced)
 
     val iconRes = when (entry.category) {
@@ -870,9 +883,14 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
             // Fuel volume & unit rate breakdown
             if (entry.fuelVolumeMl != null) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                val liters = java.math.BigDecimal.valueOf(entry.fuelVolumeMl, 3).stripTrailingZeros().toPlainString()
-                    .replace('.', '٫').withPersianDigits()
-                val rate = Money.formatFuelUnitCost(entry.amountRials, entry.fuelVolumeMl)
+                val language = LocalAppLanguage.current
+                val plain = java.math.BigDecimal.valueOf(entry.fuelVolumeMl, 3).stripTrailingZeros().toPlainString()
+                val liters = if (language == AppLanguage.PERSIAN) {
+                    AppFormatters.formatDigits(plain.replace('.', '٫'), language)
+                } else {
+                    plain
+                }
+                val rate = Money.formatFuelUnitCost(entry.amountRials, entry.fuelVolumeMl, language)
                 val breakdownText = if (rate != null) {
                     stringResource(R.string.ledger_fuel_rate_breakdown, liters, rate)
                 } else {
@@ -975,12 +993,36 @@ private fun EntryFormScreen(
         )
     }
 
+    val screenIconRes = when (draft.category) {
+        EntryCategory.Fuel -> R.drawable.ic_fuel
+        EntryCategory.Insurance -> R.drawable.ic_bell
+        else -> R.drawable.ic_wallet
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             LedgerTopBar(
                 title = stringResource(screenTitleRes),
                 subtitleVehicle = vehicle,
+                leadingBrandIcon = {
+                    Surface(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .testTag("entryHeaderIcon"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(screenIconRes),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                },
                 actions = {
                     HeaderCloseButton(
                         onClose = requestExit,
@@ -1027,7 +1069,8 @@ private fun EntryForm(
 ) {
     val enabled = !state.saving
     val focusManager = LocalFocusManager.current
-    val amountVisualTransformation = remember { TomanVisualTransformation() }
+    val language = LocalAppLanguage.current
+    val amountVisualTransformation = remember(language) { TomanVisualTransformation(language) }
     var showDatePicker by rememberSaveable(draft.id) { mutableStateOf(false) }
     var showTimePicker by rememberSaveable(draft.id) { mutableStateOf(false) }
     val isFuel = draft.category == EntryCategory.Fuel
@@ -1038,6 +1081,19 @@ private fun EntryForm(
     var detailsExpanded by rememberSaveable(draft.id) { mutableStateOf(hasOptionalData || hasDetailsError) }
     LaunchedEffect(hasDetailsError) {
         if (hasDetailsError) detailsExpanded = true
+    }
+
+    val hasPolicyExtrasData = draft.policyNumber.isNotBlank() ||
+        draft.policyDiscountPercent.isNotBlank() ||
+        draft.policyCoverage.isNotBlank()
+    val hasPolicyExtrasError = state.fieldErrors.containsKey(EntryField.PolicyNumber) ||
+        state.fieldErrors.containsKey(EntryField.PolicyDiscount) ||
+        state.fieldErrors.containsKey(EntryField.PolicyCoverage)
+    var policyExtrasExpanded by rememberSaveable(draft.id) {
+        mutableStateOf(hasPolicyExtrasData || hasPolicyExtrasError)
+    }
+    LaunchedEffect(hasPolicyExtrasError) {
+        if (hasPolicyExtrasError) policyExtrasExpanded = true
     }
 
     val todayLocalDate = ledger.todayDate()
@@ -1075,6 +1131,14 @@ private fun EntryForm(
             draft.category, enabled, allowFuel = draft.editing, onSelect = ledger::changeCategory,
             error = state.fieldErrors[EntryField.Category],
         )
+        if (draft.category == EntryCategory.Repair || draft.category == EntryCategory.Parts) {
+            PartNameSection(
+                draft = draft,
+                category = draft.category,
+                state = state,
+                ledger = ledger,
+            )
+        }
     }
 
     if (isFuel) {
@@ -1121,7 +1185,6 @@ private fun EntryForm(
             draft.stationName, EntryField.StationName, R.string.ledger_optional_station_name, state, ledger,
             keyboard = KeyboardType.Text,
             placeholder = R.string.ledger_placeholder_station,
-            hint = R.string.ledger_station_name_hint,
             imeAction = ImeAction.Next,
         )
         if (draft.editing) {
@@ -1149,33 +1212,102 @@ private fun EntryForm(
                 imeAction = ImeAction.Next,
             )
             PolicyTypeChoices(draft, state, ledger)
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = VehicleLogShapes.medium,
+                border = BorderStroke(
+                    1.dp,
+                    if (hasPolicyExtrasError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                ),
+                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val extrasStateDesc = stringResource(
+                        if (policyExtrasExpanded) R.string.state_expanded else R.string.state_collapsed
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .semantics(mergeDescendants = true) {
+                                stateDescription = extrasStateDesc
+                            }
+                            .clickable(
+                                role = Role.Button,
+                                onClick = { policyExtrasExpanded = !policyExtrasExpanded },
+                            )
+                            .testTag("ledgerPolicyExtrasToggle"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ledger_policy_extras_title),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        val extrasChevronRotation by animateFloatAsState(
+                            targetValue = if (policyExtrasExpanded) 180f else 0f,
+                            animationSpec = tween(durationMillis = 200, easing = FarmoonEaseOut),
+                            label = "policyExtrasChevronRotation",
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_expand_more),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer { rotationZ = extrasChevronRotation }
+                                .clearAndSetSemantics { },
+                            tint = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+
+                    AnimatedVisibility(visible = policyExtrasExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            EntryTextField(
+                                draft.policyNumber, EntryField.PolicyNumber, R.string.ledger_policy_optional_number, state, ledger,
+                                keyboard = KeyboardType.Text,
+                                placeholder = R.string.ledger_placeholder_policy_number,
+                                imeAction = ImeAction.Next,
+                            )
+                            EntryTextField(
+                                draft.policyDiscountPercent, EntryField.PolicyDiscount, R.string.ledger_policy_optional_discount, state, ledger,
+                                keyboard = KeyboardType.Number,
+                                placeholder = R.string.ledger_placeholder_policy_discount,
+                                imeAction = ImeAction.Next,
+                            )
+                            EntryTextField(
+                                draft.policyCoverage, EntryField.PolicyCoverage, R.string.ledger_policy_optional_coverage, state, ledger,
+                                keyboard = KeyboardType.Decimal,
+                                placeholder = R.string.ledger_placeholder_policy_coverage,
+                                imeAction = ImeAction.Next,
+                                visualTransformation = amountVisualTransformation,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (!isPolicy && draft.category != EntryCategory.Wash && draft.category != EntryCategory.Other) {
+            EntryMileageFields(draft, state, ledger)
+        }
+        if (draft.category == EntryCategory.Wash) {
             EntryTextField(
-                draft.policyNumber, EntryField.PolicyNumber, R.string.ledger_policy_optional_number, state, ledger,
+                draft.stationName, EntryField.StationName, R.string.ledger_optional_carwash_name, state, ledger,
                 keyboard = KeyboardType.Text,
-                placeholder = R.string.ledger_placeholder_policy_number,
+                placeholder = R.string.ledger_placeholder_carwash,
                 imeAction = ImeAction.Next,
-            )
-            EntryTextField(
-                draft.policyDiscountPercent, EntryField.PolicyDiscount, R.string.ledger_policy_optional_discount, state, ledger,
-                keyboard = KeyboardType.Number,
-                placeholder = R.string.ledger_placeholder_policy_discount,
-                imeAction = ImeAction.Next,
-            )
-            EntryTextField(
-                draft.policyCoverage, EntryField.PolicyCoverage, R.string.ledger_policy_optional_coverage, state, ledger,
-                keyboard = KeyboardType.Decimal,
-                placeholder = R.string.ledger_placeholder_policy_coverage,
-                imeAction = ImeAction.Next,
-                visualTransformation = amountVisualTransformation,
             )
         }
-        EntryMileageFields(draft, state, ledger)
     }
 
+    val calendarSystem = LocalCalendarSystem.current
     // Gregorian Date warning if present
     draft.originalGregorianDate?.let { original ->
         Text(
-            stringResource(R.string.ledger_original_date, "\u2068${JalaliDates.formatGregorian(original).orEmpty()}\u2069"),
+            stringResource(
+                R.string.ledger_original_date,
+                "\u2068${AppCalendar.formatDate(original, calendarSystem, language).orEmpty()}\u2069",
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1199,7 +1331,7 @@ private fun EntryForm(
                 EntryPickerField(
                     label = R.string.ledger_date,
                     value = if (draft.date.isBlank()) stringResource(R.string.date_picker_open)
-                    else "\u2066${draft.date.normalizeInputDigits().withPersianDigits()}\u2069",
+                    else "\u2066${draft.date.withLocaleDigits(language)}\u2069",
                     icon = R.drawable.ic_calendar,
                     isError = dateError != null,
                     enabled = enabled,
@@ -1212,7 +1344,7 @@ private fun EntryForm(
                 EntryPickerField(
                     label = R.string.ledger_time,
                     value = if (draft.time.isBlank()) stringResource(R.string.ledger_time_optional)
-                    else "\u2066${draft.time.normalizeInputDigits().withPersianDigits()}\u2069",
+                    else "\u2066${draft.time.withLocaleDigits(language)}\u2069",
                     icon = R.drawable.ic_clock,
                     isError = timeError != null,
                     enabled = enabled,
@@ -1231,7 +1363,7 @@ private fun EntryForm(
             EntryPickerField(
                 label = R.string.ledger_policy_issue_date,
                 value = if (draft.date.isBlank()) stringResource(R.string.date_picker_open)
-                else "\u2066${draft.date.normalizeInputDigits().withPersianDigits()}\u2069",
+                else "\u2066${draft.date.withLocaleDigits(language)}\u2069",
                 icon = R.drawable.ic_calendar,
                 isError = dateError != null,
                 enabled = enabled,
@@ -1495,8 +1627,9 @@ private fun FuelPriceFields(
             ) {
                 for (price in rowPrices) {
                     val rials = price.rialsPerLiter
+                    val language = LocalAppLanguage.current
                     val label = if (rials == null) stringResource(R.string.ledger_fuel_custom_price)
-                    else stringResource(R.string.dashboard_toman, Money.formatTomanInput(rials))
+                    else stringResource(R.string.dashboard_toman, Money.formatTomanInput(rials, language))
                     LedgerFilterChip(
                         selected = draft.fuelPrice == price,
                         onClick = { ledger.selectFuelPrice(price) },
@@ -1558,10 +1691,11 @@ private fun FuelPriceFields(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            val language = LocalAppLanguage.current
             Text(
                 stringResource(
                     R.string.ledger_fuel_calculated_total,
-                    total?.let { stringResource(R.string.dashboard_toman, Money.formatTomanInput(it)) } ?: "—",
+                    total?.let { stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language)) } ?: "—",
                 ),
                 modifier = Modifier.testTag("fuelCalculatedTotal"),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -1574,7 +1708,7 @@ private fun FuelPriceFields(
                 Text(
                     text = stringResource(
                         R.string.ledger_fuel_override_preview,
-                        stringResource(R.string.dashboard_toman, Money.formatTomanInput(manualAmountRials)),
+                        stringResource(R.string.dashboard_toman, Money.formatTomanInput(manualAmountRials, language)),
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1632,8 +1766,10 @@ private fun PolicyExpiryFields(
     state: LedgerUiState,
     ledger: LedgerViewModel,
 ) {
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
     val enabled = !state.saving
-    val autoExpiry = draft.policyExpiry.ifBlank { autoPolicyExpiryJalali(draft.date) }
+    val autoExpiry = draft.policyExpiry.ifBlank { autoPolicyExpiry(draft.date, calendarSystem, language) }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("policyExpiryPreview"),
         shape = VehicleLogShapes.medium,
@@ -1654,7 +1790,7 @@ private fun PolicyExpiryFields(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = if (autoExpiry.isBlank()) "—" else "\u2066${autoExpiry.withPersianDigits()}\u2069",
+                text = if (autoExpiry.isBlank()) "—" else "\u2066${autoExpiry.withLocaleDigits(language)}\u2069",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -1675,8 +1811,10 @@ private fun PolicyExpiryFields(
 
 @Composable
 private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: LedgerViewModel) {
+    val language = LocalAppLanguage.current
+    val calendarSystem = LocalCalendarSystem.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val latest = state.latestMileage?.toString()?.withPersianDigits()
+        val latest = state.latestMileage?.let { AppFormatters.formatDigits(it, language) }
         Text(
             if (latest == null) stringResource(R.string.ledger_mileage_reference_empty)
             else stringResource(R.string.ledger_mileage_reference, "\u2066$latest\u2069"),
@@ -1685,7 +1823,11 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
         )
 
         val parsedKm = draft.parsedValidKilometers()
-        val occurredOnGregorian = if (draft.date.isBlank()) draft.originalGregorianDate else JalaliDates.parseJalali(draft.date)
+        val occurredOnGregorian = if (draft.date.isBlank()) {
+            draft.originalGregorianDate
+        } else {
+            AppCalendar.parseDateInput(draft.date, calendarSystem)
+        }
         val liveConflict = if (!draft.omitMileage && parsedKm != null && occurredOnGregorian != null) {
             findOdometerConflict(
                 readings = state.allReadings,
@@ -1699,15 +1841,15 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
         val liveConflictMessage = when (liveConflict) {
             is OdometerConflictDetail.LowerThanEarlier -> stringResource(
                 R.string.ledger_mileage_lower_than_earlier,
-                "\u2066${liveConflict.earlierKm.toString().withPersianDigits()}\u2069",
-                JalaliDates.formatGregorian(liveConflict.earlierDateGregorian)
-                    ?: liveConflict.earlierDateGregorian.withPersianDigits(),
+                "\u2066${AppFormatters.formatDigits(liveConflict.earlierKm, language)}\u2069",
+                AppCalendar.formatDate(liveConflict.earlierDateGregorian, calendarSystem, language)
+                    ?: liveConflict.earlierDateGregorian.withLocaleDigits(language),
             )
             is OdometerConflictDetail.HigherThanLater -> stringResource(
                 R.string.ledger_mileage_higher_than_later,
-                "\u2066${liveConflict.laterKm.toString().withPersianDigits()}\u2069",
-                JalaliDates.formatGregorian(liveConflict.laterDateGregorian)
-                    ?: liveConflict.laterDateGregorian.withPersianDigits(),
+                "\u2066${AppFormatters.formatDigits(liveConflict.laterKm, language)}\u2069",
+                AppCalendar.formatDate(liveConflict.laterDateGregorian, calendarSystem, language)
+                    ?: liveConflict.laterDateGregorian.withLocaleDigits(language),
             )
             null -> null
         }
@@ -1732,6 +1874,66 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
                 shape = VehicleLogShapes.small,
             ) {
                 Text(stringResource(if (draft.omitMileage) R.string.ledger_restore_mileage else R.string.ledger_remove_mileage))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PartNameSection(
+    draft: EntryDraft,
+    category: EntryCategory,
+    state: LedgerUiState,
+    ledger: LedgerViewModel,
+) {
+    val enabled = !state.saving
+    val labelRes = if (category == EntryCategory.Repair) {
+        R.string.ledger_part_name_repair
+    } else {
+        R.string.ledger_part_name_parts
+    }
+    val placeholderRes = if (category == EntryCategory.Repair) {
+        R.string.ledger_placeholder_part_repair
+    } else {
+        R.string.ledger_placeholder_part_parts
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("ledgerPartSection"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        EntryTextField(
+            value = draft.partName,
+            field = EntryField.PartName,
+            label = labelRes,
+            state = state,
+            ledger = ledger,
+            keyboard = KeyboardType.Text,
+            placeholder = placeholderRes,
+            imeAction = ImeAction.Next,
+        )
+        Text(
+            text = stringResource(R.string.ledger_part_presets_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val language = LocalAppLanguage.current
+            for (part in commonCarPartsFor(language)) {
+                val isSelected = draft.partName.trim() == part
+                LedgerFilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        ledger.changeField(EntryField.PartName, if (isSelected) "" else part)
+                    },
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = 44.dp).testTag("partPreset:$part"),
+                    label = { Text(part) },
+                )
             }
         }
     }
@@ -1803,20 +2005,24 @@ private fun ServiceReminderSection(
 
             AnimatedVisibility(visible = draft.createServiceReminder) {
                 val effectiveThreshold = draft.effectiveServiceReminderThreshold()
-                val titleText = stringResource(
-                    when (category) {
-                        EntryCategory.OilChange -> R.string.entry_service_reminder_title_oil_change
-                        EntryCategory.Repair -> R.string.entry_service_reminder_title_repair
-                        EntryCategory.Parts -> R.string.entry_service_reminder_title_parts
-                        EntryCategory.Wash -> R.string.entry_service_reminder_title_wash
-                        EntryCategory.Other -> R.string.entry_service_reminder_title_other
-                        else -> R.string.entry_service_reminder_toggle_title
-                    },
-                )
+                val reminderPart = draft.serviceReminderPartName.trim().ifEmpty { draft.partName.trim() }
+                val titleText = category.defaultServiceReminderTitle(reminderPart, LocalAppLanguage.current)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (category == EntryCategory.Repair || category == EntryCategory.Parts) {
+                        EntryTextField(
+                            value = draft.serviceReminderPartName,
+                            field = EntryField.ServiceReminderPart,
+                            label = R.string.entry_service_reminder_part_label,
+                            state = state,
+                            ledger = ledger,
+                            keyboard = KeyboardType.Text,
+                            placeholder = R.string.entry_service_reminder_part_placeholder,
+                            imeAction = ImeAction.Next,
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.entry_service_reminder_criterion_label),
                         style = MaterialTheme.typography.labelMedium,
@@ -1861,10 +2067,11 @@ private fun ServiceReminderSection(
                                     enabled = enabled,
                                     modifier = Modifier.heightIn(min = 48.dp).testTag("serviceReminderIntervalKm:$km"),
                                     label = {
+                                        val language = LocalAppLanguage.current
                                         Text(
                                             stringResource(
                                                 R.string.entry_service_reminder_km_option,
-                                                "\u2066${km.toPersianGroupedDigits()}\u2069",
+                                                "\u2066${km.toLocaleGroupedDigits(language)}\u2069",
                                             ),
                                         )
                                     },
@@ -1878,10 +2085,11 @@ private fun ServiceReminderSection(
                                     enabled = enabled,
                                     modifier = Modifier.heightIn(min = 48.dp).testTag("serviceReminderIntervalMonths:$months"),
                                     label = {
+                                        val language = LocalAppLanguage.current
                                         Text(
                                             stringResource(
                                                 R.string.entry_service_reminder_months_option,
-                                                "\u2066${months.toString().withPersianDigits()}\u2069",
+                                                "\u2066${AppFormatters.formatDigits(months, language)}\u2069",
                                             ),
                                         )
                                     },
@@ -1890,6 +2098,8 @@ private fun ServiceReminderSection(
                         }
                     }
 
+                    val language = LocalAppLanguage.current
+                    val calendarSystem = LocalCalendarSystem.current
                     if (effectiveThreshold == ReminderThreshold.Mileage) {
                         val baseKm = draft.parsedValidKilometers() ?: state.latestMileage
                         if (baseKm != null) {
@@ -1898,7 +2108,7 @@ private fun ServiceReminderSection(
                                 text = stringResource(
                                     R.string.entry_service_reminder_preview_km,
                                     titleText,
-                                    "\u2066${targetKm.toPersianGroupedDigits()}\u2069",
+                                    "\u2066${targetKm.toLocaleGroupedDigits(language)}\u2069",
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1908,13 +2118,14 @@ private fun ServiceReminderSection(
                         val baseGregorian = if (draft.date.isBlank()) {
                             draft.originalGregorianDate
                         } else {
-                            JalaliDates.parseJalali(draft.date)
+                            AppCalendar.parseDateInput(draft.date, calendarSystem)
                         }
                         val dueGregorian = baseGregorian?.let {
-                            computeNextServiceDate(it, draft.serviceReminderIntervalMonths)
+                            computeNextServiceDate(it, draft.serviceReminderIntervalMonths, calendarSystem)
                         }
                         val dueDisplay = dueGregorian?.let {
-                            JalaliDates.formatGregorian(it) ?: "\u2066${it.withPersianDigits()}\u2069"
+                            AppCalendar.formatDate(it, calendarSystem, language)
+                                ?: "\u2066${it.withLocaleDigits(language)}\u2069"
                         }
                         if (dueDisplay != null) {
                             Text(
@@ -1959,7 +2170,7 @@ private fun EntryTextField(
     visualTransformation: VisualTransformation = if (keyboard == KeyboardType.Text) {
         VisualTransformation.None
     } else {
-        PersianNumericTransformation
+        numericVisualTransformation(LocalAppLanguage.current)
     },
 ) {
     val errorRes = state.fieldErrors[field]

@@ -56,13 +56,16 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.PersianDigits
-import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
-import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
+import org.unishiasy.vehiclelog.ui.components.numericVisualTransformation
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 
-private val tripFuelRatePresets = listOf(1_500L, 3_000L, 10_000L)
+private val tripFuelRatePresets = listOf(1_500L, 5_000L, 10_000L)
 
 enum class TripCalculatorMode {
     TRIP_COST,
@@ -317,9 +320,10 @@ fun TripCalculatorScreen(
     onFuelUsedChange: (String) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
+    val numericTransformation = remember(language) { numericVisualTransformation(language) }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
+    Column(
             modifier = modifier
                 .fillMaxSize()
                 .background(colors.background)
@@ -472,7 +476,7 @@ fun TripCalculatorScreen(
                                 { Text(stringResource(R.string.trip_distance_invalid)) }
                             } else null,
                             singleLine = true,
-                            visualTransformation = PersianNumericTransformation,
+                            visualTransformation = numericTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             colors = outlinedFieldColors(),
                             shape = RoundedCornerShape(12.dp),
@@ -503,7 +507,7 @@ fun TripCalculatorScreen(
                                 { Text(stringResource(R.string.trip_budget_invalid)) }
                             } else null,
                             singleLine = true,
-                            visualTransformation = PersianNumericTransformation,
+                            visualTransformation = numericTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = outlinedFieldColors(),
                             shape = RoundedCornerShape(12.dp),
@@ -535,7 +539,7 @@ fun TripCalculatorScreen(
                                 { Text(stringResource(R.string.trip_fuel_used_invalid)) }
                             } else null,
                             singleLine = true,
-                            visualTransformation = PersianNumericTransformation,
+                            visualTransformation = numericTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             colors = outlinedFieldColors(),
                             shape = RoundedCornerShape(12.dp),
@@ -564,7 +568,7 @@ fun TripCalculatorScreen(
                                 { Text(stringResource(R.string.trip_consumption_invalid)) }
                             } else null,
                             singleLine = true,
-                            visualTransformation = PersianNumericTransformation,
+                            visualTransformation = numericTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             colors = outlinedFieldColors(),
                             shape = RoundedCornerShape(12.dp),
@@ -597,7 +601,7 @@ fun TripCalculatorScreen(
                                 { Text(stringResource(R.string.trip_rate_invalid)) }
                             } else null,
                             singleLine = true,
-                            visualTransformation = PersianNumericTransformation,
+                            visualTransformation = numericTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = outlinedFieldColors(),
                             shape = RoundedCornerShape(12.dp),
@@ -619,7 +623,7 @@ fun TripCalculatorScreen(
                                     LedgerFilterChip(
                                         selected = currentRate == rate.toDouble(),
                                         onClick = { onRateChange(rate.toString()) },
-                                        label = { Text(rate.toPersianGroupedDigits()) },
+                                        label = { Text(rate.toLocaleGroupedDigits(language)) },
                                         modifier = Modifier
                                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                             .testTag("ratePreset:$rate"),
@@ -660,7 +664,6 @@ fun TripCalculatorScreen(
                 )
             }
         }
-    }
 }
 
 @Composable
@@ -669,6 +672,8 @@ private fun TripResultCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
+    val numericTransformation = remember(language) { numericVisualTransformation(language) }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -695,6 +700,8 @@ private fun TripResultCard(
 @Composable
 private fun TripCostResults(state: TripCalculatorState) {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
+    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     val totalFuelLiters = state.totalFuelLiters
     val totalCostToman = state.totalCostToman
 
@@ -708,7 +715,7 @@ private fun TripCostResults(state: TripCalculatorState) {
 
         val (costText, costColor, costStyle) = when {
             totalCostToman != null -> Triple(
-                "${totalCostToman.toPersianGroupedDigits()} ${stringResource(R.string.trip_unit_toman)}",
+                "${totalCostToman.toLocaleGroupedDigits(LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_toman)}",
                 colors.onSurface,
                 MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             )
@@ -748,6 +755,8 @@ private fun TripCostResults(state: TripCalculatorState) {
 @Composable
 private fun ReachableDistanceResults(state: TripCalculatorState) {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
+    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     val distanceKm = state.reachableDistanceKm
     val isBudgetSource = state.distanceSource == ReachableDistanceSource.BUDGET
 
@@ -761,7 +770,7 @@ private fun ReachableDistanceResults(state: TripCalculatorState) {
 
         val (distanceText, distanceColor, distanceStyle) = when {
             distanceKm != null -> Triple(
-                "${formatGroupedDecimal(distanceKm)} ${stringResource(R.string.trip_unit_km)}",
+                "${formatGroupedDecimal(distanceKm, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_km)}",
                 colors.onSurface,
                 MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             )
@@ -809,8 +818,9 @@ private fun ReachableDistanceResults(state: TripCalculatorState) {
     val affordableLiters = state.affordableFuelLitersFromBudget
     if (isBudgetSource && affordableLiters != null) {
         HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
+        val language = LocalAppLanguage.current
         Text(
-            text = stringResource(R.string.trip_reachable_liters_summary, formatGroupedDecimal(affordableLiters)),
+            text = stringResource(R.string.trip_reachable_liters_summary, formatGroupedDecimal(affordableLiters, language)),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
         )
@@ -821,6 +831,8 @@ private fun ReachableDistanceResults(state: TripCalculatorState) {
 @Composable
 private fun FuelConsumptionResults(state: TripCalculatorState) {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
+    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     val calculatedConsumption = state.calculatedConsumptionL100Km
     val costPerKm = state.costPerKmToman
 
@@ -834,7 +846,7 @@ private fun FuelConsumptionResults(state: TripCalculatorState) {
 
         val (consText, consColor, consStyle) = when {
             calculatedConsumption != null -> Triple(
-                "${formatGroupedDecimal(calculatedConsumption)} ${stringResource(R.string.trip_unit_l_per_100km)}",
+                "${formatGroupedDecimal(calculatedConsumption, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_l_per_100km)}",
                 colors.onSurface,
                 MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             )
@@ -880,7 +892,7 @@ private fun FuelConsumptionResults(state: TripCalculatorState) {
 
         val (costPerKmText, costPerKmColor, costPerKmStyle) = when {
             costPerKm != null -> Triple(
-                "${formatGroupedDecimal(costPerKm)} ${stringResource(R.string.trip_unit_toman_per_km)}",
+                "${formatGroupedDecimal(costPerKm, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_toman_per_km)}",
                 colors.onSurface,
                 MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
@@ -908,6 +920,8 @@ private fun FuelConsumptionResults(state: TripCalculatorState) {
 @Composable
 private fun RequiredFuelResults(state: TripCalculatorState) {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
+    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     val totalFuelLiters = state.totalFuelLiters
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -940,6 +954,8 @@ private fun RequiredFuelRow(
     totalFuelLiters: Double?,
 ) {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
+    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -975,9 +991,11 @@ private fun fuelDisplayTriple(
     primary: Boolean,
 ): Triple<String, androidx.compose.ui.graphics.Color, androidx.compose.ui.text.TextStyle> {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
+    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     return when {
         totalFuelLiters != null -> Triple(
-            "${formatGroupedDecimal(totalFuelLiters)} ${stringResource(R.string.trip_unit_liter)}",
+            "${formatGroupedDecimal(totalFuelLiters, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_liter)}",
             colors.onSurface,
             if (primary) {
                 MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
@@ -1011,7 +1029,7 @@ internal fun formatInitialConsumptionInput(initialConsumption: Double?): String 
     return if ((formatted.toDoubleOrNull() ?: 0.0) > 0.0) formatted else ""
 }
 
-private fun formatGroupedDecimal(value: Double): String {
+private fun formatGroupedDecimal(value: Double, language: AppLanguage = AppLanguage.PERSIAN): String {
     if (!value.isFinite()) return ""
     val scaledOne = BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP)
     val scaled = if (scaledOne.compareTo(BigDecimal.ZERO) == 0 && value > 0.0) {
@@ -1023,11 +1041,13 @@ private fun formatGroupedDecimal(value: Double): String {
     val dotIndex = plain.indexOf('.')
     val intPart = if (dotIndex >= 0) plain.substring(0, dotIndex) else plain
     val fracPart = if (dotIndex >= 0) plain.substring(dotIndex + 1) else ""
-    val groupedInt = intPart.reversed().chunked(3).joinToString("٬").reversed().withPersianDigits()
+    val groupSep = if (language == AppLanguage.PERSIAN) "٬" else ","
+    val decimalSep = if (language == AppLanguage.PERSIAN) "٫" else "."
+    val groupedInt = intPart.reversed().chunked(3).joinToString(groupSep).reversed().withLocaleDigits(language)
     return if (fracPart.isEmpty()) {
         groupedInt
     } else {
-        "$groupedInt٫${fracPart.withPersianDigits()}"
+        "$groupedInt$decimalSep${fracPart.withLocaleDigits(language)}"
     }
 }
 

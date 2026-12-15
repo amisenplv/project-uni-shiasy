@@ -8,6 +8,8 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 enum class StatisticsTimeframe {
     ALL_TIME,
@@ -178,6 +180,8 @@ object VehicleStatisticsCalculator {
         readings: List<OdometerReadingEntity>,
         today: LocalDate,
         targetVehicleId: String? = null,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+        appLanguage: AppLanguage = AppLanguage.PERSIAN,
     ): VehicleStatistics {
         val vehicleEntries = if (targetVehicleId == null) {
             entries
@@ -185,19 +189,23 @@ object VehicleStatisticsCalculator {
             entries.filter { it.vehicleId == targetVehicleId }
         }
 
-        val todayMonth = JalaliDates.monthOf(today)
-        val previousJalaliMonth = todayMonth?.let(JalaliDates::previousMonth)
-        val thisMonthRange = todayMonth?.let(JalaliDates::monthRange)
-        val previousMonthRange = previousJalaliMonth?.let(JalaliDates::monthRange)
-        val currentYearRange = JalaliDates.currentYearRange(today)
-        val previousYearRange = JalaliDates.previousYearRange(today)
-        val lastSixMonthsRange = JalaliDates.lastSixMonthsRange(today)
+        val todayMonth = AppCalendar.monthOf(today, calendarSystem)?.toJalaliMonth()
+        val previousCalMonth = todayMonth?.let {
+            AppCalendar.addMonths(CalendarMonth(it.year, it.month), -1, calendarSystem)
+        }
+        val thisMonthRange = todayMonth?.let {
+            AppCalendar.monthRange(CalendarMonth(it.year, it.month), calendarSystem)
+        }
+        val previousMonthRange = previousCalMonth?.let { AppCalendar.monthRange(it, calendarSystem) }
+        val currentYearRange = AppCalendar.currentYearRange(today, calendarSystem)
+        val previousYearRange = AppCalendar.previousYearRange(today, calendarSystem)
+        val lastSixMonthsRange = AppCalendar.lastSixMonthsRange(today, calendarSystem)
 
         var unassignedEntryCount = 0
         val assignedEntries = ArrayList<ParsedEntry>(vehicleEntries.size)
         for (entry in vehicleEntries) {
             val date = JalaliDates.parseGregorian(entry.occurredOn)
-            val month = date?.let(JalaliDates::monthOf)
+            val month = date?.let { AppCalendar.monthOf(it, calendarSystem)?.toJalaliMonth() }
             if (date == null || month == null) {
                 unassignedEntryCount++
                 continue
@@ -220,7 +228,7 @@ object VehicleStatisticsCalculator {
         val rawDatedIntervals = fuelReport.datedIntervals
         val assignedIntervals = rawDatedIntervals.mapNotNull { dated ->
             val date = JalaliDates.parseGregorian(dated.occurredOn) ?: return@mapNotNull null
-            JalaliDates.monthOf(date) ?: return@mapNotNull null
+            AppCalendar.monthOf(date, calendarSystem) ?: return@mapNotNull null
             ParsedInterval(dated, date)
         }.sortedWith(
             compareBy<ParsedInterval> { it.date }
@@ -233,7 +241,7 @@ object VehicleStatisticsCalculator {
             computeDistanceWeightedAverage(assignedIntervals, 0, assignedIntervals.size)
         }
 
-        val parsedReadingsByVehicle = parseAndGroupReadings(readings, targetVehicleId)
+        val parsedReadingsByVehicle = parseAndGroupReadings(readings, targetVehicleId, calendarSystem)
 
         // Monthly grouping & totals
         val monthAccumulators = mutableMapOf<JalaliMonth, MonthAccumulator>()
@@ -332,7 +340,10 @@ object VehicleStatisticsCalculator {
             )
         }
         val preparedMonths = monthBreakdowns.values.mapNotNull { breakdown ->
-            val range = JalaliDates.monthRange(breakdown.month) ?: return@mapNotNull null
+            val range = AppCalendar.monthRange(
+                CalendarMonth(breakdown.month.year, breakdown.month.month),
+                calendarSystem,
+            ) ?: return@mapNotNull null
             PreparedMonth(breakdown = breakdown, range = range)
         }
 
@@ -370,7 +381,7 @@ object VehicleStatisticsCalculator {
         val currentMonthBreakdown = todayMonth?.let { month ->
             monthBreakdowns[month] ?: emptyMonthCostBreakdown(month)
         }
-        val previousMonthBreakdown = previousJalaliMonth?.let { month ->
+        val previousMonthBreakdown = previousCalMonth?.toJalaliMonth()?.let { month ->
             monthBreakdowns[month] ?: emptyMonthCostBreakdown(month)
         }
         val comparisonDeltaRials = if (currentMonthBreakdown != null && previousMonthBreakdown != null) {
@@ -481,8 +492,8 @@ object VehicleStatisticsCalculator {
             allConsumptionPoints.add(
                 ConsumptionChartPoint(
                     occurredOn = dated.occurredOn,
-                    jalaliLabel = JalaliDates.formatGregorian(dated.occurredOn)
-                        ?: dated.occurredOn.withPersianDigits(),
+                    jalaliLabel = AppCalendar.formatDate(dated.occurredOn, calendarSystem, appLanguage)
+                        ?: dated.occurredOn.withLocaleDigits(appLanguage),
                     consumptionL100Km = dated.interval.consumptionL100Km,
                     distanceKm = dated.interval.distanceKm,
                     fuelLiters = dated.interval.fuelLiters,
@@ -496,7 +507,11 @@ object VehicleStatisticsCalculator {
             allMonthlySpendingBars.add(
                 MonthlySpendingBar(
                     month = breakdown.month,
-                    monthLabel = JalaliDates.formatMonth(breakdown.month),
+                    monthLabel = AppCalendar.formatMonth(
+                        CalendarMonth(breakdown.month.year, breakdown.month.month),
+                        calendarSystem,
+                        appLanguage,
+                    ),
                     fuelRials = breakdown.fuelRials,
                     otherRials = breakdown.otherRials,
                 ),
@@ -512,8 +527,8 @@ object VehicleStatisticsCalculator {
             allFuelPricePoints.add(
                 FuelPricePoint(
                     occurredOn = item.entry.occurredOn,
-                    jalaliLabel = JalaliDates.formatGregorian(item.entry.occurredOn)
-                        ?: item.entry.occurredOn.withPersianDigits(),
+                    jalaliLabel = AppCalendar.formatDate(item.entry.occurredOn, calendarSystem, appLanguage)
+                        ?: item.entry.occurredOn.withLocaleDigits(appLanguage),
                     unitPriceRialsPerLiter = price,
                 ),
             )
@@ -604,13 +619,14 @@ object VehicleStatisticsCalculator {
     private fun parseAndGroupReadings(
         readings: List<OdometerReadingEntity>,
         targetVehicleId: String?,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
     ): Map<String, List<ParsedReading>> {
         val grouped = mutableMapOf<String, MutableList<ParsedReading>>()
         for (reading in readings) {
             if (targetVehicleId != null && reading.vehicleId != targetVehicleId) continue
             if (reading.kilometers < 0L) continue
             val date = JalaliDates.parseGregorian(reading.occurredOn) ?: continue
-            val month = JalaliDates.monthOf(date) ?: continue
+            val month = AppCalendar.monthOf(date, calendarSystem)?.toJalaliMonth() ?: continue
             grouped.getOrPut(reading.vehicleId) { mutableListOf() }
                 .add(ParsedReading(reading, date, month))
         }

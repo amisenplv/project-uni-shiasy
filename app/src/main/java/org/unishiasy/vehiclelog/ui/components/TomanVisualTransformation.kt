@@ -6,17 +6,26 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
 import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 
-internal val PersianNumericTransformation = VisualTransformation { text ->
+internal fun numericVisualTransformation(language: AppLanguage): VisualTransformation = VisualTransformation { text ->
+    val display = when (language) {
+        AppLanguage.PERSIAN -> text.text.normalizeInputDigits().withPersianDigits().replace('.', '٫')
+        AppLanguage.ENGLISH -> text.text.normalizeInputDigits().replace('٫', '.')
+    }
     TransformedText(
-        AnnotatedString(text.text.normalizeInputDigits().withPersianDigits().replace('.', '٫')),
+        AnnotatedString(display),
         OffsetMapping.Identity,
     )
 }
 
-internal class TomanVisualTransformation : VisualTransformation {
+internal val PersianNumericTransformation = numericVisualTransformation(AppLanguage.PERSIAN)
+
+internal class TomanVisualTransformation(
+    private val language: AppLanguage = AppLanguage.PERSIAN,
+) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
-        val result = formatTomanLiveDisplay(text.text)
+        val result = formatTomanLiveDisplay(text.text, language)
         return TransformedText(
             text = AnnotatedString(result.display),
             offsetMapping = ArrayOffsetMapping(result.origToTrans, result.transToOrig),
@@ -30,7 +39,10 @@ internal data class TomanTransformed(
     val transToOrig: IntArray,
 )
 
-internal fun formatTomanLiveDisplay(raw: String): TomanTransformed {
+internal fun formatTomanLiveDisplay(
+    raw: String,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): TomanTransformed {
     if (raw.isEmpty()) {
         return TomanTransformed(
             display = "",
@@ -39,12 +51,24 @@ internal fun formatTomanLiveDisplay(raw: String): TomanTransformed {
         )
     }
 
+    val decimalChar = if (language == AppLanguage.PERSIAN) '٫' else '.'
+    val groupChar = if (language == AppLanguage.PERSIAN) '٬' else ','
+
     val normalizedChars = CharArray(raw.length) { idx ->
-        when (val ch = raw[idx]) {
-            in '0'..'9' -> ('۰'.code + (ch.code - '0'.code)).toChar()
-            in '\u0660'..'\u0669' -> ('۰'.code + (ch.code - '\u0660'.code)).toChar()
-            '.' -> '٫'
-            else -> ch
+        val ch = raw[idx]
+        when (language) {
+            AppLanguage.PERSIAN -> when (ch) {
+                in '0'..'9' -> ('۰'.code + (ch.code - '0'.code)).toChar()
+                in '\u0660'..'\u0669' -> ('۰'.code + (ch.code - '\u0660'.code)).toChar()
+                '.' -> '٫'
+                else -> ch
+            }
+            AppLanguage.ENGLISH -> when (ch) {
+                in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+                in '\u0660'..'\u0669' -> ('0'.code + (ch.code - '\u0660'.code)).toChar()
+                '٫' -> '.'
+                else -> ch
+            }
         }
     }
     val normalized = String(normalizedChars)
@@ -56,7 +80,7 @@ internal fun formatTomanLiveDisplay(raw: String): TomanTransformed {
         return TomanTransformed(display = normalized, origToTrans = identity, transToOrig = identity)
     }
 
-    val decimalIdx = normalized.indexOf('٫')
+    val decimalIdx = normalized.indexOf(decimalChar)
     val intEnd = if (decimalIdx >= 0) decimalIdx else normalized.length
     val separatorCount = if (intEnd > 3) (intEnd - 1) / 3 else 0
     if (separatorCount == 0) {
@@ -72,7 +96,7 @@ internal fun formatTomanLiveDisplay(raw: String): TomanTransformed {
     for (i in 0 until intEnd) {
         if (i > 0 && (intEnd - i) % 3 == 0) {
             transToOrig[sb.length] = i
-            sb.append('٬')
+            sb.append(groupChar)
         }
         origToTrans[i] = sb.length
         transToOrig[sb.length] = i

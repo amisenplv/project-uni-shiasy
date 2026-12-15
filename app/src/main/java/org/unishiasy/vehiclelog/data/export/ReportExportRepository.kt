@@ -21,7 +21,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.unishiasy.vehiclelog.data.LedgerRepository
 import org.unishiasy.vehiclelog.data.VehicleRepository
+import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.AppearancePreferences
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal class ReportExportRepository(
     private val context: Context,
@@ -30,6 +34,8 @@ internal class ReportExportRepository(
     private val clock: Clock = Clock.systemUTC(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val languageProvider: () -> AppLanguage = { AppearancePreferences.readLanguage(context) },
+    private val calendarProvider: () -> CalendarSystem = { AppearancePreferences.readCalendarSystem(context) },
 ) {
     private val pdfRenderer by lazy { VehiclePdfReportRenderer(context) }
 
@@ -46,6 +52,7 @@ internal class ReportExportRepository(
                 readings = readings,
                 today = today,
                 targetVehicleId = vehicleId,
+                calendarSystem = calendarProvider(),
             )
         }
     }
@@ -70,7 +77,9 @@ internal class ReportExportRepository(
             ReportExportType.SELLER_MAINTENANCE_PDF ->
                 "farmoon-seller-$safeVehicle-$stamp-$safeSuffix.pdf"
             ReportExportType.ANNUAL_JALALI_SUMMARY_PDF -> {
-                val year = jalaliYear ?: JalaliDates.monthOf(JalaliDates.captureDefaultDate(clock))?.year ?: 1405
+                val cal = calendarProvider()
+                val year = jalaliYear ?: AppCalendar.monthOf(JalaliDates.captureDefaultDate(clock), cal)?.year
+                    ?: if (cal == CalendarSystem.JALALI) 1405 else JalaliDates.captureDefaultDate(clock).year
                 "farmoon-annual-$year-$safeVehicle-$stamp-$safeSuffix.pdf"
             }
             ReportExportType.FULL_LEDGER_CSV ->
@@ -109,8 +118,10 @@ internal class ReportExportRepository(
 
             val (report, pages) = withContext(computeDispatcher) {
                 val today = JalaliDates.captureDefaultDate(clock)
-                val built = VehicleReportBuilder.buildSellerHistoryReport(vehicle, entries, readings, today)
-                built to pdfRenderer.buildSellerPages(built)
+                val lang = languageProvider()
+                val cal = calendarProvider()
+                val built = VehicleReportBuilder.buildSellerHistoryReport(vehicle, entries, readings, today, cal, lang)
+                built to pdfRenderer.buildSellerPages(built, lang)
             }
             currentCoroutineContext().ensureActive()
 
@@ -141,8 +152,10 @@ internal class ReportExportRepository(
 
             val (report, pages) = withContext(computeDispatcher) {
                 val today = JalaliDates.captureDefaultDate(clock)
-                val built = VehicleReportBuilder.buildAnnualJalaliSummaryReport(vehicle, jalaliYear, entries, readings, today)
-                built to pdfRenderer.buildAnnualPages(built)
+                val lang = languageProvider()
+                val cal = calendarProvider()
+                val built = VehicleReportBuilder.buildAnnualJalaliSummaryReport(vehicle, jalaliYear, entries, readings, today, cal, lang)
+                built to pdfRenderer.buildAnnualPages(built, lang)
             }
             currentCoroutineContext().ensureActive()
 
@@ -177,7 +190,7 @@ internal class ReportExportRepository(
             withContext(ioDispatcher) {
                 val out = openOutput() ?: return@withContext ExportOutcome.FileUnavailable
                 val count = out.use { stream ->
-                    VehicleCsvExporter.writeCsv(vehicle, filtered, stream)
+                    VehicleCsvExporter.writeCsv(vehicle, filtered, stream, languageProvider(), calendarProvider())
                 }
                 ExportOutcome.Success(ReportExportType.FULL_LEDGER_CSV, count)
             }

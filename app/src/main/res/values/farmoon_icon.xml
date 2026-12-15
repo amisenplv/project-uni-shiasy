@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="farmoon_icon_background">@color/farmoon_startup_background</color>
+    <color name="farmoon_icon_background">#59DDB0</color>
 </resources>

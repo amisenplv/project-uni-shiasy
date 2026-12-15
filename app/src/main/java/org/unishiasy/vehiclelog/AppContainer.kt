@@ -53,6 +53,7 @@ class AppContainer(context: Context) {
             database,
             mutatePolicyReminder = { id, mutate -> reminderNotifications.updateAndResetDelivery(id, mutate) },
             onPolicyReminderChanged = ::reconcileReminderSchedule,
+            appLanguage = { appearancePreferences.appLanguage.value },
         )
     }
     val reminderRepository: ReminderRepository by lazy {

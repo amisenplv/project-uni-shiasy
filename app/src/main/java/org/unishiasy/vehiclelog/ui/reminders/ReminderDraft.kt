@@ -6,9 +6,11 @@ import java.time.ZoneId
 import java.util.UUID
 import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
-import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal enum class ReminderThreshold { Date, Mileage }
 
@@ -20,16 +22,20 @@ internal data class ReminderDraft(
     val date: String = "",
     val mileage: String = "",
 ) {
-    fun input(): ReminderInput? {
+    fun input(calendar: CalendarSystem = CalendarSystem.JALALI): ReminderInput? {
         if (title.isBlank()) return null
         return when (threshold) {
-            ReminderThreshold.Date -> JalaliDates.parseJalali(date)?.let { ReminderInput(title, dueOn = it) }
+            ReminderThreshold.Date -> AppCalendar.parseDateInput(date, calendar)?.let { ReminderInput(title, dueOn = it) }
             ReminderThreshold.Mileage -> parseReminderMileage(mileage)?.let { ReminderInput(title, dueKilometers = it) }
         }
     }
 
     companion object {
-        fun edit(entity: ReminderEntity): ReminderDraft {
+        fun edit(
+            entity: ReminderEntity,
+            calendar: CalendarSystem = CalendarSystem.JALALI,
+            language: AppLanguage = AppLanguage.PERSIAN,
+        ): ReminderDraft {
             val uuid = runCatching { UUID.fromString(entity.id) }.getOrElse { UUID.randomUUID() }
             return if (entity.dueOn != null) {
                 ReminderDraft(
@@ -37,7 +43,7 @@ internal data class ReminderDraft(
                     editing = true,
                     title = entity.title,
                     threshold = ReminderThreshold.Date,
-                    date = JalaliDates.formatJalaliInput(entity.dueOn).orEmpty(),
+                    date = AppCalendar.formatDateInput(entity.dueOn, calendar, language).orEmpty(),
                 )
             } else {
                 ReminderDraft(
@@ -45,7 +51,7 @@ internal data class ReminderDraft(
                     editing = true,
                     title = entity.title,
                     threshold = ReminderThreshold.Mileage,
-                    mileage = entity.dueKilometers?.toString()?.withPersianDigits().orEmpty(),
+                    mileage = entity.dueKilometers?.let { AppFormatters.formatDigits(it, language) }.orEmpty(),
                 )
             }
         }

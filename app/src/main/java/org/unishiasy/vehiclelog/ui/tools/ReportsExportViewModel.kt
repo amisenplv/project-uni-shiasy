@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -29,7 +30,9 @@ import org.unishiasy.vehiclelog.data.export.ReportExportRepository
 import org.unishiasy.vehiclelog.data.export.ReportExportType
 import org.unishiasy.vehiclelog.data.export.VehicleReportBuilder
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal enum class ExportStatusTone { Info, Success, Error }
 
@@ -64,9 +67,10 @@ internal class ReportsExportViewModel(
     private val clock: Clock = Clock.systemUTC(),
     private val savedStateHandle: SavedStateHandle? = null,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val calendarSystem: StateFlow<CalendarSystem> = MutableStateFlow(CalendarSystem.JALALI),
 ) : ViewModel() {
 
-    private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle, clock))
+    private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle, clock, calendarSystem.value))
     val state = mutableState.asStateFlow()
 
     private var observedVehicleId: String? = null
@@ -127,7 +131,8 @@ internal class ReportsExportViewModel(
                 vehicleRepository.observeAll(),
                 ledgerRepository.observeHistoryForVehicle(vehicleId),
                 ledgerRepository.observeAllReadings(vehicleId),
-            ) { vehicles, entries, readings ->
+                calendarSystem,
+            ) { vehicles, entries, readings, activeCalendar ->
                 val vehicle = vehicles.firstOrNull { it.id == vehicleId }
                 val vehicleEntries = entries.filter { it.vehicleId == vehicleId }
                 val vehicleReadings = readings.filter { it.vehicleId == vehicleId }
@@ -137,6 +142,7 @@ internal class ReportsExportViewModel(
                     readings = vehicleReadings,
                     today = today,
                     targetVehicleId = vehicleId,
+                    calendarSystem = activeCalendar,
                 )
                 val serviceCount = vehicleEntries.count { !it.category.equals("fuel", ignoreCase = true) }
                 ObservedVehicleSnapshot(
@@ -327,11 +333,14 @@ internal class ReportsExportViewModel(
         )
     }
 
-    private fun currentJalaliYear(): Int =
-        JalaliDates.monthOf(JalaliDates.captureDefaultDate(clock))?.year ?: 1405
+    private fun currentJalaliYear(): Int {
+        val cal = calendarSystem.value
+        val today = JalaliDates.captureDefaultDate(clock)
+        return AppCalendar.monthOf(today, cal)?.year ?: if (cal == CalendarSystem.JALALI) 1405 else today.year
+    }
 
     private fun defaultYears(currentYear: Int): List<Int> =
-        listOf(currentYear, (currentYear - 1).coerceAtLeast(JalaliDates.firstSupportedYear)).distinct()
+        listOf(currentYear, (currentYear - 1).coerceAtLeast(AppCalendar.firstSupportedYear(calendarSystem.value))).distinct()
 
     private fun ExportOutcome.toBanner(): ExportStatusBanner = when (this) {
         is ExportOutcome.Success -> ExportStatusBanner(
@@ -372,9 +381,12 @@ internal class ReportsExportViewModel(
         private fun restoreInitialState(
             handle: SavedStateHandle?,
             clock: Clock,
+            calendar: CalendarSystem = CalendarSystem.JALALI,
         ): ReportsExportUiState {
-            val defaultYear = JalaliDates.monthOf(JalaliDates.captureDefaultDate(clock))?.year ?: 1405
-            val defaultYears = listOf(defaultYear, (defaultYear - 1).coerceAtLeast(JalaliDates.firstSupportedYear)).distinct()
+            val today = JalaliDates.captureDefaultDate(clock)
+            val defaultYear = AppCalendar.monthOf(today, calendar)?.year
+                ?: if (calendar == CalendarSystem.JALALI) 1405 else today.year
+            val defaultYears = listOf(defaultYear, (defaultYear - 1).coerceAtLeast(AppCalendar.firstSupportedYear(calendar))).distinct()
             if (handle == null) {
                 return ReportsExportUiState(
                     availableYears = defaultYears,

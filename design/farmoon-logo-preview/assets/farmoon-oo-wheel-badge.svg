@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Farmoon oo steering wheel and odometer app icon">
+  <!-- Left O: Minimalist 3-spoke steering wheel -->
+  <g transform="translate(0, 0)">
+    <circle cx="34" cy="54" r="22" fill="none" stroke="#101412" stroke-width="6.8" />
+    <path d="M 14.5 52 L 29 54 M 39 54 L 53.5 52 M 34 59 V 74.5" stroke="#101412" stroke-width="5.6" stroke-linecap="round" />
+    <circle cx="34" cy="54" r="4.6" fill="#59DDB0" />
+  </g>
+  <!-- Right O: Odometer / financial gauge ring -->
+  <g transform="translate(0, 0)">
+    <circle cx="74" cy="54" r="22" fill="none" stroke="#59DDB0" stroke-width="6.8" />
+    <path d="M 74 54 L 84 44" stroke="#101412" stroke-width="5.6" stroke-linecap="round" />
+    <circle cx="74" cy="54" r="4.2" fill="#101412" />
+  </g>
+</svg>

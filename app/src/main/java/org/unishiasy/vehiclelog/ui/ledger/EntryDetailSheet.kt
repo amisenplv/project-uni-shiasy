@@ -44,9 +44,13 @@ import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
-import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.Money
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.components.StatusPill
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.SheetShape
@@ -147,17 +151,20 @@ internal fun EntryDetailSheet(
 
             HorizontalDivider(color = semanticColors.rule)
 
+            val language = LocalAppLanguage.current
+            val calendarSystem = LocalCalendarSystem.current
             DetailFieldRow(
                 label = stringResource(R.string.detail_amount_label),
                 value = if (entry.amountRials != null) {
-                    stringResource(R.string.dashboard_toman, Money.formatTomanInput(entry.amountRials))
+                    stringResource(R.string.dashboard_toman, Money.formatTomanInput(entry.amountRials, language))
                 } else {
                     stringResource(R.string.ledger_unpriced)
                 },
                 emphasize = entry.amountRials != null,
             )
 
-            val dateStr = JalaliDates.formatGregorian(entry.occurredOn) ?: entry.occurredOn.withPersianDigits()
+            val dateStr = AppCalendar.formatDate(entry.occurredOn, calendarSystem, language)
+                ?: entry.occurredOn.withLocaleDigits(language)
             DetailFieldRow(
                 label = stringResource(if (entry.policyType != null) R.string.ledger_policy_issue_date else R.string.detail_date_label),
                 value = dateStr,
@@ -167,18 +174,18 @@ internal fun EntryDetailSheet(
                 DetailFieldRow(stringResource(R.string.ledger_policy_insurer), name)
             }
             entry.policyNumber?.takeIf { it.isNotBlank() }?.let { number ->
-                DetailFieldRow(stringResource(R.string.ledger_policy_number), "\u2066${number.withPersianDigits()}\u2069")
+                DetailFieldRow(stringResource(R.string.ledger_policy_number), "\u2066${number.withLocaleDigits(language)}\u2069")
             }
             entry.policyDiscountPercent?.let { discount ->
                 DetailFieldRow(
                     stringResource(R.string.ledger_policy_discount),
-                    stringResource(R.string.ledger_policy_discount_value, discount.toString().withPersianDigits()),
+                    stringResource(R.string.ledger_policy_discount_value, AppFormatters.formatDigits(discount, language)),
                 )
             }
             entry.policyCoverageRials?.let { coverage ->
                 DetailFieldRow(
                     stringResource(R.string.ledger_policy_coverage),
-                    stringResource(R.string.dashboard_toman, Money.formatTomanInput(coverage)),
+                    stringResource(R.string.dashboard_toman, Money.formatTomanInput(coverage, language)),
                 )
             }
             entry.policyType?.let { type ->
@@ -187,23 +194,27 @@ internal fun EntryDetailSheet(
                 entry.policyExpiresOn?.let { expiry ->
                     DetailFieldRow(
                         stringResource(R.string.ledger_policy_expiry),
-                        JalaliDates.formatGregorian(expiry) ?: expiry.withPersianDigits(),
+                        AppCalendar.formatDate(expiry, calendarSystem, language) ?: expiry.withLocaleDigits(language),
                     )
                 }
             }
             formatEntryTime(entry.occurredAtMinute)?.let { time ->
-                DetailFieldRow(stringResource(R.string.ledger_time), "\u2066$time\u2069")
+                DetailFieldRow(stringResource(R.string.ledger_time), "\u2066${time.withLocaleDigits(language)}\u2069")
             }
             entry.fuelVolumeMl?.let { volumeMl ->
-                val liters = BigDecimal.valueOf(volumeMl, 3).stripTrailingZeros().toPlainString()
-                    .replace('.', '٫').withPersianDigits()
+                val plain = BigDecimal.valueOf(volumeMl, 3).stripTrailingZeros().toPlainString()
+                val liters = if (language == AppLanguage.PERSIAN) {
+                    AppFormatters.formatDigits(plain.replace('.', '٫'), language)
+                } else {
+                    plain
+                }
                 DetailFieldRow(
                     label = stringResource(R.string.ledger_volume),
                     value = stringResource(R.string.ledger_liters, "\u2066$liters\u2069"),
                 )
             }
 
-            Money.formatFuelUnitCost(entry.amountRials, entry.fuelVolumeMl)?.let { cost ->
+            Money.formatFuelUnitCost(entry.amountRials, entry.fuelVolumeMl, language)?.let { cost ->
                 DetailFieldRow(
                     label = stringResource(R.string.ledger_fuel_unit_cost),
                     value = stringResource(R.string.dashboard_toman, cost),
@@ -212,7 +223,9 @@ internal fun EntryDetailSheet(
 
             entry.stationName?.takeIf { it.isNotBlank() }?.let { station ->
                 DetailFieldRow(
-                    label = stringResource(R.string.ledger_station_name),
+                    label = stringResource(
+                        if (entry.category == "wash") R.string.ledger_carwash_name else R.string.ledger_station_name,
+                    ),
                     value = station,
                     valueModifier = Modifier.testTag("entryDetailStationName"),
                 )
@@ -221,7 +234,7 @@ internal fun EntryDetailSheet(
             entry.linkedOdometerKm?.let { km ->
                 DetailFieldRow(
                     label = stringResource(R.string.detail_mileage_label),
-                    value = stringResource(R.string.ledger_kilometers, "\u2066${km.toString().withPersianDigits()}\u2069"),
+                    value = stringResource(R.string.ledger_kilometers, "\u2066${AppFormatters.formatDigits(km, language)}\u2069"),
                 )
             }
 

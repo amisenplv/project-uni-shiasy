@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Screen & Tabs -->
-    <string name="stats_screen_title">آمار و نمودارها</string>
+    <string name="stats_screen_title">گزارش‌ها و نمودارها</string>
+    <string name="stats_prev_month">ماه قبل</string>
+    <string name="stats_next_month">ماه بعد</string>
     <string name="stats_tab_costs">هزینه‌ها</string>
     <string name="stats_tab_fillups">سوخت‌گیری</string>
     <string name="stats_tab_distance">مسافت</string>

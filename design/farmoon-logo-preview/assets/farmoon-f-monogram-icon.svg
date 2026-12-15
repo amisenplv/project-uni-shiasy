@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Farmoon circular F steering wheel monogram">
+  <!-- Outer steering wheel rim -->
+  <circle
+    cx="54"
+    cy="54"
+    r="39"
+    fill="none"
+    stroke="#101412"
+    stroke-width="9.5"
+  />
+  <!-- Lower sculpted steering wheel spokes (deep teal) -->
+  <path
+    d="M 21 59.5 L 33 61.5
+       M 68 61.5 L 87 59.5
+       M 49 69.5 L 52.5 89
+       M 63 69.5 L 59.5 89"
+    fill="none"
+    stroke="#075A63"
+    stroke-width="6.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Mint steering hub accent trapezoid beneath F's middle bar -->
+  <path
+    d="M 48 63.5 H 66 L 61.5 71 H 52.5 Z"
+    fill="#59DDB0"
+  />
+  <!-- Bold geometric letter "F" fused cleanly into the steering wheel -->
+  <path
+    d="M 35 84.5
+       V 30.5
+       H 80.5
+       V 40.5
+       H 45.5
+       V 50.5
+       H 73
+       V 60.2
+       H 45.5
+       V 86.5
+       Z"
+    fill="#101412"
+  />
+</svg>

@@ -13,7 +13,10 @@ import android.os.Build
 import org.unishiasy.vehiclelog.MainActivity
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.ReminderUrgency
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.AppFormatters
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.AppearancePreferences
+import org.unishiasy.vehiclelog.ui.settings.LocaleContextWrapper
 
 internal data class ReminderNotificationPayload(
     val reminderId: String,
@@ -31,23 +34,27 @@ internal class NotificationChannels(
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
+    private fun localizedContext(language: AppLanguage = AppearancePreferences.readLanguage(context)): Context =
+        LocaleContextWrapper.wrap(context, language)
+
     fun ensureChannels() {
+        val loc = localizedContext()
         manager.createNotificationChannel(
             NotificationChannel(
                 DATE_CHANNEL,
-                context.getString(R.string.reminder_notification_channel),
+                loc.getString(R.string.reminder_notification_channel),
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = context.getString(R.string.reminder_notification_channel_description)
+                description = loc.getString(R.string.reminder_notification_channel_description)
             },
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 APPROACHING_CHANNEL,
-                context.getString(R.string.reminder_notification_approaching_channel),
+                loc.getString(R.string.reminder_notification_approaching_channel),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = context.getString(R.string.reminder_notification_approaching_channel_description)
+                description = loc.getString(R.string.reminder_notification_approaching_channel_description)
             },
         )
     }
@@ -60,17 +67,20 @@ internal class NotificationChannels(
             manager.getNotificationChannel(channelId)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    fun post(reminderId: String, title: String): Boolean = post(
-        ReminderNotificationPayload(
-            reminderId = reminderId,
-            vehicleId = "",
-            vehicleLabel = "",
-            title = title,
-            contentTitle = context.getString(R.string.reminder_notification_due),
-            contentText = title,
-            urgency = ReminderUrgency.DUE,
-        ),
-    )
+    fun post(reminderId: String, title: String): Boolean {
+        val loc = localizedContext()
+        return post(
+            ReminderNotificationPayload(
+                reminderId = reminderId,
+                vehicleId = "",
+                vehicleLabel = "",
+                title = title,
+                contentTitle = loc.getString(R.string.reminder_notification_due),
+                contentText = title,
+                urgency = ReminderUrgency.DUE,
+            ),
+        )
+    }
 
     fun post(payload: ReminderNotificationPayload): Boolean {
         ensureChannels()
@@ -121,10 +131,11 @@ internal class NotificationChannels(
                 doneIntent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+            val loc = localizedContext()
             builder.addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(context, R.drawable.ic_check),
-                    context.getString(R.string.reminder_notification_action_done),
+                    loc.getString(R.string.reminder_notification_action_done),
                     donePendingIntent,
                 ).build(),
             )
@@ -143,7 +154,7 @@ internal class NotificationChannels(
             builder.addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(context, R.drawable.ic_clock),
-                    context.getString(R.string.reminder_notification_action_snooze),
+                    loc.getString(R.string.reminder_notification_action_snooze),
                     snoozePendingIntent,
                 ).build(),
             )
@@ -171,9 +182,11 @@ internal class NotificationChannels(
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val summaryTitle = context.getString(
+        val language = AppearancePreferences.readLanguage(context)
+        val loc = localizedContext(language)
+        val summaryTitle = loc.getString(
             R.string.reminder_notification_group_summary_title,
-            activeLines.size.toString().withPersianDigits(),
+            AppFormatters.formatDigits(activeLines.size, language),
         )
         val inbox = Notification.InboxStyle().setBigContentTitle(summaryTitle)
         activeLines.take(5).forEach(inbox::addLine)
@@ -210,8 +223,9 @@ internal class NotificationChannels(
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val title = context.getString(R.string.reminder_notification_test_title)
-        val body = context.getString(R.string.reminder_notification_test_body)
+        val loc = localizedContext()
+        val title = loc.getString(R.string.reminder_notification_test_title)
+        val body = loc.getString(R.string.reminder_notification_test_body)
         return try {
             manager.notify(
                 TEST_NOTIFICATION_ID,
@@ -219,7 +233,7 @@ internal class NotificationChannels(
                     .setSmallIcon(R.drawable.ic_farmoon_brand)
                     .setColor(BRAND_ACCENT_COLOR)
                     .setCategory(Notification.CATEGORY_REMINDER)
-                    .setSubText(context.getString(R.string.app_name))
+                    .setSubText(loc.getString(R.string.app_name))
                     .setContentTitle(title)
                     .setContentText(body)
                     .setStyle(Notification.BigTextStyle().bigText(body))

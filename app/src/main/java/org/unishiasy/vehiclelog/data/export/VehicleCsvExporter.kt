@@ -6,16 +6,18 @@ import java.io.OutputStreamWriter
 import java.math.BigDecimal
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
-import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.ui.ledger.formatEntryTime
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal object VehicleCsvExporter {
     private val FORMULA_LEADING_CHARS = setOf('=', '+', '-', '@', '\t', '\r', '\n')
     private val FORMULA_TRIMMED_CHARS = setOf('=', '+', '-', '@')
     private const val CRLF = "\r\n"
 
-    private val headers = listOf(
+    private val headersFa = listOf(
         "خودرو",
         "تاریخ شمسی",
         "تاریخ میلادی",
@@ -31,15 +33,41 @@ internal object VehicleCsvExporter {
         "یادداشت",
     )
 
+    private fun headersFor(language: AppLanguage, calendarSystem: CalendarSystem): List<String> =
+        when (language) {
+            AppLanguage.PERSIAN -> if (calendarSystem == CalendarSystem.JALALI) {
+                headersFa
+            } else {
+                headersFa.toMutableList().apply { set(1, "تاریخ") }
+            }
+            AppLanguage.ENGLISH -> listOf(
+                "Vehicle",
+                if (calendarSystem == CalendarSystem.JALALI) "Jalali Date" else "Date",
+                "ISO Date",
+                "Time",
+                "Category",
+                "Amount (Toman)",
+                "Fuel Volume (L)",
+                "Full Tank",
+                "Price/L (Toman)",
+                "Station",
+                "Odometer (km)",
+                "Insurance Details",
+                "Notes",
+            )
+        }
+
     fun writeCsv(
         vehicle: VehicleEntity,
         entries: List<HistoryEntry>,
         outputStream: OutputStream,
+        language: AppLanguage = AppLanguage.PERSIAN,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
     ): Int {
         val writer = BufferedWriter(OutputStreamWriter(outputStream, Charsets.UTF_8))
         writer.append('\uFEFF')
 
-        writeCsvRow(writer, headers)
+        writeCsvRow(writer, headersFor(language, calendarSystem))
 
         val vehicleEntries = entries
             .filter { it.vehicleId == vehicle.id }
@@ -52,15 +80,18 @@ internal object VehicleCsvExporter {
 
         for (entry in vehicleEntries) {
             val isFuel = entry.category.equals("fuel", ignoreCase = true)
-            val jalaliDate = JalaliDates.formatJalaliInput(entry.occurredOn) ?: ""
-            val time = formatEntryTime(entry.occurredAtMinute).orEmpty()
-            val categoryLabel = VehicleReportBuilder.categoryLabelFa(entry.category)
+            val formattedDate = AppCalendar.formatDateInput(entry.occurredOn, calendarSystem, language) ?: ""
+            val time = formatEntryTime(entry.occurredAtMinute, language).orEmpty()
+            val categoryLabel = VehicleReportBuilder.categoryLabel(entry.category, language)
             val amountToman = entry.amountRials?.takeIf { it > 0L }?.let(::formatDecimalRialsAsToman).orEmpty()
             val fuelLiters = entry.fuelVolumeMl?.takeIf { it > 0L }?.let { ml ->
                 BigDecimal.valueOf(ml, 3).stripTrailingZeros().toPlainString()
             }.orEmpty()
             val fullTank = if (isFuel) {
-                if (entry.isFullTank) "بله" else "خیر"
+                when (language) {
+                    AppLanguage.PERSIAN -> if (entry.isFullTank) "بله" else "خیر"
+                    AppLanguage.ENGLISH -> if (entry.isFullTank) "Yes" else "No"
+                }
             } else {
                 ""
             }
@@ -75,14 +106,14 @@ internal object VehicleCsvExporter {
             }
             val stationName = entry.stationName.orEmpty()
             val odometerKm = entry.linkedOdometerKm?.toString().orEmpty()
-            val policyDetails = VehicleReportBuilder.policySummaryFa(entry).orEmpty()
+            val policyDetails = VehicleReportBuilder.policySummary(entry, calendarSystem, language).orEmpty()
             val notes = entry.notes.orEmpty()
 
             writeCsvRow(
                 writer,
                 listOf(
                     vehicle.displayLabel,
-                    jalaliDate,
+                    formattedDate,
                     entry.occurredOn,
                     time,
                     categoryLabel,

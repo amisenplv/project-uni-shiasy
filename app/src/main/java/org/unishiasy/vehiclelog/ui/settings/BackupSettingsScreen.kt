@@ -1,5 +1,6 @@
 package org.unishiasy.vehiclelog.ui.settings
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -81,10 +82,11 @@ import org.unishiasy.vehiclelog.BuildConfig
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.ReminderThresholds
 import org.unishiasy.vehiclelog.data.backup.BackupOutcome
-import org.unishiasy.vehiclelog.domain.JalaliDates
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
-import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
+import org.unishiasy.vehiclelog.ui.components.numericVisualTransformation
 import androidx.compose.material3.Icon
 import org.unishiasy.vehiclelog.ui.theme.resolveColorScheme
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
@@ -105,6 +107,8 @@ internal fun BackupSettingsScreen(
     val prefs = appearancePreferences ?: remember { AppearancePreferences(context) }
     val currentThemeMode by prefs.themeMode.collectAsState()
     val currentThemePalette by prefs.themePalette.collectAsState()
+    val currentLanguage by prefs.appLanguage.collectAsState()
+    val currentCalendar by prefs.calendarSystem.collectAsState()
     val backupMeta = backupPreferences ?: remember { BackupPreferences(context) }
     val lastExportEpochMillis by backupMeta.lastExportEpochMillis.collectAsState()
     val reminderPrefs = reminderPreferences ?: remember { ReminderPreferences(context) }
@@ -270,6 +274,63 @@ internal fun BackupSettingsScreen(
                                 }
                             }
                         }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            text = stringResource(R.string.settings_appearance_language),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val languages = listOf(
+                            AppLanguage.PERSIAN to R.string.settings_language_persian,
+                            AppLanguage.ENGLISH to R.string.settings_language_english,
+                        )
+                        Column(Modifier.selectableGroup()) {
+                            for ((language, labelRes) in languages) {
+                                val selected = currentLanguage == language
+                                ListItem(
+                                    headlineContent = { Text(stringResource(labelRes)) },
+                                    leadingContent = { RadioButton(selected = selected, onClick = null) },
+                                    modifier = Modifier
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.RadioButton,
+                                            onClick = {
+                                                if (currentLanguage != language) {
+                                                    prefs.setAppLanguage(language)
+                                                    (context as? Activity)?.recreate()
+                                                }
+                                            },
+                                        )
+                                        .testTag("appLanguage:${language.name}"),
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            text = stringResource(R.string.settings_appearance_calendar),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val calendars = listOf(
+                            CalendarSystem.JALALI to R.string.settings_calendar_jalali,
+                            CalendarSystem.GREGORIAN to R.string.settings_calendar_gregorian,
+                        )
+                        Column(Modifier.selectableGroup()) {
+                            for ((calendar, labelRes) in calendars) {
+                                val selected = currentCalendar == calendar
+                                ListItem(
+                                    headlineContent = { Text(stringResource(labelRes)) },
+                                    leadingContent = { RadioButton(selected = selected, onClick = null) },
+                                    modifier = Modifier
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.RadioButton,
+                                            onClick = { prefs.setCalendarSystem(calendar) },
+                                        )
+                                        .testTag("calendarSystem:${calendar.name}"),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -307,26 +368,26 @@ internal fun BackupSettingsScreen(
                 ) {
                     val focusManager = LocalFocusManager.current
                     var daysInput by rememberSaveable {
-                        mutableStateOf(reminderThresholds.earlyWarningDays.toString().withPersianDigits())
+                        mutableStateOf(AppFormatters.formatDigits(reminderThresholds.earlyWarningDays, currentLanguage))
                     }
                     var kmInput by rememberSaveable {
-                        mutableStateOf(reminderThresholds.earlyWarningKm.toString().withPersianDigits())
+                        mutableStateOf(AppFormatters.formatDigits(reminderThresholds.earlyWarningKm, currentLanguage))
                     }
                     var daysErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
                     var kmErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
 
-                    LaunchedEffect(reminderThresholds.earlyWarningDays) {
+                    LaunchedEffect(reminderThresholds.earlyWarningDays, currentLanguage) {
                         if (daysErrorRes == null &&
                             parseEarlyWarningDaysInput(daysInput) != reminderThresholds.earlyWarningDays
                         ) {
-                            daysInput = reminderThresholds.earlyWarningDays.toString().withPersianDigits()
+                            daysInput = AppFormatters.formatDigits(reminderThresholds.earlyWarningDays, currentLanguage)
                         }
                     }
-                    LaunchedEffect(reminderThresholds.earlyWarningKm) {
+                    LaunchedEffect(reminderThresholds.earlyWarningKm, currentLanguage) {
                         if (kmErrorRes == null &&
                             parseEarlyWarningKmInput(kmInput) != reminderThresholds.earlyWarningKm
                         ) {
-                            kmInput = reminderThresholds.earlyWarningKm.toString().withPersianDigits()
+                            kmInput = AppFormatters.formatDigits(reminderThresholds.earlyWarningKm, currentLanguage)
                         }
                     }
 
@@ -359,7 +420,7 @@ internal fun BackupSettingsScreen(
                             singleLine = true,
                             shape = VehicleLogShapes.medium,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
-                            visualTransformation = PersianNumericTransformation,
+                            visualTransformation = numericVisualTransformation(currentLanguage),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Next,
@@ -389,7 +450,7 @@ internal fun BackupSettingsScreen(
                             singleLine = true,
                             shape = VehicleLogShapes.medium,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
-                            visualTransformation = PersianNumericTransformation,
+                            visualTransformation = numericVisualTransformation(currentLanguage),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Done,
@@ -404,8 +465,8 @@ internal fun BackupSettingsScreen(
                             onClick = {
                                 reminderPrefs.setEarlyWarningDays(ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS)
                                 reminderPrefs.setEarlyWarningKm(ReminderThresholds.DEFAULT_EARLY_WARNING_KM)
-                                daysInput = ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS.toString().withPersianDigits()
-                                kmInput = ReminderThresholds.DEFAULT_EARLY_WARNING_KM.toString().withPersianDigits()
+                                daysInput = AppFormatters.formatDigits(ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS, currentLanguage)
+                                kmInput = AppFormatters.formatDigits(ReminderThresholds.DEFAULT_EARLY_WARNING_KM, currentLanguage)
                                 daysErrorRes = null
                                 kmErrorRes = null
                                 focusManager.clearFocus()
@@ -533,8 +594,9 @@ internal fun BackupSettingsScreen(
                                         .atZone(ZoneId.of("Asia/Tehran"))
                                         .toLocalDate()
                                         .toString()
-                                    val jalaliDate = JalaliDates.formatGregorian(tehranDate) ?: tehranDate.withPersianDigits()
-                                    stringResource(R.string.backup_last_date, jalaliDate)
+                                    val formattedDate = AppCalendar.formatDate(tehranDate, currentCalendar, currentLanguage)
+                                        ?: tehranDate.withLocaleDigits(currentLanguage)
+                                    stringResource(R.string.backup_last_date, formattedDate)
                                 }
                             }
                         }
@@ -762,8 +824,8 @@ internal fun BackupSettingsScreen(
                         Text(
                             text = stringResource(
                                 R.string.settings_version_label,
-                                "\u2066${BuildConfig.VERSION_NAME.withPersianDigits()}\u2069",
-                                BuildConfig.VERSION_CODE.toString().withPersianDigits(),
+                                "\u2066${BuildConfig.VERSION_NAME.withLocaleDigits(currentLanguage)}\u2069",
+                                AppFormatters.formatDigits(BuildConfig.VERSION_CODE, currentLanguage),
                             ),
                             modifier = Modifier.testTag("settingsVersionText"),
                             style = MaterialTheme.typography.bodySmall,

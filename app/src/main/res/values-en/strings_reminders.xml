@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reminder Progress & Urgency -->
+    <string name="reminders_remaining_days">%1$s days left</string>
+    <string name="reminders_progress_percent">%1$s%%</string>
+    <string name="reminders_progress_a11y">Reminder %1$s progress: %2$s percent</string>
+    <string name="reminders_urgency_normal">On Track</string>
+    <string name="reminders_urgency_approaching">Due Soon</string>
+    <string name="reminders_urgency_due">Due</string>
+    <string name="reminders_closed_section">Completed &amp; Canceled (%1$s)</string>
+
+    <!-- Settings: Early Warning Thresholds -->
+    <string name="settings_reminders_section">Reminders &amp; Early Warning</string>
+    <string name="settings_early_warning_desc">Set how many days or kilometers before the due point a reminder shows a warning color. Enter 0 to disable early warnings.</string>
+    <string name="settings_early_warning_days_label">Days before due (warning)</string>
+    <string name="settings_early_warning_days_hint">Integer from 0 to 3650 (default: 14 days)</string>
+    <string name="settings_early_warning_days_invalid">Enter an integer between 0 and 3650 days.</string>
+    <string name="settings_early_warning_km_label">Distance before due (km)</string>
+    <string name="settings_early_warning_km_hint">Integer from 0 to 1,000,000 (default: 500 km)</string>
+    <string name="settings_early_warning_km_invalid">Enter an integer between 0 and 1,000,000 km.</string>
+    <string name="settings_early_warning_reset">Reset to defaults (14 days &amp; 500 km)</string>
+
+    <!-- Home: Approaching Reminder Summary -->
+    <string name="home_view_reminders_approaching_count">View reminders (%1$s due soon)</string>
+    <string name="home_reminders_approaching_banner">%1$s reminder(s) due soon</string>
+    <string name="home_reminders_approaching_subtitle">Tap to check details and progress</string>
+
+    <!-- Entry Form: Next Service Reminder Toggle -->
+    <string name="entry_service_reminder_toggle_title">Next service reminder</string>
+    <string name="entry_service_reminder_toggle_desc">Automatically create a reminder after saving</string>
+    <string name="entry_service_reminder_criterion_label">Reminder based on</string>
+    <string name="entry_service_reminder_type_mileage">Mileage</string>
+    <string name="entry_service_reminder_type_date">Date</string>
+    <string name="entry_service_reminder_interval_label">Interval to next service</string>
+    <string name="entry_service_reminder_km_option">+%1$s km</string>
+    <string name="entry_service_reminder_months_option">+%1$s mo</string>
+    <string name="entry_service_reminder_preview_km">Title: %1$s · Due: %2$s km</string>
+    <string name="entry_service_reminder_preview_date">Title: %1$s · Due: %2$s</string>
+    <string name="entry_service_reminder_date_fallback_note">Without mileage, the reminder will be saved by date.</string>
+    <string name="entry_service_reminder_mileage_required">Enter vehicle odometer for a mileage reminder.</string>
+    <string name="entry_service_reminder_date_overflow">Reminder due date is outside the supported range.</string>
+    <string name="entry_service_reminder_title_oil_change">Next oil change</string>
+    <string name="entry_service_reminder_title_repair">Next repair follow-up</string>
+    <string name="entry_service_reminder_title_parts">Next parts check</string>
+</resources>

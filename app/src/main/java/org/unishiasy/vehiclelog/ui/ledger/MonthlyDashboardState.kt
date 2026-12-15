@@ -2,11 +2,13 @@ package org.unishiasy.vehiclelog.ui.ledger
 
 import java.time.Clock
 import org.unishiasy.vehiclelog.data.VehicleMonthlyReport
+import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.ChartSeriesData
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.JalaliMonth
 import org.unishiasy.vehiclelog.domain.StatisticsTimeframe
 import org.unishiasy.vehiclelog.domain.VehicleStatistics
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal enum class DashboardTab {
     FILL_UPS,
@@ -48,9 +50,10 @@ internal data class MonthlyDashboardState(
             clock: Clock,
             initialTab: DashboardTab = DashboardTab.COSTS,
             initialTimeframe: StatisticsTimeframe = StatisticsTimeframe.ALL_TIME,
+            calendarSystem: CalendarSystem = CalendarSystem.JALALI,
         ): MonthlyDashboardState =
             MonthlyDashboardState(
-                currentMonth = JalaliDates.monthOf(JalaliDates.captureDefaultDate(clock)),
+                currentMonth = AppCalendar.monthOf(JalaliDates.captureDefaultDate(clock), calendarSystem)?.toJalaliMonth(),
                 selectedTab = initialTab,
                 selectedTimeframe = initialTimeframe,
             )

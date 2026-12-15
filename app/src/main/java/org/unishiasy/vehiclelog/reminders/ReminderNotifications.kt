@@ -20,8 +20,15 @@ import org.unishiasy.vehiclelog.data.ReminderUrgency
 import org.unishiasy.vehiclelog.data.local.ActiveReminderContext
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.progress
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.JalaliDates
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
+import org.unishiasy.vehiclelog.domain.withLocaleDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.AppearancePreferences
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
+import org.unishiasy.vehiclelog.ui.settings.LocaleContextWrapper
 
 internal enum class RestoreNotificationResult { LedgerPopulated, Reset, CleanupFailed }
 
@@ -35,6 +42,8 @@ internal class ReminderNotifications(
     private val channels: NotificationChannels = NotificationChannels(context),
     private val activeRemindersWithContext: (suspend () -> List<ActiveReminderContext>)? = null,
     private val thresholdsProvider: () -> ReminderThresholds = { ReminderThresholds() },
+    private val languageProvider: () -> AppLanguage = { AppearancePreferences.readLanguage(context) },
+    private val calendarProvider: () -> CalendarSystem = { AppearancePreferences.readCalendarSystem(context) },
 ) {
     private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     private val delivery = ReminderDeliveryStore(deliveryDirectory)
@@ -192,60 +201,63 @@ internal class ReminderNotifications(
         urgency: ReminderUrgency,
         today: LocalDate,
     ): ReminderNotificationPayload {
+        val language = languageProvider()
+        val calendar = calendarProvider()
+        val loc = LocaleContextWrapper.wrap(context, language)
         val reminder = item.reminder
         val isDate = reminder.dueOn != null
         val contentTitle = when {
-            isDate && urgency == ReminderUrgency.DUE -> context.getString(R.string.reminder_notification_due)
-            isDate -> context.getString(R.string.reminder_notification_approaching_title)
-            urgency == ReminderUrgency.DUE -> context.getString(R.string.reminder_notification_mileage_due_title)
-            else -> context.getString(R.string.reminder_notification_mileage_approaching_title)
+            isDate && urgency == ReminderUrgency.DUE -> loc.getString(R.string.reminder_notification_due)
+            isDate -> loc.getString(R.string.reminder_notification_approaching_title)
+            urgency == ReminderUrgency.DUE -> loc.getString(R.string.reminder_notification_mileage_due_title)
+            else -> loc.getString(R.string.reminder_notification_mileage_approaching_title)
         }
         val contentText = if (isDate) {
             val dueOn = reminder.dueOn.orEmpty()
             val dueDate = JalaliDates.parseGregorian(dueOn)
-            val jalaliText = JalaliDates.formatGregorian(dueOn) ?: dueOn.withPersianDigits()
+            val dateText = AppCalendar.formatDate(dueOn, calendar, language) ?: dueOn.withLocaleDigits(language)
             if (dueDate == null) {
                 reminder.title
             } else {
                 val diffDays = ChronoUnit.DAYS.between(today, dueDate)
                 when {
-                    diffDays > 0L -> context.getString(
+                    diffDays > 0L -> loc.getString(
                         R.string.reminder_notification_date_approaching,
                         reminder.title,
-                        diffDays.toString().withPersianDigits(),
-                        jalaliText,
+                        AppFormatters.formatDigits(diffDays, language),
+                        dateText,
                     )
-                    diffDays == 0L -> context.getString(
+                    diffDays == 0L -> loc.getString(
                         R.string.reminder_notification_date_due_today,
                         reminder.title,
-                        jalaliText,
+                        dateText,
                     )
-                    else -> context.getString(
+                    else -> loc.getString(
                         R.string.reminder_notification_date_overdue,
                         reminder.title,
-                        jalaliText,
-                        (-diffDays).toString().withPersianDigits(),
+                        dateText,
+                        AppFormatters.formatDigits(-diffDays, language),
                     )
                 }
             }
         } else {
             val targetKm = reminder.dueKilometers ?: 0L
             val currentKm = item.currentMileageKm ?: 0L
-            val targetStr = formatGroupedPersian(targetKm)
-            val currentStr = formatGroupedPersian(currentKm)
+            val targetStr = targetKm.toLocaleGroupedDigits(language)
+            val currentStr = currentKm.toLocaleGroupedDigits(language)
             val remainingKm = (targetKm - currentKm).coerceAtLeast(0L)
             if (urgency == ReminderUrgency.DUE) {
-                context.getString(
+                loc.getString(
                     R.string.reminder_notification_mileage_due_body,
                     reminder.title,
                     targetStr,
                     currentStr,
                 )
             } else {
-                context.getString(
+                loc.getString(
                     R.string.reminder_notification_mileage_approaching_body,
                     reminder.title,
-                    formatGroupedPersian(remainingKm),
+                    remainingKm.toLocaleGroupedDigits(language),
                     targetStr,
                 )
             }
@@ -260,9 +272,6 @@ internal class ReminderNotifications(
             urgency = urgency,
         )
     }
-
-    private fun formatGroupedPersian(value: Long): String =
-        value.toString().reversed().chunked(3).joinToString("٬").reversed().withPersianDigits()
 
     private fun occurrenceFingerprint(reminder: ReminderEntity, urgency: ReminderUrgency): String {
         val payload = "${reminder.id}\u0000${urgency.name}\u0000${reminder.dueOn.orEmpty()}\u0000${reminder.dueKilometers ?: ""}\u0000${reminder.title}"

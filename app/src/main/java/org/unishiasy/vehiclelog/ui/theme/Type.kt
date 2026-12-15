@@ -9,8 +9,10 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.sp
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 
 private val PersianLocales = LocaleList("fa")
+private val EnglishLocales = LocaleList("en")
 
 val VazirmatnFontFamily = FontFamily(
     Font(R.font.vazirmatn, FontWeight.Normal),
@@ -19,144 +21,43 @@ val VazirmatnFontFamily = FontFamily(
     Font(R.font.vazirmatn, FontWeight.Bold),
 )
 
-/**
- * Persian-first typography scale grounded in Vazirmatn.
- * Strictly adheres to design/vehicle-ledger-concept-c-v2/DESIGN_SYSTEM.md.
- */
-val VehicleLogTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 30.sp,
-        lineHeight = 38.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    displayMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 34.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    displaySmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 30.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 30.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 25.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 16.sp,
-        lineHeight = 25.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.sp,
-        localeList = PersianLocales,
-        textDirection = TextDirection.ContentOrRtl,
-    ),
+val OxaniumBrandFontFamily = FontFamily(
+    Font(R.font.oxanium_bold, FontWeight.Bold),
 )
+
+/**
+ * Typography scale grounded in Vazirmatn, adapting localeList and textDirection
+ * for Persian (RTL) and English (LTR).
+ */
+fun vehicleLogTypography(language: AppLanguage = AppLanguage.PERSIAN): Typography {
+    val locales = if (language == AppLanguage.PERSIAN) PersianLocales else EnglishLocales
+    val textDirection = if (language == AppLanguage.PERSIAN) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
+    fun style(weight: FontWeight, size: Int, lineHeight: Int) = TextStyle(
+        fontFamily = VazirmatnFontFamily,
+        fontWeight = weight,
+        fontSize = size.sp,
+        lineHeight = lineHeight.sp,
+        letterSpacing = 0.sp,
+        localeList = locales,
+        textDirection = textDirection,
+    )
+    return Typography(
+        displayLarge = style(FontWeight.Bold, 30, 38),
+        displayMedium = style(FontWeight.Bold, 26, 34),
+        displaySmall = style(FontWeight.Bold, 22, 30),
+        headlineLarge = style(FontWeight.Bold, 22, 30),
+        headlineMedium = style(FontWeight.Bold, 18, 26),
+        headlineSmall = style(FontWeight.SemiBold, 18, 26),
+        titleLarge = style(FontWeight.Bold, 18, 26),
+        titleMedium = style(FontWeight.Bold, 16, 24),
+        titleSmall = style(FontWeight.Medium, 14, 22),
+        bodyLarge = style(FontWeight.Normal, 16, 25),
+        bodyMedium = style(FontWeight.Normal, 14, 22),
+        bodySmall = style(FontWeight.Normal, 13, 20),
+        labelLarge = style(FontWeight.Bold, 16, 25),
+        labelMedium = style(FontWeight.Bold, 14, 22),
+        labelSmall = style(FontWeight.Bold, 12, 18),
+    )
+}
+
+val VehicleLogTypography = vehicleLogTypography(AppLanguage.PERSIAN)

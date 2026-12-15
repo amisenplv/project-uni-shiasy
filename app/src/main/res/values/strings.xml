@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">فرمون</string>
+    <string name="launcher_app_name" translatable="false">Farmoon</string>
     <string name="vehicle_list_title">خودروهای ثبت‌شده</string>
     <string name="vehicle_loading">در حال بارگذاری خودروها…</string>
     <string name="vehicle_empty">هنوز خودرویی ثبت نکرده‌اید.</string>
@@ -316,7 +317,7 @@
     <string name="trip_consumption_label">مصرف سوخت (لیتر در ۱۰۰ کیلومتر)</string>
     <string name="trip_consumption_hint">مثال: ۸٫۰</string>
     <string name="trip_rate_label">قیمت هر لیتر بنزین (تومان)</string>
-    <string name="trip_rate_hint">مثال: ۳۰۰۰</string>
+    <string name="trip_rate_hint">مثال: ۵۰۰۰</string>
     <string name="trip_rate_presets_label">نرخ‌های متداول (تومان)</string>
     <string name="trip_budget_label">بودجه سوخت (تومان)</string>
     <string name="trip_budget_hint">مثال: ۳۰۰۰۰۰</string>
@@ -439,6 +440,12 @@
     <string name="settings_palette_navy_slate">سرمه‌ای جاده</string>
     <string name="settings_palette_amber_asphalt">کهربایی و ذغالی</string>
     <string name="settings_palette_dynamic">رنگ پویا (سیستم)</string>
+    <string name="settings_appearance_language">زبان برنامه</string>
+    <string name="settings_language_persian">فارسی</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_appearance_calendar">تقویم تاریخ‌ها</string>
+    <string name="settings_calendar_jalali">شمسی (جلالی)</string>
+    <string name="settings_calendar_gregorian">میلادی</string>
     <string name="ledger_fuel_optional_amount_label">مبلغ پرداختی نهایی (تومان)</string>
     <string name="ledger_fuel_optional_amount_hint">با پر کردن لیتر و قیمت هر لیتر خودکار محاسبه می‌شود؛ در صورت پرداخت متفاوت می‌توانید ویرایش کنید.</string>
     <string name="ledger_fuel_amount_or_rate_required">مبلغ پرداختی نهایی یا قیمت هر لیتر را وارد کنید.</string>
@@ -447,7 +454,7 @@
     <string name="ledger_placeholder_amount">مثلاً ۹۰۰٬۰۰۰</string>
     <string name="ledger_placeholder_fuel_amount">خودکار از لیتر × نرخ</string>
     <string name="ledger_placeholder_volume">مثلاً ۴۰</string>
-    <string name="ledger_placeholder_fuel_rate">مثلاً ۳٬۰۰۰</string>
+    <string name="ledger_placeholder_fuel_rate">مثلاً ۵٬۰۰۰</string>
     <string name="ledger_placeholder_mileage">مثلاً ۷۵٬۳۰۰</string>
     <string name="ledger_placeholder_station">مثلاً پمپ بنزین نیایش</string>
     <string name="ledger_placeholder_insurer">مثلاً بیمه ایران</string>
@@ -475,6 +482,18 @@
     <string name="ledger_policy_optional_coverage">سقف تعهد مالی (تومان)</string>
     <string name="ledger_placeholder_policy_coverage">مثلاً ۱۰۰٬۰۰۰٬۰۰۰</string>
     <string name="ledger_policy_coverage_invalid">سقف تعهد مالی را به تومان و بیشتر از صفر وارد کنید.</string>
+    <string name="ledger_policy_extras_title">اطلاعات تکمیلی بیمه‌نامه (اختیاری)</string>
+    <string name="ledger_mileage_required">کیلومتر خودرو را وارد کنید.</string>
+    <string name="ledger_carwash_name">نام کارواش</string>
+    <string name="ledger_optional_carwash_name">نام کارواش (اختیاری)</string>
+    <string name="ledger_placeholder_carwash">مثلاً کارواش نیایش</string>
+    <string name="ledger_part_name_repair">قطعه تعمیرشده (اختیاری)</string>
+    <string name="ledger_part_name_parts">قطعه تعویض‌شده (اختیاری)</string>
+    <string name="ledger_placeholder_part_repair">مثلاً لنت ترمز، جلوبندی، دینام</string>
+    <string name="ledger_placeholder_part_parts">مثلاً باتری، شمع، تسمه تایم، لاستیک</string>
+    <string name="ledger_part_presets_label">قطعات پرتکرار</string>
+    <string name="entry_service_reminder_part_label">قطعه برای تعمیر یا تعویض بعدی (اختیاری)</string>
+    <string name="entry_service_reminder_part_placeholder">مثلاً تسمه تایم، لنت ترمز</string>
     <string name="reminder_notification_approaching_channel">هشدارهای نزدیک به سررسید</string>
     <string name="reminder_notification_approaching_channel_description">اعلان‌های پیش از موعد برای یادآورهای خودرو</string>
     <string name="reminder_notification_approaching_title">یادآور نزدیک به سررسید</string>

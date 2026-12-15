@@ -4,6 +4,7 @@ import java.math.BigInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 
 class MoneyTest {
     @Test
@@ -92,5 +93,15 @@ class MoneyTest {
             assertEquals(TomanParseResult.Amount(rials), Money.parseToman(Money.formatTomanInput(rials)))
         }
         assertEquals(TomanParseResult.Blank, Money.parseToman(Money.formatTomanInput(null)))
+    }
+
+    @Test
+    fun formatsEnglishTomanTotalsInputsAndLabelsWithLatinDigits() {
+        assertEquals("300,000", Money.formatTomanInput(3_000_000L, AppLanguage.ENGLISH))
+        assertEquals("300,000.1", Money.formatTomanInput(3_000_001L, AppLanguage.ENGLISH))
+        assertEquals("-12,000", Money.formatTomanTotal(BigInteger.valueOf(-120_000L), AppLanguage.ENGLISH))
+        assertEquals("3,000", Money.formatFuelUnitCost(600_000L, 20_000L, AppLanguage.ENGLISH))
+        assertEquals("12,000 Toman", Money.formatTomanLabel(120_000L, AppLanguage.ENGLISH))
+        assertEquals("Amount not set", Money.formatTomanLabel(null, AppLanguage.ENGLISH))
     }
 }

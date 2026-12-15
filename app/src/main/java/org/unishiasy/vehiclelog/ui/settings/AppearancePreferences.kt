@@ -36,8 +36,32 @@ enum class ThemePalette {
     }
 }
 
+enum class AppLanguage(val tag: String) {
+    PERSIAN("fa"),
+    ENGLISH("en");
+
+    companion object {
+        fun fromStorage(name: String?): AppLanguage = when (name?.uppercase()) {
+            "ENGLISH", "EN" -> ENGLISH
+            else -> PERSIAN
+        }
+    }
+}
+
+enum class CalendarSystem {
+    JALALI,
+    GREGORIAN;
+
+    companion object {
+        fun fromStorage(name: String?): CalendarSystem = when (name?.uppercase()) {
+            "GREGORIAN" -> GREGORIAN
+            else -> JALALI
+        }
+    }
+}
+
 class AppearancePreferences(context: Context) {
-    private val prefs = context.getSharedPreferences("vehicle_log_appearance", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val lock = Any()
     private val _themeMode = MutableStateFlow(
         ThemeMode.fromStorage(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name))
@@ -48,6 +72,16 @@ class AppearancePreferences(context: Context) {
         ThemePalette.fromStorage(prefs.getString(KEY_THEME_PALETTE, ThemePalette.GRAPHITE_MINT.name))
     )
     val themePalette: StateFlow<ThemePalette> = _themePalette.asStateFlow()
+
+    private val _appLanguage = MutableStateFlow(
+        AppLanguage.fromStorage(prefs.getString(KEY_APP_LANGUAGE, AppLanguage.PERSIAN.name))
+    )
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
+
+    private val _calendarSystem = MutableStateFlow(
+        CalendarSystem.fromStorage(prefs.getString(KEY_CALENDAR_SYSTEM, CalendarSystem.JALALI.name))
+    )
+    val calendarSystem: StateFlow<CalendarSystem> = _calendarSystem.asStateFlow()
 
     fun setThemeMode(mode: ThemeMode) {
         synchronized(lock) {
@@ -63,8 +97,35 @@ class AppearancePreferences(context: Context) {
         }
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        synchronized(lock) {
+            prefs.edit { putString(KEY_APP_LANGUAGE, language.name) }
+            _appLanguage.value = language
+        }
+    }
+
+    fun setCalendarSystem(calendar: CalendarSystem) {
+        synchronized(lock) {
+            prefs.edit { putString(KEY_CALENDAR_SYSTEM, calendar.name) }
+            _calendarSystem.value = calendar
+        }
+    }
+
     companion object {
+        private const val PREFS_NAME = "vehicle_log_appearance"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_THEME_PALETTE = "theme_palette"
+        private const val KEY_APP_LANGUAGE = "app_language"
+        private const val KEY_CALENDAR_SYSTEM = "calendar_system"
+
+        fun readLanguage(context: Context): AppLanguage {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return AppLanguage.fromStorage(prefs.getString(KEY_APP_LANGUAGE, AppLanguage.PERSIAN.name))
+        }
+
+        fun readCalendarSystem(context: Context): CalendarSystem {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return CalendarSystem.fromStorage(prefs.getString(KEY_CALENDAR_SYSTEM, CalendarSystem.JALALI.name))
+        }
     }
 }

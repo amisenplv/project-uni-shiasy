@@ -88,7 +88,10 @@ import org.unishiasy.vehiclelog.data.VehicleSaveResult
 import org.unishiasy.vehiclelog.data.catalog.VehicleCatalog
 import org.unishiasy.vehiclelog.data.catalog.VehicleCatalogEntry
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.components.HeaderCloseButton
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.LedgerSettingsAction
@@ -363,7 +366,7 @@ private fun VehicleList(
                                 Text(
                                     text = stringResource(
                                         R.string.vehicle_year_summary,
-                                        vehicle.productionYear.toPersianYear(),
+                                        vehicle.productionYear.toLocaleYear(LocalAppLanguage.current),
                                         stringResource(calendar),
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
@@ -371,8 +374,14 @@ private fun VehicleList(
                                 )
                             }
                             vehicle.tankCapacityMl?.let { capacity ->
-                                val liters = java.math.BigDecimal.valueOf(capacity, 3)
-                                    .stripTrailingZeros().toPlainString().replace('.', '٫').withPersianDigits()
+                                val language = LocalAppLanguage.current
+                                val plain = java.math.BigDecimal.valueOf(capacity, 3)
+                                    .stripTrailingZeros().toPlainString()
+                                val liters = if (language == AppLanguage.PERSIAN) {
+                                    AppFormatters.formatDigits(plain.replace('.', '٫'), language)
+                                } else {
+                                    plain
+                                }
                                 Text(
                                     text = stringResource(R.string.vehicle_tank_capacity_summary, liters),
                                     style = MaterialTheme.typography.bodySmall,
@@ -665,7 +674,7 @@ private fun VehicleModelPicker(
                                 onClick = { onSelect(year, calendar) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .testTag("vehicleModelYear:$year"),
-                            ) { Text(year.toPersianYear()) }
+                            ) { Text(year.toLocaleYear(LocalAppLanguage.current)) }
                         }
                     }
                 }
@@ -715,5 +724,8 @@ private fun ErrorText(@StringRes textRes: Int) {
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
+
+fun Int?.toLocaleYear(language: AppLanguage): String =
+    this?.let { AppFormatters.formatDigits(it, language) }.orEmpty()
 
 fun Int?.toPersianYear(): String = this?.toString().orEmpty().withPersianDigits()

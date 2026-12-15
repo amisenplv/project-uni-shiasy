@@ -3,10 +3,12 @@ package org.unishiasy.vehiclelog.ui.ledger
 import java.math.BigInteger
 import java.time.LocalDate
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
-import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.CalendarMonth
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal data class HistoryFilterState(
     val query: String = "",
@@ -43,6 +45,8 @@ internal fun filterAndGroupHistory(
     filter: HistoryFilterState,
     categoryLabels: Map<String, String>,
     fallbackGroupLabel: String,
+    calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+    appLanguage: AppLanguage = AppLanguage.PERSIAN,
 ): List<HistoryMonthGroup> {
     val normalizedQuery = normalizeSearchText(filter.query)
     val filtered = entries.filter { entry ->
@@ -52,15 +56,15 @@ internal fun filterAndGroupHistory(
         val label = categoryLabels[entry.category].orEmpty()
         val notes = entry.notes.orEmpty()
         val station = entry.stationName.orEmpty()
-        val jalaliLabel = JalaliDates.formatGregorian(entry.occurredOn).orEmpty()
-        val jalaliSlash = JalaliDates.formatJalaliInput(entry.occurredOn).orEmpty()
-        val amountText = entry.amountRials?.let { Money.formatTomanInput(it) }.orEmpty()
+        val dateLabel = AppCalendar.formatDate(entry.occurredOn, calendarSystem, appLanguage).orEmpty()
+        val dateSlash = AppCalendar.formatDateInput(entry.occurredOn, calendarSystem, appLanguage).orEmpty()
+        val amountText = entry.amountRials?.let { Money.formatTomanInput(it, appLanguage) }.orEmpty()
         val kmText = entry.linkedOdometerKm?.toString().orEmpty()
         val litersText = entry.fuelVolumeMl?.let {
             java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString()
         }.orEmpty()
 
-        val haystack = normalizeSearchText("$label $notes $station $jalaliLabel $jalaliSlash $amountText $kmText $litersText")
+        val haystack = normalizeSearchText("$label $notes $station $dateLabel $dateSlash $amountText $kmText $litersText")
         normalizedQuery in haystack
     }
 
@@ -68,10 +72,11 @@ internal fun filterAndGroupHistory(
 
     val groups = LinkedHashMap<String, Pair<String, MutableList<HistoryEntry>>>()
     for (entry in filtered) {
-        val parts = runCatching { LocalDate.parse(entry.occurredOn) }.getOrNull()?.let(JalaliDates::jalaliPartsOf)
+        val parts = runCatching { LocalDate.parse(entry.occurredOn) }.getOrNull()
+            ?.let { AppCalendar.partsOf(it, calendarSystem) }
         val (key, header) = if (parts != null) {
             val k = "${parts.year}-${parts.month}"
-            val h = "${JalaliDates.monthName(parts.month)} ${parts.year.toString().withPersianDigits()}"
+            val h = AppCalendar.formatMonth(CalendarMonth(parts.year, parts.month), calendarSystem, appLanguage)
             k to h
         } else {
             "other" to fallbackGroupLabel

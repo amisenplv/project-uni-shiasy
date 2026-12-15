@@ -500,10 +500,10 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
         scrollAndClickTag("tripMode:TRIP_COST")
         replaceTextTag("tripDistanceInput", "500", scrollTo = true)
         replaceTextTag("tripConsumptionInput", "8.0", scrollTo = true)
-        scrollAndClickTag("ratePreset:3000")
+        scrollAndClickTag("ratePreset:5000")
 
         waitForTagText("tripTotalFuel", "۴۰", scrollTo = true)
-        waitForTagText("tripTotalCost", "۱۲۰٬۰۰۰", scrollTo = true)
+        waitForTagText("tripTotalCost", "۲۰۰٬۰۰۰", scrollTo = true)
 
         scrollAndClickTag("ratePreset:1500")
         waitForTagText("tripTotalCost", "۶۰٬۰۰۰", scrollTo = true)
@@ -520,12 +520,12 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
 
         scrollAndClickTag("tripMode:REACHABLE_DISTANCE")
 
-        // Budget mode: 300,000 Toman at 3,000 Toman/L = 100 L; at 10 L/100km -> 1,000 km
+        // Budget mode: 300,000 Toman at 5,000 Toman/L = 60 L; at 10 L/100km -> 600 km
         scrollAndClickTag("tripDistanceSource:BUDGET")
         replaceTextTag("tripBudgetInput", "300000", scrollTo = true)
         replaceTextTag("tripConsumptionInput", "10", scrollTo = true)
-        scrollAndClickTag("ratePreset:3000")
-        waitForTagText("tripReachableDistance", "۱٬۰۰۰", scrollTo = true)
+        scrollAndClickTag("ratePreset:5000")
+        waitForTagText("tripReachableDistance", "۶۰۰", scrollTo = true)
 
         // Liters mode: 45 L at 7.5 L/100km -> 600 km
         scrollAndClickTag("tripDistanceSource:LITERS")
@@ -543,11 +543,11 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
         scrollAndClickTag("tripMode:FUEL_CONSUMPTION")
         replaceTextTag("tripDistanceInput", "400", scrollTo = true)
         replaceTextTag("tripFuelUsedInput", "32", scrollTo = true)
-        scrollAndClickTag("ratePreset:3000")
+        scrollAndClickTag("ratePreset:5000")
 
-        // 32 / 400 * 100 = 8.0 L/100km; 32 * 3000 / 400 = 240 Toman/km
+        // 32 / 400 * 100 = 8.0 L/100km; 32 * 5000 / 400 = 400 Toman/km
         assertNodeTextMatchesAny("tripCalculatedConsumption", "۸", "۸٫۰", scrollTo = true)
-        waitForTagText("tripCostPerKm", "۲۴۰", scrollTo = true)
+        waitForTagText("tripCostPerKm", "۴۰۰", scrollTo = true)
     }
 
     @Test
@@ -845,6 +845,7 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
         waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
         scrollAndClickTag("entryCreateServiceReminderToggle")
         replaceTextTag("ledgerAmount", "500000", scrollTo = true)
+        replaceTextTag("ledgerMileage", "41500", scrollTo = true)
         clickTag("ledgerSave")
         waitForTag("homeScreen")
 
@@ -1046,9 +1047,9 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
         openTripCalculatorFromTools()
         replaceTextTag("tripDistanceInput", "125", scrollTo = true)
         replaceTextTag("tripConsumptionInput", "8.0", scrollTo = true)
-        scrollAndClickTag("ratePreset:3000")
+        scrollAndClickTag("ratePreset:5000")
         waitForTagText("tripTotalFuel", "۱۰", scrollTo = true)
-        waitForTagText("tripTotalCost", "۳۰٬۰۰۰", scrollTo = true)
+        waitForTagText("tripTotalCost", "۵۰٬۰۰۰", scrollTo = true)
     }
 
     @Test
@@ -1074,7 +1075,7 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
 
         openTripCalculatorFromTools()
         assertMinimumTouchTarget("tripBackButton", 48.dp)
-        assertMinimumTouchTarget("ratePreset:3000", 48.dp, scrollTo = true)
+        assertMinimumTouchTarget("ratePreset:5000", 48.dp, scrollTo = true)
         assertMinimumTouchTarget("tripResetButton", 48.dp, scrollTo = true)
         scrollAndClickTag("tripBackButton")
 

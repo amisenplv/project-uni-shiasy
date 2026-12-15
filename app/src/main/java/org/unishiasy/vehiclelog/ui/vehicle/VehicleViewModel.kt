@@ -189,5 +189,12 @@ internal class VehicleViewModel(
     }
 }
 
-internal fun Int.toPersianYear(): String =
-    toString().padStart(4, '0').map { '۰' + (it - '0') }.joinToString("")
+internal fun Int.toLocaleYear(language: org.unishiasy.vehiclelog.ui.settings.AppLanguage): String {
+    val padded = toString().padStart(4, '0')
+    return when (language) {
+        org.unishiasy.vehiclelog.ui.settings.AppLanguage.PERSIAN -> padded.map { '۰' + (it - '0') }.joinToString("")
+        org.unishiasy.vehiclelog.ui.settings.AppLanguage.ENGLISH -> padded
+    }
+}
+
+internal fun Int.toPersianYear(): String = toLocaleYear(org.unishiasy.vehiclelog.ui.settings.AppLanguage.PERSIAN)

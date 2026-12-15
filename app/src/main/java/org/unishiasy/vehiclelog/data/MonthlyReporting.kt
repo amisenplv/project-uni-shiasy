@@ -2,8 +2,10 @@ package org.unishiasy.vehiclelog.data
 
 import java.math.BigInteger
 import org.unishiasy.vehiclelog.data.local.EntryEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.JalaliMonth
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal data class VehicleMonthlyReport(
     val months: List<MonthlyReport>,
@@ -28,13 +30,17 @@ internal enum class ReportDateIssue {
     InvalidGregorianDate,
 }
 
-internal fun calculateMonthlyReport(vehicleId: String, entries: List<EntryEntity>): VehicleMonthlyReport {
+internal fun calculateMonthlyReport(
+    vehicleId: String,
+    entries: List<EntryEntity>,
+    calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+): VehicleMonthlyReport {
     val byMonth = mutableMapOf<JalaliMonth, MutableList<EntryEntity>>()
     val unassigned = mutableListOf<UnassignedReportEntry>()
     for (entry in entries) {
         if (entry.vehicleId != vehicleId) continue
         val date = JalaliDates.parseGregorian(entry.occurredOn)
-        val month = date?.let(JalaliDates::monthOf)
+        val month = date?.let { AppCalendar.monthOf(it, calendarSystem)?.toJalaliMonth() }
         when {
             date == null -> unassigned.add(UnassignedReportEntry(entry, ReportDateIssue.InvalidGregorianDate))
             month == null -> unassigned.add(UnassignedReportEntry(entry, ReportDateIssue.OutsideSupportedJalaliRange))
