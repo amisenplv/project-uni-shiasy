@@ -65,6 +65,10 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         runCatching { context.resources.getFont(R.font.vazirmatn) }.getOrNull() ?: Typeface.DEFAULT
     }
 
+    private val interTypeface: Typeface by lazy {
+        runCatching { context.resources.getFont(R.font.inter) }.getOrNull() ?: Typeface.SANS_SERIF
+    }
+
     private val bidiFormatterFa: BidiFormatter by lazy {
         BidiFormatter.getInstance(Locale.forLanguageTag("fa"))
     }
@@ -79,8 +83,13 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         sizeSp: Float,
         color: Int,
         bold: Boolean = false,
+        language: AppLanguage = AppLanguage.PERSIAN,
     ): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = if (bold) Typeface.create(vazirmatnTypeface, Typeface.BOLD) else vazirmatnTypeface
+        val base = if (language == AppLanguage.PERSIAN) vazirmatnTypeface else interTypeface
+        typeface = if (bold) Typeface.create(base, Typeface.BOLD) else base
+        if (language == AppLanguage.ENGLISH) {
+            fontFeatureSettings = "tnum"
+        }
         textSize = sizeSp
         this.color = color
     }
@@ -109,13 +118,13 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
     ): List<PdfPageSpec> {
         val isFa = language == AppLanguage.PERSIAN
         val notRecorded = if (isFa) "ثبت نشده" else "Not recorded"
-        val titlePaint = makePaint(15f, COLOR_INK, bold = true)
-        val subtitlePaint = makePaint(9.5f, COLOR_MUTED)
-        val sectionPaint = makePaint(11f, COLOR_ACCENT, bold = true)
-        val bodyPaint = makePaint(9.5f, COLOR_INK)
-        val bodyBoldPaint = makePaint(9.5f, COLOR_INK, bold = true)
-        val captionPaint = makePaint(8.5f, COLOR_MUTED)
-        val headerPaint = makePaint(9f, COLOR_INK, bold = true)
+        val titlePaint = makePaint(15f, COLOR_INK, bold = true, language = language)
+        val subtitlePaint = makePaint(9.5f, COLOR_MUTED, language = language)
+        val sectionPaint = makePaint(11f, COLOR_ACCENT, bold = true, language = language)
+        val bodyPaint = makePaint(9.5f, COLOR_INK, language = language)
+        val bodyBoldPaint = makePaint(9.5f, COLOR_INK, bold = true, language = language)
+        val captionPaint = makePaint(8.5f, COLOR_MUTED, language = language)
+        val headerPaint = makePaint(9f, COLOR_INK, bold = true, language = language)
 
         val pages = mutableListOf<PageBuilder>()
         var current = PageBuilder(1)
@@ -344,12 +353,12 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
     ): List<PdfPageSpec> {
         val isFa = language == AppLanguage.PERSIAN
         val notRecorded = if (isFa) "ثبت نشده" else "Not recorded"
-        val titlePaint = makePaint(15f, COLOR_INK, bold = true)
-        val subtitlePaint = makePaint(9.5f, COLOR_MUTED)
-        val sectionPaint = makePaint(11f, COLOR_ACCENT, bold = true)
-        val bodyPaint = makePaint(9.5f, COLOR_INK)
-        val bodyBoldPaint = makePaint(9.5f, COLOR_INK, bold = true)
-        val captionPaint = makePaint(8.5f, COLOR_MUTED)
+        val titlePaint = makePaint(15f, COLOR_INK, bold = true, language = language)
+        val subtitlePaint = makePaint(9.5f, COLOR_MUTED, language = language)
+        val sectionPaint = makePaint(11f, COLOR_ACCENT, bold = true, language = language)
+        val bodyPaint = makePaint(9.5f, COLOR_INK, language = language)
+        val bodyBoldPaint = makePaint(9.5f, COLOR_INK, bold = true, language = language)
+        val captionPaint = makePaint(8.5f, COLOR_MUTED, language = language)
 
         val pages = mutableListOf<PageBuilder>()
         var current = PageBuilder(1)

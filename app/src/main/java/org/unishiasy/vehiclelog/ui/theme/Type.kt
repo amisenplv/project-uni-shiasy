@@ -1,9 +1,11 @@
 package org.unishiasy.vehiclelog.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDirection
@@ -21,23 +23,51 @@ val VazirmatnFontFamily = FontFamily(
     Font(R.font.vazirmatn, FontWeight.Bold),
 )
 
+@OptIn(ExperimentalTextApi::class)
+val InterFontFamily = FontFamily(
+    Font(
+        R.font.inter,
+        FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Normal.weight)),
+    ),
+    Font(
+        R.font.inter,
+        FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Medium.weight)),
+    ),
+    Font(
+        R.font.inter,
+        FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.SemiBold.weight)),
+    ),
+    Font(
+        R.font.inter,
+        FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Bold.weight)),
+    ),
+)
+
 val OxaniumBrandFontFamily = FontFamily(
     Font(R.font.oxanium_bold, FontWeight.Bold),
 )
 
 /**
- * Typography scale grounded in Vazirmatn, adapting localeList and textDirection
- * for Persian (RTL) and English (LTR).
+ * Typography scale grounded in Vazirmatn for Persian (RTL) and Inter with
+ * tabular numerals (`tnum`) for English (LTR).
  */
 fun vehicleLogTypography(language: AppLanguage = AppLanguage.PERSIAN): Typography {
-    val locales = if (language == AppLanguage.PERSIAN) PersianLocales else EnglishLocales
-    val textDirection = if (language == AppLanguage.PERSIAN) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
+    val isPersian = language == AppLanguage.PERSIAN
+    val fontFamily = if (isPersian) VazirmatnFontFamily else InterFontFamily
+    val locales = if (isPersian) PersianLocales else EnglishLocales
+    val textDirection = if (isPersian) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
+    val featureSettings = if (isPersian) null else "tnum"
     fun style(weight: FontWeight, size: Int, lineHeight: Int) = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = weight,
         fontSize = size.sp,
         lineHeight = lineHeight.sp,
         letterSpacing = 0.sp,
+        fontFeatureSettings = featureSettings,
         localeList = locales,
         textDirection = textDirection,
     )
