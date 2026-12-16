@@ -249,7 +249,9 @@ internal fun HomeScreen(
                 }
             }
         },
-        bottomBar = bottomBar,
+        bottomBar = {
+            if (!showVehicleSwitcher) bottomBar()
+        },
         floatingActionButton = {
             if (selectedVehicle != null) floatingActionButton(scrollState.isScrollInProgress)
         },

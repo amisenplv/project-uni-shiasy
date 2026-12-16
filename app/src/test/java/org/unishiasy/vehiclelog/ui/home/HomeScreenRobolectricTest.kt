@@ -241,7 +241,7 @@ class HomeScreenRobolectricTest {
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h800dp")
+    @Config(qualifiers = "fa-rIR-w400dp-h800dp")
     fun fuelConsumptionMetricCardShowsUnavailableForAmbiguousFullTanks() {
         val opening = HistoryEntry(
             id = "opening",

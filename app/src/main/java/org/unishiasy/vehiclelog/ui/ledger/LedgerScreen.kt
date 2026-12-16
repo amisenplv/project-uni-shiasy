@@ -295,8 +295,12 @@ internal fun LedgerHost(
         !vehicleState.managingList &&
         vehicleState.vehicles?.isNotEmpty() == true
 
+    val overlaySheetOpen = showEntrySelector ||
+        state.inspectingEntryId != null ||
+        homeState?.odometerDraft != null
+
     val dockComposable: @Composable () -> Unit = {
-        if (showHome) {
+        if (showHome && !overlaySheetOpen) {
             AppBottomDock(
                 activeTab = activeTab,
                 onSelectTab = { tab ->
@@ -439,7 +443,7 @@ internal fun LedgerHost(
                     state = checkNotNull(reminderState),
                     viewModel = reminders,
                     notificationOptions = reminderNotificationOptions,
-                    bottomBar = dockComposable,
+                    bottomBar = {},
                     newReminderRequestCount = reminderAddTrigger,
                     onNewReminder = { reminderAddTrigger++ },
                 )

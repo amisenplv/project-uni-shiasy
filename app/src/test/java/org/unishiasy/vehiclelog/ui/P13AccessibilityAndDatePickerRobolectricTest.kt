@@ -205,8 +205,7 @@ class P13AccessibilityAndDatePickerRobolectricTest {
         compose.waitForIdle()
 
         val fab = compose.onNodeWithTag("reminderFab").getUnclippedBoundsInRoot()
-        val navigation = compose.onNodeWithTag("appBottomDock").getUnclippedBoundsInRoot()
-        assertTrue(fab.bottom <= navigation.top && fab.left < navigation.left + (navigation.right - navigation.left) / 2)
+        compose.onNodeWithTag("appBottomDock").assertDoesNotExist()
         assertTrue(fab.bottom - fab.top >= 48.dp)
         assertTrue(compose.onNodeWithTag("remindersScreen").getUnclippedBoundsInRoot().bottom > fab.bottom)
 

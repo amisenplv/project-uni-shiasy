@@ -856,12 +856,6 @@ class AppJourneyRobolectricTest {
 
         fun scrollToReminderTag(tag: String) {
             compose.onNodeWithTag("remindersScreen").performScrollToNode(hasTestTag(tag))
-            val dockTop = compose.onNodeWithTag("appBottomDock").getUnclippedBoundsInRoot().top
-            if (compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().bottom > dockTop) {
-                compose.onNodeWithTag("remindersScreen").performTouchInput {
-                    swipeUp(startY = height * 0.6f, endY = height * 0.45f)
-                }
-            }
         }
 
         fun openReminders() {

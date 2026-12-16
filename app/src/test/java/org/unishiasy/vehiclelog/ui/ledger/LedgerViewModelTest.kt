@@ -492,6 +492,7 @@ class LedgerViewModelTest {
         val repairVm = createVm(key = "svc-date", repo = callbackRepo)
         repairVm.openQuickAdd(vehicleA, EntryCategory.Repair)
         repairVm.changeField(EntryField.Amount, "500000")
+        repairVm.toggleMileageRemoval()
         repairVm.changeServiceReminder(true)
         repairVm.save()
         withTimeout(5_000) { repairVm.state.first { it.vehicle == null && it.draft == null } }
