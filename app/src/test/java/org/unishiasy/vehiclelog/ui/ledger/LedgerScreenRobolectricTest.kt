@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -428,5 +429,58 @@ class LedgerScreenRobolectricTest {
             ledgerVm.state.value.draft?.editing == true
         }
         assertTrue(compose.onAllNodesWithTag("entryCreateServiceReminderToggle").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun switchingTabsPreservesHistorySearchAndCategoryFilterState() = runBlocking<Unit> {
+        ledgerRepo.create(
+            UUID.randomUUID(),
+            100L,
+            EntryInput(testVehicle.id, "fuel", "2026-03-21", 1_500_000L, "30", stationName = "پمپ آزادی"),
+        )
+        ledgerRepo.create(
+            UUID.randomUUID(),
+            200L,
+            EntryInput(testVehicle.id, "wash", "2026-03-22", 300_000L, notes = "کارواش"),
+        )
+        val homeVm = org.unishiasy.vehiclelog.ui.home.HomeViewModel(vehicleRepo, ledgerRepo)
+
+        val act = compose.activity
+        act.runOnUiThread {
+            act.setContent {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+                ) {
+                    org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme {
+                        LedgerHost(vehicleVm, ledgerVm, home = homeVm)
+                    }
+                }
+            }
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("dockTab:history").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Open History and set search query + category filter chip
+        compose.onNodeWithTag("dockTab:history").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("historySearchInput").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("historySearchInput").performTextInput("آزادی")
+        compose.onNodeWithTag("historyFilter:fuel").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("historyFilter:fuel").assertIsSelected()
+
+        // Switch to Home, then back to History -> filters must be preserved
+        compose.onNodeWithTag("dockTab:home").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("homeScreen").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("dockTab:history").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("historySearchInput").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("historySearchInput").assertTextContains("آزادی")
+        compose.onNodeWithTag("historyFilter:fuel").assertIsSelected()
     }
 }

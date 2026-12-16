@@ -190,18 +190,21 @@ internal fun LedgerHost(
     reminderPreferences: ReminderPreferences? = null,
     reminderNotificationOptions: @Composable () -> Unit = {},
 ) {
+    val screenStateHolder = rememberSaveableStateHolder()
     if (backupSettings != null) {
         val settings by backupSettings.state.collectAsStateWithLifecycle()
         if (settings.open) {
-            BackupSettingsScreen(
-                state = settings,
-                viewModel = backupSettings,
-                cloudSettings = cloudSettings,
-                appearancePreferences = appearancePreferences,
-                notificationOptions = reminderNotificationOptions,
-                backupPreferences = backupPreferences,
-                reminderPreferences = reminderPreferences,
-            )
+            screenStateHolder.SaveableStateProvider("settings") {
+                BackupSettingsScreen(
+                    state = settings,
+                    viewModel = backupSettings,
+                    cloudSettings = cloudSettings,
+                    appearancePreferences = appearancePreferences,
+                    notificationOptions = reminderNotificationOptions,
+                    backupPreferences = backupPreferences,
+                    reminderPreferences = reminderPreferences,
+                )
+            }
             return
         }
     }
@@ -331,24 +334,24 @@ internal fun LedgerHost(
     if (vehicle != null) {
         val draft = state.draft
         val dashboard = state.dashboard
-        val historyListState = rememberSaveable(vehicle.id, saver = LazyListState.Saver) { LazyListState() }
-        val historyStateHolder = rememberSaveableStateHolder()
         BackHandler(enabled = draft == null, onBack = ledger::back)
         Surface(Modifier.fillMaxSize()) {
             if (dashboard != null) {
-                MonthlyDashboardScreen(
-                    vehicle = vehicle,
-                    state = dashboard,
-                    onSelect = ledger::selectDashboardMonth,
-                    onRetry = ledger::retryDashboard,
-                    onBack = ledger::back,
-                    onSelectTab = ledger::selectDashboardTab,
-                    onSelectTimeframe = ledger::selectDashboardTimeframe,
-                )
+                screenStateHolder.SaveableStateProvider("dashboard:${vehicle.id}") {
+                    MonthlyDashboardScreen(
+                        vehicle = vehicle,
+                        state = dashboard,
+                        onSelect = ledger::selectDashboardMonth,
+                        onRetry = ledger::retryDashboard,
+                        onBack = ledger::back,
+                        onSelectTab = ledger::selectDashboardTab,
+                        onSelectTimeframe = ledger::selectDashboardTimeframe,
+                    )
+                }
             } else if (draft == null) {
-                historyStateHolder.SaveableStateProvider(vehicle.id) {
+                screenStateHolder.SaveableStateProvider("history:${vehicle.id}") {
                     HistoryView(
-                        vehicle, state, ledger, historyListState,
+                        vehicle, state, ledger,
                         bottomBar = dockComposable,
                         floatingActionButton = entryFab,
                     )
@@ -397,33 +400,35 @@ internal fun LedgerHost(
 
         if (state.toolsOpen) {
             BackHandler(onBack = ledger::closeTools)
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
-            ) {
-                Box(
+            screenStateHolder.SaveableStateProvider("tools") {
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
                 ) {
-                    ToolsHubScreen(
-                        currentVehicle = currentVehicle,
-                        onOpenTripCalculator = ledger::openTripCalculator,
-                        onOpenVehicleManagement = vehicles::openManagement,
-                        onOpenReports = {
-                            if (currentVehicle != null) {
-                                ledger.openDashboardForVehicle(currentVehicle)
-                            }
-                        },
-                        onOpenSettings = {
-                            backupSettings?.open()
-                        },
-                        bottomBar = {},
-                        onOpenReportsExport = if (reportsExport != null) ledger::openReportsExport else null,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) {
+                        ToolsHubScreen(
+                            currentVehicle = currentVehicle,
+                            onOpenTripCalculator = ledger::openTripCalculator,
+                            onOpenVehicleManagement = vehicles::openManagement,
+                            onOpenReports = {
+                                if (currentVehicle != null) {
+                                    ledger.openDashboardForVehicle(currentVehicle)
+                                }
+                            },
+                            onOpenSettings = {
+                                backupSettings?.open()
+                            },
+                            bottomBar = {},
+                            onOpenReportsExport = if (reportsExport != null) ledger::openReportsExport else null,
+                        )
+                    }
+                    dockComposable()
                 }
-                dockComposable()
             }
             return
         }
@@ -438,15 +443,17 @@ internal fun LedgerHost(
             }
             if (reminderVehicle != null) {
                 BackHandler(onBack = reminders::back)
-                RemindersScreen(
-                    vehicle = reminderVehicle,
-                    state = checkNotNull(reminderState),
-                    viewModel = reminders,
-                    notificationOptions = reminderNotificationOptions,
-                    bottomBar = {},
-                    newReminderRequestCount = reminderAddTrigger,
-                    onNewReminder = { reminderAddTrigger++ },
-                )
+                screenStateHolder.SaveableStateProvider("reminders:${reminderVehicle.id}") {
+                    RemindersScreen(
+                        vehicle = reminderVehicle,
+                        state = checkNotNull(reminderState),
+                        viewModel = reminders,
+                        notificationOptions = reminderNotificationOptions,
+                        bottomBar = {},
+                        newReminderRequestCount = reminderAddTrigger,
+                        onNewReminder = { reminderAddTrigger++ },
+                    )
+                }
                 return
             }
         }
@@ -460,30 +467,32 @@ internal fun LedgerHost(
             !staleBackupDismissed &&
             hasHomeEntries &&
             (lastBackupEpoch == null || backupPreferences.isBackupStale())
-        HomeScreen(
-            viewModel = home,
-            state = checkNotNull(homeState),
-            onOpenHistory = ledger::openVehicle,
-            onOpenDashboard = ledger::openDashboardForVehicle,
-            onAddVehicle = vehicles::addVehicle,
-            onEditVehicle = vehicles::editVehicle,
-            onOpenReminders = reminders?.let { it::open },
-            dueReminders = homeReminders?.list?.due,
-            remindersFailed = homeReminders?.loadFailed == true,
-            onRetryReminders = reminders?.let { it::retry },
-            onOpenSettings = backupSettings?.let { it::open },
-            onManageVehicles = vehicles::openManagement,
-            onOpenEntry = ledger::openEntryFromHome,
-            showVehicleSavedBanner = vehicleSaved,
-            onDismissVehicleSaved = vehicles::clearSaveResult,
-            showStaleBackupBanner = showStaleBackupBanner,
-            onDismissStaleBackup = { staleBackupDismissed = true },
-            bottomBar = dockComposable,
-            floatingActionButton = entryFab,
-            onOpenCharts = homeState.selectedVehicle?.let { selected ->
-                { ledger.openDashboardForVehicle(selected, initialTab = DashboardTab.CHARTS) }
-            },
-        )
+        screenStateHolder.SaveableStateProvider("home:${homeState?.selectedVehicle?.id.orEmpty()}") {
+            HomeScreen(
+                viewModel = home,
+                state = checkNotNull(homeState),
+                onOpenHistory = ledger::openVehicle,
+                onOpenDashboard = ledger::openDashboardForVehicle,
+                onAddVehicle = vehicles::addVehicle,
+                onEditVehicle = vehicles::editVehicle,
+                onOpenReminders = reminders?.let { it::open },
+                dueReminders = homeReminders?.list?.due,
+                remindersFailed = homeReminders?.loadFailed == true,
+                onRetryReminders = reminders?.let { it::retry },
+                onOpenSettings = backupSettings?.let { it::open },
+                onManageVehicles = vehicles::openManagement,
+                onOpenEntry = ledger::openEntryFromHome,
+                showVehicleSavedBanner = vehicleSaved,
+                onDismissVehicleSaved = vehicles::clearSaveResult,
+                showStaleBackupBanner = showStaleBackupBanner,
+                onDismissStaleBackup = { staleBackupDismissed = true },
+                bottomBar = dockComposable,
+                floatingActionButton = entryFab,
+                onOpenCharts = homeState.selectedVehicle?.let { selected ->
+                    { ledger.openDashboardForVehicle(selected, initialTab = DashboardTab.CHARTS) }
+                },
+            )
+        }
     } else {
         VehicleScreen(vehicles, ledger::openVehicle, backupSettings?.let { it::open })
     }
@@ -633,6 +642,20 @@ private fun HistoryView(
             }
 
             // Recent records grouped by Jalali month.
+            if (state.entries == null && !state.listFailed) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ResultMessage(state.result, isDelete = state.lastActionWasDelete)
+                    Text(
+                        stringResource(if (state.openingEntry) R.string.ledger_loading_entry else R.string.ledger_loading_recent),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            } else {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -658,15 +681,7 @@ private fun HistoryView(
                             }
                         }
                     }
-                    state.entries == null -> {
-                        item {
-                            Text(
-                                stringResource(if (state.openingEntry) R.string.ledger_loading_entry else R.string.ledger_loading_recent),
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                        }
-                    }
-                    state.entries.isEmpty() -> {
+                    state.entries.isNullOrEmpty() -> {
                         item {
                             OutlinedCard(
                                 modifier = Modifier.fillMaxWidth(),
@@ -785,6 +800,7 @@ private fun HistoryView(
                         }
                     }
                 }
+            }
             }
         }
     }

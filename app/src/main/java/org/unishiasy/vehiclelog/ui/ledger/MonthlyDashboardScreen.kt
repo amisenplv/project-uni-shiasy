@@ -3,8 +3,9 @@ package org.unishiasy.vehiclelog.ui.ledger
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -148,6 +149,7 @@ internal fun MonthlyDashboardScreen(
                 )
             }
 
+            val tabStateHolder = rememberSaveableStateHolder()
             Crossfade(
                 targetState = state.selectedTab,
                 modifier = Modifier
@@ -156,7 +158,8 @@ internal fun MonthlyDashboardScreen(
                 animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
                 label = "dashboardTabCrossfade",
             ) { activeTab ->
-                val tabListState = remember(activeTab) { LazyListState() }
+                tabStateHolder.SaveableStateProvider(activeTab.name) {
+                val tabListState = rememberLazyListState()
                 LazyColumn(
                     state = tabListState,
                     modifier = Modifier
@@ -604,6 +607,7 @@ internal fun MonthlyDashboardScreen(
                         }
                     }
                 }
+            }
             }
             }
         }
