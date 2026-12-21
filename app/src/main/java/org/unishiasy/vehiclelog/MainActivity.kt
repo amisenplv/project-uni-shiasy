@@ -7,8 +7,11 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
+import android.view.animation.PathInterpolator
 import androidx.activity.ComponentActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.unishiasy.vehiclelog.reminders.NotificationChannels
@@ -173,7 +176,24 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        val splashDeadlineMs = SystemClock.elapsedRealtime() + 1_200L
+        splashScreen.setKeepOnScreenCondition {
+            val vState = vehicleViewModel.state.value
+            val stillLoading = vState.vehicles == null && !vState.listFailed
+            stillLoading && SystemClock.elapsedRealtime() < splashDeadlineMs
+        }
+        splashScreen.setOnExitAnimationListener { splashScreenView ->
+            splashScreenView.view.animate()
+                .alpha(0f)
+                .scaleX(1.04f)
+                .scaleY(1.04f)
+                .setDuration(220L)
+                .setInterpolator(PathInterpolator(0.23f, 1f, 0.32f, 1f))
+                .withEndAction { splashScreenView.remove() }
+                .start()
+        }
         val container = (application as VehicleLedgerApplication).container
         var appliedDarkTheme = when (container.appearancePreferences.themeMode.value) {
             ThemeMode.SYSTEM -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
