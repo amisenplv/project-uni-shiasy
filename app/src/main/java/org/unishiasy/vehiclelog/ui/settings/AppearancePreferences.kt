@@ -99,7 +99,7 @@ class AppearancePreferences(context: Context) {
 
     fun setAppLanguage(language: AppLanguage) {
         synchronized(lock) {
-            prefs.edit { putString(KEY_APP_LANGUAGE, language.name) }
+            prefs.edit(commit = true) { putString(KEY_APP_LANGUAGE, language.name) }
             _appLanguage.value = language
         }
     }

@@ -2,6 +2,8 @@ package org.unishiasy.vehiclelog.ui.settings
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -297,7 +299,7 @@ internal fun BackupSettingsScreen(
                                             onClick = {
                                                 if (currentLanguage != language) {
                                                     prefs.setAppLanguage(language)
-                                                    (context as? Activity)?.recreate()
+                                                    context.findActivity()?.recreate()
                                                 }
                                             },
                                         )
@@ -906,4 +908,10 @@ private fun SettingsSectionHeader(
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

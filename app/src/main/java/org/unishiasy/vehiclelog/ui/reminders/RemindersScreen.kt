@@ -106,7 +106,6 @@ import org.unishiasy.vehiclelog.ui.components.HeaderCloseButton
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.LedgerFab
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
-import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
 import org.unishiasy.vehiclelog.ui.components.JalaliDatePickerDialog
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.SheetShape

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -140,7 +141,7 @@ internal class LedgerViewModel(
 
     fun openDashboardForVehicle(
         vehicle: VehicleEntity,
-        month: JalaliMonth? = JalaliDates.monthOf(todayDate()),
+        month: JalaliMonth? = AppCalendar.monthOf(todayDate(), calendarSystem.value)?.toJalaliMonth(),
         initialTab: DashboardTab = DashboardTab.COSTS,
     ) {
         if (state.value.vehicle != null) return
@@ -299,22 +300,29 @@ internal class LedgerViewModel(
                 repository.observeHistoryForVehicle(vehicleId),
                 safeAllReadingsFlow(vehicleId),
                 todayTrigger,
-            ) { entries, readings, today ->
-                Triple(entries, readings, today)
-            }.mapLatest { (entries, readings, today) ->
+                calendarSystem,
+                appLanguage,
+            ) { entries, readings, today, activeCal, activeLang ->
+                DashboardStatsInput(entries, readings, today, activeCal, activeLang)
+            }.mapLatest { (entries, readings, today, activeCal, activeLang) ->
                 withContext(computeDispatcher) {
                     VehicleStatisticsCalculator.calculate(
                         entries = entries,
                         readings = readings,
                         today = today,
                         targetVehicleId = vehicleId,
-                        calendarSystem = calendarSystem.value,
-                        appLanguage = appLanguage.value,
+                        calendarSystem = activeCal,
+                        appLanguage = activeLang,
                     )
                 }
             }
 
-            combine(repository.observeMonthlyReport(vehicleId), statsFlow, ::Pair)
+            val reportFlow = calendarSystem.flatMapLatest { activeCal ->
+                repository.observeMonthlyReport(vehicleId, activeCal)
+                    .mapLatest { report -> activeCal to report }
+            }
+
+            combine(reportFlow, statsFlow, ::Pair)
                 .catch { failure ->
                     if (failure is CancellationException) throw failure
                     if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
@@ -331,15 +339,23 @@ internal class LedgerViewModel(
                         )
                     }
                 }
-                .collect { (report, statistics) ->
+                .collect { (calAndReport, statistics) ->
+                    val (activeCal, report) = calAndReport
+                    val activeCurrentMonth = AppCalendar.monthOf(todayDate(), activeCal)?.toJalaliMonth()
                     updateState { current ->
                         if (current.vehicle?.id != vehicleId || dashboardGeneration != generation) {
                             return@updateState current
+                        }
+                        val existingSelected = current.dashboard?.selectedMonth
+                        val validSelected = existingSelected?.takeIf { sel ->
+                            sel == activeCurrentMonth || report.months.any { it.month == sel }
                         }
                         current.copy(
                             dashboard = current.dashboard?.copy(
                                 report = report,
                                 statistics = statistics,
+                                currentMonth = activeCurrentMonth,
+                                selectedMonth = validSelected,
                                 failed = false,
                             ),
                         )
@@ -522,14 +538,14 @@ internal class LedgerViewModel(
     ) {
         when (field) {
             EntryField.Category -> it
-            EntryField.Amount -> it.copy(amount = value).withFuelAutoCalculation(EntryField.Amount)
+            EntryField.Amount -> it.copy(amount = value).withFuelAutoCalculation(EntryField.Amount, appLanguage.value)
             EntryField.Date -> if (it.category == EntryCategory.Insurance) {
                 it.copy(date = value, policyExpiry = autoPolicyExpiry(value, calendarSystem.value, appLanguage.value))
             } else {
                 it.copy(date = value)
             }
-            EntryField.Volume -> it.copy(volume = value).withFuelAutoCalculation(EntryField.Volume)
-            EntryField.UnitPrice -> it.copy(customFuelPrice = value).withFuelAutoCalculation(EntryField.UnitPrice)
+            EntryField.Volume -> it.copy(volume = value).withFuelAutoCalculation(EntryField.Volume, appLanguage.value)
+            EntryField.UnitPrice -> it.copy(customFuelPrice = value).withFuelAutoCalculation(EntryField.UnitPrice, appLanguage.value)
             EntryField.Mileage -> it.copy(mileage = value)
             EntryField.Notes -> it.copy(notes = value)
             EntryField.PartName -> it.copy(partName = value)
@@ -549,7 +565,7 @@ internal class LedgerViewModel(
     fun selectFuelPrice(price: FuelPrice) = change(
         setOf(EntryField.UnitPrice, EntryField.Amount, EntryField.Volume),
     ) {
-        it.copy(fuelPrice = price).withFuelAutoCalculation(EntryField.UnitPrice)
+        it.copy(fuelPrice = price).withFuelAutoCalculation(EntryField.UnitPrice, appLanguage.value)
     }
 
     fun changeFullTank(isFullTank: Boolean) = change(emptySet()) {
@@ -913,6 +929,14 @@ internal class LedgerViewModel(
         }
     }
 }
+
+private data class DashboardStatsInput(
+    val entries: List<HistoryEntry>,
+    val readings: List<OdometerReadingEntity>,
+    val today: LocalDate,
+    val calendarSystem: CalendarSystem,
+    val appLanguage: AppLanguage,
+)
 
 private fun EntrySaveResult.fieldErrors(): Map<EntryField, Int> = when (this) {
     EntrySaveResult.InvalidOccurrenceDate -> mapOf(EntryField.Date to R.string.ledger_date_invalid)

@@ -1463,9 +1463,8 @@ private fun HomeVehicleCard(
                         text = vehicle.displayLabel,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            textDirection = TextDirection.ContentOrRtl,
                         ),
-                        textAlign = TextAlign.Right,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth().testTag("homeSelectedVehicleName"),
                     )
                     Text(

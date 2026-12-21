@@ -77,16 +77,20 @@ import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.ReportDateIssue
 import org.unishiasy.vehiclelog.data.UnassignedReportEntry
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.AppCalendar
+import org.unishiasy.vehiclelog.domain.AppFormatters
+import org.unishiasy.vehiclelog.domain.CalendarMonth
 import org.unishiasy.vehiclelog.domain.CostStats
 import org.unishiasy.vehiclelog.domain.DistanceStats
 import org.unishiasy.vehiclelog.domain.FillUpPeriodSummary
 import org.unishiasy.vehiclelog.domain.FillUpStats
-import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.domain.JalaliMonth
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.StatisticsTimeframe
-import org.unishiasy.vehiclelog.domain.toPersianGroupedDigits
-import org.unishiasy.vehiclelog.domain.withPersianDigits
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.components.ConsumptionTrendChart
 import org.unishiasy.vehiclelog.ui.components.FuelPriceTrendChart
 import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
@@ -235,18 +239,19 @@ internal fun MonthlyDashboardScreen(
                                                 style = MaterialTheme.typography.displayMedium,
                                             )
                                             HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
+                                            val language = LocalAppLanguage.current
                                             Text(
-                                                text = stringResource(R.string.dashboard_entry_count, entryCount.persian()),
+                                                text = stringResource(R.string.dashboard_entry_count, AppFormatters.formatDigits(entryCount, language)),
                                                 modifier = Modifier.testTag("dashboardEntryCount"),
                                                 style = MaterialTheme.typography.bodySmall,
                                             )
                                             Text(
-                                                text = stringResource(R.string.dashboard_priced_count, pricedCount.persian()),
+                                                text = stringResource(R.string.dashboard_priced_count, AppFormatters.formatDigits(pricedCount, language)),
                                                 modifier = Modifier.testTag("dashboardPricedCount"),
                                                 style = MaterialTheme.typography.bodySmall,
                                             )
                                             Text(
-                                                text = stringResource(R.string.dashboard_unpriced_count, unpricedCount.persian()),
+                                                text = stringResource(R.string.dashboard_unpriced_count, AppFormatters.formatDigits(unpricedCount, language)),
                                                 modifier = Modifier.testTag("dashboardUnpricedCount"),
                                                 style = MaterialTheme.typography.bodySmall,
                                             )
@@ -260,8 +265,8 @@ internal fun MonthlyDashboardScreen(
                                                 pricedCount > 0 && unpricedCount > 0 -> Text(
                                                     text = stringResource(
                                                         R.string.dashboard_mixed_amounts_note,
-                                                        pricedCount.persian(),
-                                                        unpricedCount.persian(),
+                                                        AppFormatters.formatDigits(pricedCount, language),
+                                                        AppFormatters.formatDigits(unpricedCount, language),
                                                     ),
                                                     modifier = Modifier.testTag("dashboardSpendingNote"),
                                                     style = MaterialTheme.typography.bodySmall,
@@ -372,22 +377,23 @@ internal fun MonthlyDashboardScreen(
                                             )
                                         }
                                         val categoryPriced = (totals.entryCount - totals.unpricedEntryCount).coerceAtLeast(0)
+                                        val language = LocalAppLanguage.current
                                         val categoryUnpriced = totals.unpricedEntryCount
                                         val categoryCountText = when {
                                             categoryPriced == 0 && categoryUnpriced > 0 -> stringResource(
                                                 R.string.dashboard_category_unpriced_only,
-                                                categoryUnpriced.persian(),
+                                                AppFormatters.formatDigits(categoryUnpriced, language),
                                             )
 
                                             categoryPriced > 0 && categoryUnpriced > 0 -> stringResource(
                                                 R.string.dashboard_category_mixed,
-                                                categoryPriced.persian(),
-                                                categoryUnpriced.persian(),
+                                                AppFormatters.formatDigits(categoryPriced, language),
+                                                AppFormatters.formatDigits(categoryUnpriced, language),
                                             )
 
                                             else -> stringResource(
                                                 R.string.dashboard_category_priced_only,
-                                                categoryPriced.persian(),
+                                                AppFormatters.formatDigits(categoryPriced, language),
                                             )
                                         }
                                         Text(
@@ -817,11 +823,12 @@ private fun CostPeriodsCard(costStats: CostStats) {
 @Composable
 private fun CostBillsAndAveragesCard(costStats: CostStats) {
     val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
     val lowestText = costStats.lowestBillRials?.takeIf { it > 0L }?.let {
-        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it))
+        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
     } ?: stringResource(R.string.stats_not_recorded)
     val highestText = costStats.highestBillRials?.takeIf { it > 0L }?.let {
-        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it))
+        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
     } ?: stringResource(R.string.stats_not_recorded)
     val dailyText = costStats.dailyAverageRials?.let { tomanLabel(it) }
         ?: stringResource(R.string.stats_not_recorded)
@@ -925,7 +932,10 @@ private fun CostBillsAndAveragesCard(costStats: CostStats) {
             }
             if (costStats.unpricedEntryCount > 0) {
                 Text(
-                    text = stringResource(R.string.stats_unpriced_excluded_note, costStats.unpricedEntryCount.persian()),
+                    text = stringResource(
+                        R.string.stats_unpriced_excluded_note,
+                        AppFormatters.formatDigits(costStats.unpricedEntryCount, LocalAppLanguage.current),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -936,10 +946,11 @@ private fun CostBillsAndAveragesCard(costStats: CostStats) {
 
 @Composable
 private fun FillUpsHeroCard(fillUpStats: FillUpStats) {
+    val language = LocalAppLanguage.current
     val allTime = fillUpStats.allTime
     val litersText = stringResource(
         R.string.stats_fillups_total_liters,
-        "\u2066${formatStatDecimal(allTime.totalLiters, 1)}\u2069",
+        "\u2066${formatStatDecimal(allTime.totalLiters, 1, language)}\u2069",
     )
     val unknownVolumeCount = (allTime.count - allTime.knownVolumeCount).coerceAtLeast(0)
 
@@ -967,12 +978,18 @@ private fun FillUpsHeroCard(fillUpStats: FillUpStats) {
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
             Text(
-                text = stringResource(R.string.stats_fillups_count_label, "\u2066${allTime.count.persian()}\u2069"),
+                text = stringResource(
+                    R.string.stats_fillups_count_label,
+                    "\u2066${AppFormatters.formatDigits(allTime.count, language)}\u2069",
+                ),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (unknownVolumeCount > 0) {
                 Text(
-                    text = stringResource(R.string.stats_fillups_unknown_volume_note, unknownVolumeCount.persian()),
+                    text = stringResource(
+                        R.string.stats_fillups_unknown_volume_note,
+                        AppFormatters.formatDigits(unknownVolumeCount, language),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -1117,21 +1134,22 @@ private fun FillUpsPeriodsCard(fillUpStats: FillUpStats) {
 @Composable
 private fun FillUpsExtremesCard(fillUpStats: FillUpStats) {
     val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
     val notRecorded = stringResource(R.string.stats_not_recorded)
     val minVolText = fillUpStats.minVolumeLiters?.takeIf { it.isFinite() && it > 0.0 }?.let {
-        stringResource(R.string.stats_fillups_total_liters, "\u2066${formatStatDecimal(it, 1)}\u2069")
+        stringResource(R.string.stats_fillups_total_liters, "\u2066${formatStatDecimal(it, 1, language)}\u2069")
     } ?: notRecorded
     val maxVolText = fillUpStats.maxVolumeLiters?.takeIf { it.isFinite() && it > 0.0 }?.let {
-        stringResource(R.string.stats_fillups_total_liters, "\u2066${formatStatDecimal(it, 1)}\u2069")
+        stringResource(R.string.stats_fillups_total_liters, "\u2066${formatStatDecimal(it, 1, language)}\u2069")
     } ?: notRecorded
     val minPriceText = fillUpStats.minUnitPriceRialsPerLiter?.takeIf { it > 0L }?.let {
-        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it))
+        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
     } ?: notRecorded
     val maxPriceText = fillUpStats.maxUnitPriceRialsPerLiter?.takeIf { it > 0L }?.let {
-        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it))
+        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
     } ?: notRecorded
     val latestPriceText = fillUpStats.latestUnitPriceRialsPerLiter?.takeIf { it > 0L }?.let {
-        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it))
+        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
     } ?: notRecorded
 
     OutlinedCard(
@@ -1257,12 +1275,13 @@ private fun DistancePeriodsCard(distanceStats: DistanceStats) {
 @Composable
 private fun DistanceAveragesCard(distanceStats: DistanceStats) {
     val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
     val notRecorded = stringResource(R.string.stats_not_recorded)
     val dailyText = distanceStats.dailyAverageKm?.takeIf { it.isFinite() && it >= 0.0 }?.let {
-        stringResource(R.string.ledger_kilometers, "\u2066${formatStatDecimal(it, 1)}\u2069")
+        stringResource(R.string.ledger_kilometers, "\u2066${formatStatDecimal(it, 1, language)}\u2069")
     } ?: notRecorded
     val monthlyText = distanceStats.monthlyAverageKm?.takeIf { it.isFinite() && it >= 0.0 }?.let {
-        stringResource(R.string.ledger_kilometers, "\u2066${formatStatDecimal(it, 1)}\u2069")
+        stringResource(R.string.ledger_kilometers, "\u2066${formatStatDecimal(it, 1, language)}\u2069")
     } ?: notRecorded
 
     OutlinedCard(
@@ -1398,7 +1417,11 @@ private fun MonthSelector(state: MonthlyDashboardState, onSelect: (JalaliMonth) 
     val currentIndex = months.indexOf(state.selectedMonth)
     val newerMonth = if (currentIndex > 0) months[currentIndex - 1] else null
     val olderMonth = if (currentIndex >= 0 && currentIndex < months.lastIndex) months[currentIndex + 1] else null
-    val label = state.selectedMonth?.let(JalaliDates::formatMonth) ?: stringResource(R.string.dashboard_choose_month)
+    val calendarSystem = LocalCalendarSystem.current
+    val language = LocalAppLanguage.current
+    val label = state.selectedMonth?.let {
+        AppCalendar.formatMonth(CalendarMonth(it.year, it.month), calendarSystem, language)
+    } ?: stringResource(R.string.dashboard_choose_month)
 
     Box(Modifier.fillMaxWidth()) {
         Surface(
@@ -1479,7 +1502,11 @@ private fun MonthSelector(state: MonthlyDashboardState, onSelect: (JalaliMonth) 
                 DropdownMenuItem(
                     text = {
                         Text(
-                            JalaliDates.formatMonth(month),
+                            AppCalendar.formatMonth(
+                                CalendarMonth(month.year, month.month),
+                                LocalCalendarSystem.current,
+                                LocalAppLanguage.current,
+                            ),
                             Modifier.semantics { selected = isCurrent },
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                         )
@@ -1550,21 +1577,23 @@ private fun categoryLabel(key: String): String = when (key) {
 
 @Composable
 private fun tomanLabel(rials: BigInteger): String =
-    stringResource(R.string.dashboard_toman, Money.formatTomanTotal(rials))
+    stringResource(R.string.dashboard_toman, Money.formatTomanTotal(rials, LocalAppLanguage.current))
 
 @Composable
-private fun formatFillUpPeriod(summary: FillUpPeriodSummary): String =
-    stringResource(
+private fun formatFillUpPeriod(summary: FillUpPeriodSummary): String {
+    val language = LocalAppLanguage.current
+    return stringResource(
         R.string.stats_fillups_period_value,
-        "\u2066${summary.count.persian()}\u2069",
-        "\u2066${formatStatDecimal(summary.totalLiters, 1)}\u2069",
+        "\u2066${AppFormatters.formatDigits(summary.count, language)}\u2069",
+        "\u2066${formatStatDecimal(summary.totalLiters, 1, language)}\u2069",
     )
+}
 
 @Composable
 private fun formatL100KmLabel(value: Double): String {
     if (!value.isFinite() || value < 0.0) return stringResource(R.string.home_consumption_insufficient)
     if (value < 0.05) return stringResource(R.string.home_consumption_below_display_precision)
-    val formatted = String.format(Locale.US, "%.1f", value).replace('.', '٫').withPersianDigits()
+    val formatted = AppFormatters.formatDecimal(value, 1, LocalAppLanguage.current)
     return stringResource(R.string.stats_consumption_l100_value, "\u2066$formatted\u2069")
 }
 
@@ -1572,16 +1601,21 @@ private fun formatL100KmLabel(value: Double): String {
 private fun formatTomanPerKm(value: Double): String? {
     if (!value.isFinite() || value <= 0.0) return null
     if (value < 0.1) return stringResource(R.string.stats_toman_per_km_sub_point_one)
-    val formatted = if (value < 10.0) formatStatDecimal(value, 1) else formatStatDecimal(value, 0)
+    val language = LocalAppLanguage.current
+    val formatted = if (value < 10.0) formatStatDecimal(value, 1, language) else formatStatDecimal(value, 0, language)
     return stringResource(R.string.stats_toman_per_km_value, "\u2066$formatted\u2069")
 }
 
 @Composable
 private fun formatKmLabel(km: Long): String =
-    stringResource(R.string.ledger_kilometers, "\u2066${km.toPersianGroupedDigits()}\u2069")
+    stringResource(R.string.ledger_kilometers, "\u2066${km.toLocaleGroupedDigits(LocalAppLanguage.current)}\u2069")
 
-private fun formatStatDecimal(value: Double, maxDecimals: Int = 1): String {
-    if (!value.isFinite()) return "۰"
+private fun formatStatDecimal(
+    value: Double,
+    maxDecimals: Int = 1,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    if (!value.isFinite()) return if (language == AppLanguage.PERSIAN) "۰" else "0"
     val stripped = BigDecimal.valueOf(value)
         .setScale(maxDecimals, RoundingMode.HALF_EVEN)
         .stripTrailingZeros()
@@ -1595,9 +1629,9 @@ private fun formatStatDecimal(value: Double, maxDecimals: Int = 1): String {
     val fracRaw = if (dotIndex >= 0) plain.substring(dotIndex + 1) else ""
     val sign = if (intRaw.startsWith("-")) "−" else ""
     val digitsOnly = intRaw.removePrefix("-")
-    val groupedInt = digitsOnly.reversed().chunked(3).joinToString("٬").reversed()
-    val joined = if (fracRaw.isNotEmpty()) "$sign$groupedInt٫$fracRaw" else "$sign$groupedInt"
-    return joined.withPersianDigits()
+    val groupSep = if (language == AppLanguage.PERSIAN) "٬" else ","
+    val decSep = if (language == AppLanguage.PERSIAN) "٫" else "."
+    val groupedInt = digitsOnly.reversed().chunked(3).joinToString(groupSep).reversed()
+    val joined = if (fracRaw.isNotEmpty()) "$sign$groupedInt$decSep$fracRaw" else "$sign$groupedInt"
+    return AppFormatters.formatDigits(joined, language)
 }
-
-private fun Int.persian(): String = toString().withPersianDigits()

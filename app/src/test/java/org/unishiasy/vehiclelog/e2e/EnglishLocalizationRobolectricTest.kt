@@ -15,12 +15,26 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import java.math.BigInteger
+import java.util.UUID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.unishiasy.vehiclelog.MainActivity
+import org.unishiasy.vehiclelog.data.MonthlyReport
+import org.unishiasy.vehiclelog.data.ReportTotals
+import org.unishiasy.vehiclelog.data.VehicleMonthlyReport
+import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.domain.JalaliMonth
+import org.unishiasy.vehiclelog.ui.ledger.EntryCategory
+import org.unishiasy.vehiclelog.ui.ledger.EntryDraft
+import org.unishiasy.vehiclelog.ui.ledger.EntryField
+import org.unishiasy.vehiclelog.ui.ledger.FuelPrice
+import org.unishiasy.vehiclelog.ui.ledger.MonthlyDashboardScreen
+import org.unishiasy.vehiclelog.ui.ledger.MonthlyDashboardState
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 import org.unishiasy.vehiclelog.ui.theme.InterFontFamily
@@ -77,5 +91,82 @@ class EnglishLocalizationRobolectricTest {
         compose.onNodeWithTag("tripTotalCost").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("1,500").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("10,000").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun entryDraftFuelAutoCalculationAndRatesUseLatinDigitsInEnglish() {
+        val draft = EntryDraft(
+            vehicleId = "v1",
+            id = UUID.randomUUID(),
+            createdAt = 1_000L,
+            category = EntryCategory.Fuel,
+            volume = "20",
+            fuelPrice = FuelPrice.Standard,
+        ).withFuelAutoCalculation(EntryField.Volume, AppLanguage.ENGLISH)
+
+        assertEquals("100,000", draft.amount)
+        assertTrue(draft.amount.none { it in '۰'..'۹' || it == '٬' })
+
+        val derived = EntryDraft(
+            vehicleId = "v1",
+            id = UUID.randomUUID(),
+            createdAt = 1_000L,
+            category = EntryCategory.Fuel,
+            volume = "20",
+            amount = "60000",
+        ).derivedFuelRate(AppLanguage.ENGLISH)
+        assertEquals("3,000", derived)
+
+        val editedSaved = EntryDraft(
+            vehicleId = "v1",
+            id = UUID.randomUUID(),
+            createdAt = 1_000L,
+            editing = true,
+            category = EntryCategory.Fuel,
+            originalFuelAmountRials = 600_000L,
+            originalFuelVolumeMl = 20_000L,
+        ).savedFuelRate(AppLanguage.ENGLISH)
+        assertEquals("3,000", editedSaved)
+    }
+
+    @Test
+    fun monthlyDashboardRendersEnglishGregorianMonthAndLatinDigits() {
+        val month = JalaliMonth(2026, 4)
+        val report = VehicleMonthlyReport(
+            months = listOf(
+                MonthlyReport(
+                    month = month,
+                    totals = ReportTotals(entryCount = 2, totalRials = BigInteger.valueOf(5_000_000L)),
+                    categories = mapOf("fuel" to ReportTotals(entryCount = 2, totalRials = BigInteger.valueOf(5_000_000L))),
+                ),
+            ),
+            unassignedEntries = emptyList(),
+        )
+        val vehicle = VehicleEntity(id = "v1", kind = "car", displayLabel = "Test Car")
+        compose.activity.runOnUiThread {
+            compose.activity.setContent {
+                VehicleLogTheme(
+                    appLanguage = AppLanguage.ENGLISH,
+                    calendarSystem = CalendarSystem.GREGORIAN,
+                    darkTheme = false,
+                ) {
+                    MonthlyDashboardScreen(
+                        vehicle = vehicle,
+                        state = MonthlyDashboardState(
+                            report = report,
+                            currentMonth = month,
+                            selectedMonth = month,
+                        ),
+                        onSelect = {},
+                        onRetry = {},
+                        onBack = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("April 2026", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("500,000", substring = true).assertIsDisplayed()
     }
 }

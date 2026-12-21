@@ -337,7 +337,10 @@ internal data class EntryDraft(
      * Auto-calculates the 3rd fuel field whenever any 2 of {Volume, UnitPrice, Amount} are provided.
      * Respects manual overrides: only fills a field when it is blank/unset or was previously auto-filled.
      */
-    fun withFuelAutoCalculation(editedField: EntryField): EntryDraft {
+    fun withFuelAutoCalculation(
+        editedField: EntryField,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): EntryDraft {
         if (category != EntryCategory.Fuel) return this
         var next = if (autoFilledFuelField == editedField) copy(autoFilledFuelField = null) else this
 
@@ -368,7 +371,7 @@ internal data class EntryDraft(
             } else {
                 next.copy(
                     fuelPrice = FuelPrice.Custom,
-                    customFuelPrice = Money.formatTomanInput(derivedRials),
+                    customFuelPrice = Money.formatTomanInput(derivedRials, language),
                     autoFilledFuelField = EntryField.UnitPrice,
                 )
             }
@@ -381,7 +384,7 @@ internal data class EntryDraft(
                 ) {
                     val calcAmt = Money.calculateFuelCost(rateRials, volMl)
                     if (calcAmt != null) {
-                        next.copy(amount = Money.formatTomanInput(calcAmt), autoFilledFuelField = EntryField.Amount)
+                        next.copy(amount = Money.formatTomanInput(calcAmt, language), autoFilledFuelField = EntryField.Amount)
                     } else {
                         next
                     }
@@ -400,7 +403,7 @@ internal data class EntryDraft(
                 ) {
                     val calcVolMl = Money.calculateFuelVolumeMl(amtRials, rateRials)
                     if (calcVolMl != null) {
-                        next.copy(volume = formatFuelVolumeInput(calcVolMl), autoFilledFuelField = EntryField.Volume)
+                        next.copy(volume = formatFuelVolumeInput(calcVolMl, language), autoFilledFuelField = EntryField.Volume)
                     } else {
                         next
                     }
@@ -418,12 +421,15 @@ internal data class EntryDraft(
     }
 
     /** Approximate per-liter rate implied by a typed amount and volume when no explicit rate is chosen. */
-    val derivedFuelRate: String?
-        get() = if (fuelPrice == null) {
-            Money.formatFuelUnitCost(typedAmountRials, parseFuelVolumeMl(volume))
+    fun derivedFuelRate(language: AppLanguage = AppLanguage.PERSIAN): String? =
+        if (fuelPrice == null) {
+            Money.formatFuelUnitCost(typedAmountRials, parseFuelVolumeMl(volume), language)
         } else {
             null
         }
+
+    val derivedFuelRate: String?
+        get() = derivedFuelRate(AppLanguage.PERSIAN)
 
     fun parsedValidKilometers(): Long? {
         if (omitMileage || mileage.isBlank()) return null

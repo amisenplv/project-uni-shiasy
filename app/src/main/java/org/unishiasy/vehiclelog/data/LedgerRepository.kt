@@ -14,6 +14,7 @@ import org.unishiasy.vehiclelog.data.local.EntryEntity
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 enum class EntrySaveResult {
     Saved,
@@ -54,8 +55,13 @@ class LedgerRepository internal constructor(
 
     fun observeForVehicle(vehicleId: String): Flow<List<EntryEntity>> = dao.observeForVehicle(vehicleId)
 
-    internal fun observeMonthlyReport(vehicleId: String): Flow<VehicleMonthlyReport> =
-        observeForVehicle(vehicleId).map { calculateMonthlyReport(vehicleId, it) }.flowOn(Dispatchers.Default)
+    internal fun observeMonthlyReport(
+        vehicleId: String,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+    ): Flow<VehicleMonthlyReport> =
+        observeForVehicle(vehicleId)
+            .map { calculateMonthlyReport(vehicleId, it, calendarSystem) }
+            .flowOn(Dispatchers.Default)
 
     internal fun observeRecentForVehicle(vehicleId: String): Flow<List<EntryEntity>> = dao.observeRecentForVehicle(vehicleId)
 

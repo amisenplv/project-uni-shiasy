@@ -1633,7 +1633,9 @@ private fun FuelPriceFields(
     LaunchedEffect(revealPriceGroup) {
         if (revealPriceGroup) priceGroup.bringIntoView()
     }
-    val rateLabel = if (draft.editing && draft.savedFuelRate != null) R.string.ledger_fuel_unit_cost_edit
+    val language = LocalAppLanguage.current
+    val savedRate = draft.savedFuelRate(language)
+    val rateLabel = if (draft.editing && savedRate != null) R.string.ledger_fuel_unit_cost_edit
     else R.string.ledger_fuel_unit_cost
     Text(stringResource(rateLabel), style = MaterialTheme.typography.titleSmall)
     Column(
@@ -1647,7 +1649,6 @@ private fun FuelPriceFields(
             ) {
                 for (price in rowPrices) {
                     val rials = price.rialsPerLiter
-                    val language = LocalAppLanguage.current
                     val label = if (rials == null) stringResource(R.string.ledger_fuel_custom_price)
                     else stringResource(R.string.dashboard_toman, Money.formatTomanInput(rials, language))
                     LedgerFilterChip(
@@ -1677,8 +1678,8 @@ private fun FuelPriceFields(
     }
     if (draft.fuelPrice != FuelPrice.Custom) {
         if (draft.fuelPrice == null) {
-            (draft.derivedFuelRate?.let { stringResource(R.string.ledger_fuel_derived_rate, it) }
-                ?: draft.savedFuelRate?.let { stringResource(R.string.ledger_fuel_saved_rate, it) })?.let {
+            (draft.derivedFuelRate(language)?.let { stringResource(R.string.ledger_fuel_derived_rate, it) }
+                ?: savedRate?.let { stringResource(R.string.ledger_fuel_saved_rate, it) })?.let {
                 Text(
                     it,
                     modifier = Modifier.testTag("fuelDerivedRate"),

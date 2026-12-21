@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -179,9 +179,10 @@ class HomeViewModel(
         }
     }.distinctUntilChanged()
 
-    internal val currentMonth = currentDate
-        .map { JalaliDates.monthOf(it) }
-        .distinctUntilChanged()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal val currentMonth = combine(currentDate, calendarSystem) { date, cal ->
+        AppCalendar.monthOf(date, cal)?.toJalaliMonth()
+    }.distinctUntilChanged()
 
     fun refreshToday() {
         val latest = todayDate()
@@ -644,22 +645,24 @@ class HomeViewModel(
                 ledgerRepository.observeHistoryForVehicle(selectedId),
                 safeAllReadingsFlow(selectedId),
                 todayTrigger,
-            ) { history, readings, today ->
-                Triple(history, readings, today)
+                calendarSystem,
+                appLanguage,
+            ) { history, readings, today, activeCalendar, activeLanguage ->
+                HistoryComputeInput(history, readings, today, activeCalendar, activeLanguage)
             }
-                .mapLatest { (history, readings, today) ->
+                .mapLatest { (history, readings, today, activeCalendar, activeLanguage) ->
                     withContext(computeDispatcher) {
                         val stats = VehicleStatisticsCalculator.calculate(
                             entries = history,
                             readings = readings,
                             today = today,
                             targetVehicleId = selectedId,
-                            calendarSystem = calendarSystem.value,
-                            appLanguage = appLanguage.value,
+                            calendarSystem = activeCalendar,
+                            appLanguage = activeLanguage,
                         )
                         val summary = stats.homeFuelSummary
                         val relativeDate = summary.latestUnitPriceOccurredOn?.let {
-                            AppCalendar.formatRelativeDate(it, today, calendarSystem.value, appLanguage.value)
+                            AppCalendar.formatRelativeDate(it, today, activeCalendar, activeLanguage)
                         }
                         val sparkline = HomeSparklineState(
                             points = summary.sparklinePoints,
@@ -711,10 +714,12 @@ class HomeViewModel(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun launchReportObserver(selectedId: String, generation: Long) {
         reportJob?.cancel()
         reportJob = scope.launch {
-            ledgerRepository.observeMonthlyReport(selectedId)
+            calendarSystem
+                .flatMapLatest { cal -> ledgerRepository.observeMonthlyReport(selectedId, cal) }
                 .catch { failure ->
                     if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
                     updateSelectedVehicle(selectedId, generation) { current ->
@@ -805,6 +810,14 @@ class HomeViewModel(
                 }
         }
     }
+
+    private data class HistoryComputeInput(
+        val history: List<HistoryEntry>,
+        val readings: List<OdometerReadingEntity>,
+        val today: LocalDate,
+        val calendarSystem: CalendarSystem,
+        val appLanguage: AppLanguage,
+    )
 
     private data class ComputedHomeHistory(
         val history: List<HistoryEntry>,

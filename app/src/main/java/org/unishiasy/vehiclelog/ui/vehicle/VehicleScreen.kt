@@ -7,7 +7,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.StringRes
-import org.unishiasy.vehiclelog.ui.components.PersianNumericTransformation
+import org.unishiasy.vehiclelog.ui.components.numericVisualTransformation
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
+import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -563,7 +565,7 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         shape = VehicleLogShapes.medium,
         enabled = enabled,
         singleLine = true,
-        visualTransformation = PersianNumericTransformation,
+        visualTransformation = numericVisualTransformation(LocalAppLanguage.current),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         isError = capacityError,
         supportingText = if (capacityError) ({ ErrorText(R.string.vehicle_tank_capacity_invalid) }) else null,
@@ -635,7 +637,13 @@ private fun VehicleModelPicker(
     onDismiss: () -> Unit,
     onSelect: (Int, String) -> Unit,
 ) {
-    var calendar by rememberSaveable { mutableStateOf(input.productionYearCalendar ?: "solar_hijri") }
+    val defaultCalendarSystem = LocalCalendarSystem.current
+    var calendar by rememberSaveable {
+        mutableStateOf(
+            input.productionYearCalendar
+                ?: if (defaultCalendarSystem == CalendarSystem.GREGORIAN) "gregorian" else "solar_hijri",
+        )
+    }
     val today = remember { JalaliDates.captureDefaultDate(Clock.systemUTC()) }
     val currentYear = if (calendar == "solar_hijri") {
         JalaliDates.monthOf(today)?.year ?: JalaliDates.firstSupportedYear
