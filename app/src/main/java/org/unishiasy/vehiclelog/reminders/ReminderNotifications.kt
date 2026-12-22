@@ -133,9 +133,46 @@ internal class ReminderNotifications(
         }
     }
 
+    suspend fun clearAllAndReset(
+        reconcileSchedule: () -> Unit,
+        wipe: suspend () -> Unit,
+    ): RestoreNotificationResult = mutex.withLock {
+        withContext(Dispatchers.IO + NonCancellable) {
+            wipe()
+            try {
+                channels.cancelAll()
+                delivery.reset()
+                reconcileSchedule()
+                RestoreNotificationResult.Reset
+            } catch (_: IOException) {
+                RestoreNotificationResult.CleanupFailed
+            } catch (_: SecurityException) {
+                RestoreNotificationResult.CleanupFailed
+            } catch (_: IllegalStateException) {
+                RestoreNotificationResult.CleanupFailed
+            }
+        }
+    }
+
+    suspend fun clearForReminders(ids: List<String>) = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext
+        mutex.withLock {
+            withContext(NonCancellable) {
+                ids.forEach { rawId ->
+                    channels.cancel(rawId)
+                    runCatching { UUID.fromString(rawId) }.getOrNull()?.let { uuid ->
+                        runCatching { delivery.clear(uuid) }
+                        runCatching { delivery.clearSnooze(uuid) }
+                    }
+                }
+            }
+        }
+        refreshGroupSummary()
+    }
+
     suspend fun reconcile(respectQuietHours: Boolean = false) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            if (!optedIn() || !channels.available()) {
+            if (!optedIn() || !channels.anyChannelAvailable()) {
                 channels.cancelAll()
                 return@withLock
             }
@@ -163,6 +200,15 @@ internal class ReminderNotifications(
             val activeLines = mutableListOf<String>()
             for ((item, urgency) in actionable) {
                 val reminder = item.reminder
+                val channelId = if (urgency == ReminderUrgency.APPROACHING) {
+                    NotificationChannels.APPROACHING_CHANNEL
+                } else {
+                    NotificationChannels.DATE_CHANNEL
+                }
+                if (!channels.available(channelId)) {
+                    channels.cancel(reminder.id)
+                    continue
+                }
                 val id = UUID.fromString(reminder.id)
                 val snoozedUntil = delivery.snoozedUntil(id)?.let { raw ->
                     runCatching { LocalDate.parse(raw) }.getOrNull()
@@ -186,6 +232,31 @@ internal class ReminderNotifications(
                 } else if (alreadyActive) {
                     activeLines += payload.contentText
                 }
+            }
+            channels.updateGroupSummary(activeLines)
+        }
+    }
+
+    /**
+     * Refreshes the grouped summary notification strictly from currently active reminder
+     * notifications without posting or re-alerting individual reminders.
+     */
+    suspend fun refreshGroupSummary() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val activeIds = channels.activeReminderIds()
+            if (!optedIn() || !channels.anyChannelAvailable() || activeIds.size < 2) {
+                channels.updateGroupSummary(emptyList())
+                return@withLock
+            }
+            val today = JalaliDates.captureDefaultDate(clock)
+            val thresholds = thresholdsProvider()
+            val candidates = activeRemindersWithContext?.invoke()
+                ?: activeDateReminders().map { ActiveReminderContext(it, "", null) }
+            val activeLines = candidates.mapNotNull { item ->
+                if (item.reminder.id !in activeIds) return@mapNotNull null
+                val progress = item.reminder.progress(today, item.currentMileageKm, thresholds) ?: return@mapNotNull null
+                if (progress.urgency == ReminderUrgency.NORMAL) return@mapNotNull null
+                buildPayload(item, progress.urgency, today).contentText
             }
             channels.updateGroupSummary(activeLines)
         }

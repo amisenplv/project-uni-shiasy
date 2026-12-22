@@ -24,9 +24,11 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 when (action) {
                     NotificationChannels.ACTION_COMPLETE_REMINDER -> {
                         app.container.reminderRepository.complete(vehicleId, reminderId)
+                        app.container.reminderNotifications.refreshGroupSummary()
                     }
                     NotificationChannels.ACTION_SNOOZE_REMINDER -> {
                         app.container.reminderNotifications.snoozeUntilTomorrow(reminderId)
+                        app.container.reminderNotifications.refreshGroupSummary()
                     }
                 }
             } finally {

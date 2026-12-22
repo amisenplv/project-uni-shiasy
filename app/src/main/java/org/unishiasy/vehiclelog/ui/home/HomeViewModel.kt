@@ -124,6 +124,10 @@ class SelectedVehiclePreferences(context: android.content.Context) {
         prefs.edit { putString(KEY_SELECTED_VEHICLE_ID, vehicleId) }
     }
 
+    fun clearSelectedVehicleId() {
+        prefs.edit { remove(KEY_SELECTED_VEHICLE_ID) }
+    }
+
     companion object {
         private const val KEY_SELECTED_VEHICLE_ID = "selected_vehicle_id"
     }
@@ -198,6 +202,17 @@ class HomeViewModel(
         observeMileageForSelected()
     }
 
+    fun clearSelectionIfMatches(vehicleId: String?) {
+        if (vehicleId == null || state.value.selectedVehicleId == vehicleId) {
+            cancelVehicleObservers()
+            observedVehicleId = null
+            selectionGeneration += 1L
+            mutableMonthlyReport.value = null
+            mutableMonthlyReportState.value = HomeSectionState.Loading
+            mutableState.update { it.withVehicleSelection(null) }
+        }
+    }
+
     private fun HomeUiState.withVehicleSelection(vehicleId: String?): HomeUiState =
         if (selectedVehicleId == vehicleId) this
         else copy(
@@ -209,6 +224,7 @@ class HomeViewModel(
             allHistory = null,
             historyState = HomeSectionState.Loading,
             standaloneReadings = emptyList(),
+            allReadings = emptyList(),
             readingsState = HomeSectionState.Loading,
             monthlyReportStatus = HomeSectionState.Loading,
             odometerDraft = null,
@@ -582,6 +598,7 @@ class HomeViewModel(
                     allHistory = emptyList(),
                     historyState = HomeSectionState.Loaded(emptyList()),
                     standaloneReadings = emptyList(),
+                    allReadings = emptyList(),
                     readingsState = HomeSectionState.Loaded(emptyList()),
                     monthlyReportStatus = HomeSectionState.Loading,
                     dueRemindersCount = 0,

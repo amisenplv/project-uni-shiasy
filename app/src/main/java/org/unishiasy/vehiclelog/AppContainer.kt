@@ -3,6 +3,7 @@ package org.unishiasy.vehiclelog
 import android.content.Context
 import android.util.Log
 import androidx.room.Room
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.unishiasy.vehiclelog.data.LedgerRepository
@@ -29,7 +30,7 @@ import org.unishiasy.vehiclelog.reminders.ReminderNotifications
 import org.unishiasy.vehiclelog.reminders.ReminderScheduling
 
 // Set an exact bundled asset path here only after its redistribution is approved.
-private val approvedCatalogAsset: String? = null
+private val approvedCatalogAsset: String? = "vehicle_catalog_ir.json"
 
 class AppContainer(context: Context) {
     private val applicationContext = context.applicationContext
@@ -47,7 +48,34 @@ class AppContainer(context: Context) {
     val backupPreferences by lazy { org.unishiasy.vehiclelog.ui.settings.BackupPreferences(applicationContext) }
     val reminderPreferences by lazy { org.unishiasy.vehiclelog.ui.settings.ReminderPreferences(applicationContext) }
     val selectedVehiclePreferences by lazy { org.unishiasy.vehiclelog.ui.home.SelectedVehiclePreferences(applicationContext) }
-    val vehicleRepository by lazy { VehicleRepository(database.vehicleDao()) }
+    val vehicleRepository by lazy {
+        VehicleRepository(
+            dao = database.vehicleDao(),
+            onManagedPhotoObsolete = { uri ->
+                org.unishiasy.vehiclelog.data.VehiclePhotoStorage.deleteManagedPhoto(applicationContext, uri)
+            },
+            deleteTransaction = { vehicleId ->
+                database.withTransaction {
+                    val existing = database.vehicleDao().findById(vehicleId)
+                        ?: return@withTransaction org.unishiasy.vehiclelog.data.VehicleDeletionData(deleted = false)
+                    val reminderIds = database.reminderDao().idsForVehicle(vehicleId)
+                    database.odometerDao().deleteAllForVehicle(vehicleId)
+                    database.reminderDao().deleteAllForVehicle(vehicleId)
+                    database.ledgerDao().deleteAllForVehicle(vehicleId)
+                    val rows = database.vehicleDao().deleteById(vehicleId)
+                    org.unishiasy.vehiclelog.data.VehicleDeletionData(
+                        deleted = rows > 0,
+                        photoUri = existing.photoUri,
+                        reminderIds = reminderIds,
+                    )
+                }
+            },
+            onVehicleRemindersDeleted = { reminderIds ->
+                reminderNotifications.clearForReminders(reminderIds)
+                reconcileReminderSchedule()
+            },
+        )
+    }
     val ledgerRepository by lazy {
         LedgerRepository(
             database,

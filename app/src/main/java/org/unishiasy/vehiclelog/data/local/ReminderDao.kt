@@ -20,6 +20,12 @@ internal interface ReminderDao {
     @Query("DELETE FROM reminders WHERE id = :id AND vehicleId = :vehicleId")
     suspend fun deletePolicyReminder(id: String, vehicleId: String)
 
+    @Query("SELECT id FROM reminders WHERE vehicleId = :vehicleId")
+    suspend fun idsForVehicle(vehicleId: String): List<String>
+
+    @Query("DELETE FROM reminders WHERE vehicleId = :vehicleId")
+    suspend fun deleteAllForVehicle(vehicleId: String): Int
+
     @Query("SELECT * FROM reminders WHERE vehicleId = :vehicleId ORDER BY id")
     fun observeForVehicle(vehicleId: String): Flow<List<ReminderEntity>>
 

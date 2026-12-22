@@ -80,6 +80,27 @@ class VehicleInputTest {
         assertNull(withoutKey.vehicle.catalogKey)
     }
 
+    @Test
+    fun validatesManagedAndLegacyPhotoUrisAndRejectsTraversal() {
+        val managed = "app-photo://123e4567-e89b-12d3-a456-426614174000.jpg"
+        val legacy = "content://media/external/images/42"
+        val validManaged = validateVehicleInput("id", input.copy(photoUri = managed)) as VehicleInputValidation.Valid
+        val validLegacy = validateVehicleInput("id", input.copy(photoUri = legacy)) as VehicleInputValidation.Valid
+        assertEquals(managed, validManaged.vehicle.photoUri)
+        assertEquals(legacy, validLegacy.vehicle.photoUri)
+
+        for (bad in listOf(
+            "app-photo://../secret.jpg",
+            "app-photo://not-a-uuid.jpg",
+            "app-photo://123e4567-e89b-12d3-a456-426614174000.png",
+            "file:///data/user/0/ir.farmoon.vehiclelog/files/vehicle-photos/a.jpg",
+            "https://example.com/a.jpg",
+        )) {
+            val result = validateVehicleInput("id", input.copy(photoUri = bad)) as VehicleInputValidation.Valid
+            assertNull("Expected invalid photoUri to be stripped: $bad", result.vehicle.photoUri)
+        }
+    }
+
     private fun assertInvalid(reason: VehicleInputError, input: VehicleInput) {
         assertEquals(VehicleInputValidation.Invalid(reason), validateVehicleInput("id", input))
     }

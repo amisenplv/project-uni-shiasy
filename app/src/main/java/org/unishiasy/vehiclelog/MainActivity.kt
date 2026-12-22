@@ -13,7 +13,9 @@ import android.view.animation.PathInterpolator
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.unishiasy.vehiclelog.ui.ledger.EntryCategory
 import org.unishiasy.vehiclelog.reminders.NotificationChannels
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -62,6 +64,15 @@ class MainActivity : ComponentActivity() {
                     repository = app.container.vehicleRepository,
                     savedStateHandle = createSavedStateHandle(),
                     loadCatalog = app.container::loadVehicleCatalog,
+                    deleteManagedPhoto = { uri ->
+                        org.unishiasy.vehiclelog.data.VehiclePhotoStorage.deleteManagedPhoto(app.applicationContext, uri)
+                    },
+                    appLanguage = app.container.appearancePreferences.appLanguage,
+                    onVehicleDeleted = { deletedId ->
+                        if (app.container.selectedVehiclePreferences.getSelectedVehicleId() == deletedId) {
+                            app.container.selectedVehiclePreferences.clearSelectedVehicleId()
+                        }
+                    },
                 )
             }
         }
@@ -122,6 +133,12 @@ class MainActivity : ComponentActivity() {
                     resolver = app.contentResolver,
                     savedStateHandle = createSavedStateHandle(),
                     onExportRecorded = { app.container.backupPreferences.recordExport() },
+                    onAfterWipe = {
+                        org.unishiasy.vehiclelog.data.VehiclePhotoStorage.deleteAllManagedPhotos(app.applicationContext)
+                        org.unishiasy.vehiclelog.data.export.ShareExportHelper.deleteAllTempFiles(app.applicationContext)
+                        app.container.selectedVehiclePreferences.clearSelectedVehicleId()
+                        app.container.backupPreferences.clearExportRecord()
+                    },
                 )
             }
         }
@@ -161,6 +178,39 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleNotificationDeepLink(intent)
+        handleShortcutIntent(intent)
+    }
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        val action = intent?.action ?: return
+        val category: EntryCategory? = when (action) {
+            ACTION_QUICK_LOG_FUEL -> EntryCategory.Fuel
+            ACTION_QUICK_LOG_EXPENSE -> null
+            else -> return
+        }
+        intent.action = null
+        // Do not clobber an open form/draft.
+        if (ledgerViewModel.state.value.draft != null || vehicleViewModel.state.value.draft != null) return
+        val container = (application as VehicleLedgerApplication).container
+        lifecycleScope.launch {
+            val vehicles = container.vehicleRepository.observeAll().first()
+            if (vehicles.isEmpty()) {
+                vehicleViewModel.addVehicle()
+                return@launch
+            }
+            val selectedId = container.selectedVehiclePreferences.getSelectedVehicleId()
+            val target = vehicles.firstOrNull { it.id == selectedId } ?: vehicles.first()
+            homeViewModel.selectVehicle(target.id)
+            remindersViewModel.clearVehicleState()
+            if (backupSettingsViewModel.state.value.open) backupSettingsViewModel.back()
+            if (ledgerViewModel.state.value.toolsOpen) ledgerViewModel.closeTools()
+            ledgerViewModel.openQuickAdd(target, initialCategory = category)
+        }
+    }
+
+    companion object {
+        const val ACTION_QUICK_LOG_FUEL = "org.unishiasy.vehiclelog.action.QUICK_LOG_FUEL"
+        const val ACTION_QUICK_LOG_EXPENSE = "org.unishiasy.vehiclelog.action.QUICK_LOG_EXPENSE"
     }
 
     private fun handleNotificationDeepLink(intent: Intent?) {
@@ -213,7 +263,10 @@ class MainActivity : ComponentActivity() {
         val initialLanguage = container.appearancePreferences.appLanguage.value
         window.decorView.layoutDirection =
             if (initialLanguage == AppLanguage.PERSIAN) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-        handleNotificationDeepLink(intent)
+        if (savedInstanceState == null) {
+            handleNotificationDeepLink(intent)
+            handleShortcutIntent(intent)
+        }
         val vehicles = vehicleViewModel
         val ledger = ledgerViewModel
         val home = homeViewModel
@@ -263,8 +316,13 @@ class MainActivity : ComponentActivity() {
     }
     @Suppress("DEPRECATION")
     private fun applyWindowTheme(darkTheme: Boolean, themePalette: ThemePalette) {
-        val scheme = resolveColorScheme(themePalette, darkTheme, this)
-        val canvas = scheme.background.toArgb()
+        val lightCanvas = resolveColorScheme(themePalette, false, this).background.toArgb()
+        val darkCanvas = resolveColorScheme(themePalette, true, this).background.toArgb()
+        val canvas = if (darkTheme) darkCanvas else lightCanvas
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+            navigationBarStyle = SystemBarStyle.auto(lightCanvas, darkCanvas) { darkTheme },
+        )
         window.setBackgroundDrawable(ColorDrawable(canvas))
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) window.navigationBarColor = canvas
         WindowCompat.getInsetsController(window, window.decorView).apply {

@@ -65,7 +65,7 @@ internal fun validateVehicleInput(id: String, input: VehicleInput): VehicleInput
             productionYear = year,
             productionYearCalendar = calendar,
             tankCapacityMl = capacity,
-            photoUri = input.photoUri?.takeIf { it.startsWith("content://") },
+            photoUri = input.photoUri?.takeIf { VehiclePhotoStorage.isValidPhotoUri(it) },
         ),
     )
 }

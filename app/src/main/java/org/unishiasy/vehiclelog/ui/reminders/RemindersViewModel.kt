@@ -99,6 +99,12 @@ internal class RemindersViewModel(
         if (!state.value.writing) updateState { it.copy(vehicle = null) }
     }
 
+    fun clearVehicleState() {
+        updateState {
+            RemindersUiState(thresholds = it.thresholds)
+        }
+    }
+
     fun retry() {
         updateState { it.copy(loadAttempt = it.loadAttempt + 1) }
     }

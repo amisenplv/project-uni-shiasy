@@ -78,5 +78,11 @@ class VehicleViewModelTest {
             rows.value = rows.value.toMutableList().apply { this[index] = vehicle }
             return 1
         }
+
+        override suspend fun deleteById(id: String): Int {
+            val before = rows.value.size
+            rows.value = rows.value.filterNot { it.id == id }
+            return if (rows.value.size < before) 1 else 0
+        }
     }
 }

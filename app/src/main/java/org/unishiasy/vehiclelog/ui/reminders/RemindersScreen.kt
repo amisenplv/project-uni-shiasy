@@ -43,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -121,6 +122,7 @@ internal fun RemindersScreen(
     bottomBar: @Composable () -> Unit = {},
     newReminderRequestCount: Int = 0,
     onNewReminder: () -> Unit = {},
+    onLogExpense: ((ReminderEntity) -> Unit)? = null,
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
     val list = state.list.takeIf { state.observedVehicleId == vehicle.id }
@@ -231,10 +233,15 @@ internal fun RemindersScreen(
             onDismissRequest = {
                 if (!state.writing) {
                     showReminderSheet = false
-                    if (state.draft.editing) viewModel.cancelEditing()
+                    viewModel.cancelEditing()
                 }
             },
             sheetState = sheetState,
+            sheetGesturesEnabled = !state.writing,
+            properties = ModalBottomSheetProperties(
+                shouldDismissOnBackPress = !state.writing,
+                shouldDismissOnClickOutside = !state.writing,
+            ),
             shape = SheetShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.testTag("reminderFormSheet"),
@@ -254,7 +261,7 @@ internal fun RemindersScreen(
                     HeaderCloseButton(
                         onClose = {
                             showReminderSheet = false
-                            if (state.draft.editing) viewModel.cancelEditing()
+                            viewModel.cancelEditing()
                         },
                         modifier = Modifier.testTag("reminderSheetClose"),
                         enabled = !state.writing,
@@ -360,6 +367,7 @@ internal fun RemindersScreen(
                             viewModel.prepareRecurringNext(completedReminder)
                             showReminderSheet = true
                         },
+                        onLogExpense = onLogExpense?.let { handler -> { handler(completedReminder) } },
                         onDismiss = viewModel::dismissRecurringPrompt,
                         modifier = Modifier.animateItem(
                             fadeInSpec = tween(150), placementSpec = tween(180), fadeOutSpec = tween(100),
@@ -792,6 +800,7 @@ private fun RecurringNextBanner(
     onScheduleNext: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onLogExpense: (() -> Unit)? = null,
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
     val fontScale = LocalDensity.current.fontScale
@@ -857,6 +866,15 @@ private fun RecurringNextBanner(
                             Text(stringResource(R.string.reminder_recurring_dismiss))
                         }
                     }
+                }
+            }
+            if (onLogExpense != null) {
+                OutlinedButton(
+                    onClick = onLogExpense,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("reminderRecurringLogExpense"),
+                    shape = VehicleLogShapes.medium,
+                ) {
+                    Text(stringResource(R.string.reminder_recurring_log_expense))
                 }
             }
         }

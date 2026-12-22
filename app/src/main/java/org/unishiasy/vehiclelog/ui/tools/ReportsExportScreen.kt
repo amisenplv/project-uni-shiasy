@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.export.ReportExportType
+import org.unishiasy.vehiclelog.data.export.ShareExportHelper
 import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
@@ -74,6 +76,8 @@ internal fun ReportsExportScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val shareChooserTitle = stringResource(R.string.export_share_chooser)
 
     val sellerPdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(ReportExportType.SELLER_MAINTENANCE_PDF.mimeType),
@@ -117,6 +121,21 @@ internal fun ReportsExportScreen(
                 launcher = fullCsvLauncher,
             )
         },
+        onShareSellerPdf = {
+            viewModel.shareReport(context, ReportExportType.SELLER_MAINTENANCE_PDF) { file, mimeType ->
+                ShareExportHelper.launchShareChooser(context, file, mimeType, shareChooserTitle)
+            }
+        },
+        onShareAnnualPdf = {
+            viewModel.shareReport(context, ReportExportType.ANNUAL_JALALI_SUMMARY_PDF) { file, mimeType ->
+                ShareExportHelper.launchShareChooser(context, file, mimeType, shareChooserTitle)
+            }
+        },
+        onShareFullCsv = {
+            viewModel.shareReport(context, ReportExportType.FULL_LEDGER_CSV) { file, mimeType ->
+                ShareExportHelper.launchShareChooser(context, file, mimeType, shareChooserTitle)
+            }
+        },
         onDismissStatus = viewModel::dismissStatus,
         onBack = onBack,
         modifier = modifier,
@@ -148,11 +167,16 @@ internal fun ReportsExportScreen(
     onDismissStatus: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onShareSellerPdf: (() -> Unit)? = null,
+    onShareAnnualPdf: (() -> Unit)? = null,
+    onShareFullCsv: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var yearMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = !state.isExporting, onBack = onBack)
+    BackHandler(enabled = true) {
+        if (!state.isExporting) onBack()
+    }
 
         Scaffold(
             modifier = modifier.fillMaxSize(),
@@ -275,6 +299,22 @@ internal fun ReportsExportScreen(
                                     softWrap = true,
                                 )
                             }
+                            if (onShareSellerPdf != null) {
+                                OutlinedButton(
+                                    onClick = onShareSellerPdf,
+                                    enabled = state.canTriggerExport,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("exportSellerPdfShareButton"),
+                                    shape = VehicleLogShapes.medium,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.export_share_action),
+                                        softWrap = true,
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -390,6 +430,22 @@ internal fun ReportsExportScreen(
                                     softWrap = true,
                                 )
                             }
+                            if (onShareAnnualPdf != null) {
+                                OutlinedButton(
+                                    onClick = onShareAnnualPdf,
+                                    enabled = state.canTriggerExport,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("exportAnnualPdfShareButton"),
+                                    shape = VehicleLogShapes.medium,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.export_share_action),
+                                        softWrap = true,
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -428,6 +484,22 @@ internal fun ReportsExportScreen(
                                     text = stringResource(R.string.export_full_csv_action),
                                     softWrap = true,
                                 )
+                            }
+                            if (onShareFullCsv != null) {
+                                OutlinedButton(
+                                    onClick = onShareFullCsv,
+                                    enabled = state.canTriggerExport,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("exportFullCsvShareButton"),
+                                    shape = VehicleLogShapes.medium,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.export_share_action),
+                                        softWrap = true,
+                                    )
+                                }
                             }
                         }
                     }

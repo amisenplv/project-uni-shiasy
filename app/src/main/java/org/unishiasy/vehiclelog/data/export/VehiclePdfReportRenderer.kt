@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.fonts.Font as SystemFont
+import android.graphics.fonts.FontFamily as SystemFontFamily
 import android.graphics.pdf.PdfDocument
 import android.os.Build
 import android.text.BidiFormatter
@@ -14,6 +16,7 @@ import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import androidx.core.graphics.withSave
 import java.io.ByteArrayOutputStream
+import java.io.FilterOutputStream
 import java.io.OutputStream
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -25,6 +28,7 @@ import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 internal sealed interface PdfDrawCommand {
     data class TextBlock(
@@ -62,11 +66,42 @@ internal data class PdfPageSpec(
 internal class VehiclePdfReportRenderer(private val context: Context) {
 
     private val vazirmatnTypeface: Typeface by lazy {
-        runCatching { context.resources.getFont(R.font.vazirmatn) }.getOrNull() ?: Typeface.DEFAULT
+        loadVariableTypeface(R.font.vazirmatn, weight = 400, fallback = Typeface.DEFAULT)
+    }
+
+    private val vazirmatnBoldTypeface: Typeface by lazy {
+        loadVariableTypeface(R.font.vazirmatn, weight = 700, fallback = Typeface.create(vazirmatnTypeface, Typeface.BOLD))
     }
 
     private val interTypeface: Typeface by lazy {
-        runCatching { context.resources.getFont(R.font.inter) }.getOrNull() ?: Typeface.SANS_SERIF
+        loadVariableTypeface(R.font.inter, weight = 400, fallback = Typeface.SANS_SERIF)
+    }
+
+    private val interBoldTypeface: Typeface by lazy {
+        loadVariableTypeface(R.font.inter, weight = 700, fallback = Typeface.create(interTypeface, Typeface.BOLD))
+    }
+
+    private fun loadVariableTypeface(fontRes: Int, weight: Int, fallback: Typeface): Typeface {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                val font = SystemFont.Builder(context.resources, fontRes)
+                    .setWeight(weight)
+                    .setFontVariationSettings("'wght' $weight")
+                    .build()
+                val family = SystemFontFamily.Builder(font).build()
+                return Typeface.CustomFallbackBuilder(family).build()
+            }
+        }
+        val base = runCatching { context.resources.getFont(fontRes) }.getOrNull() ?: return fallback
+        return if (weight >= 700) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                Typeface.create(base, weight, false)
+            } else {
+                Typeface.create(base, Typeface.BOLD)
+            }
+        } else {
+            base
+        }
     }
 
     private val bidiFormatterFa: BidiFormatter by lazy {
@@ -85,8 +120,12 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         bold: Boolean = false,
         language: AppLanguage = AppLanguage.PERSIAN,
     ): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        val base = if (language == AppLanguage.PERSIAN) vazirmatnTypeface else interTypeface
-        typeface = if (bold) Typeface.create(base, Typeface.BOLD) else base
+        typeface = when {
+            language == AppLanguage.PERSIAN && bold -> vazirmatnBoldTypeface
+            language == AppLanguage.PERSIAN -> vazirmatnTypeface
+            bold -> interBoldTypeface
+            else -> interTypeface
+        }
         if (language == AppLanguage.ENGLISH) {
             fontFeatureSettings = "tnum"
         }
@@ -98,8 +137,9 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         report: SellerHistoryReport,
         outputStream: OutputStream,
         language: AppLanguage = AppLanguage.PERSIAN,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
     ) {
-        val pages = buildSellerPages(report, language)
+        val pages = buildSellerPages(report, language, calendarSystem)
         renderPages(pages, outputStream)
     }
 
@@ -115,6 +155,7 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
     internal fun buildSellerPages(
         report: SellerHistoryReport,
         language: AppLanguage = AppLanguage.PERSIAN,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
     ): List<PdfPageSpec> {
         val isFa = language == AppLanguage.PERSIAN
         val notRecorded = if (isFa) "ثبت نشده" else "Not recorded"
@@ -240,7 +281,8 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
 
         fun drawServiceTableHeader() {
             val colHeaderText = if (isFa) {
-                "تاریخ شمسی   |   نوع سرویس   |   کارکرد   |   مبلغ (تومان)   |   توضیحات"
+                val dateCol = if (calendarSystem == CalendarSystem.GREGORIAN) "تاریخ میلادی" else "تاریخ شمسی"
+                "$dateCol   |   نوع سرویس   |   کارکرد   |   مبلغ (تومان)   |   توضیحات"
             } else {
                 "Date   |   Category   |   Odometer   |   Amount (Toman)   |   Notes"
             }
@@ -578,17 +620,54 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
     }
 
     internal fun renderPages(pages: List<PdfPageSpec>, outputStream: OutputStream) {
+        if (!isRobolectricRuntime()) {
+            val bytesWritten = streamNativePdf(pages, outputStream)
+            if (bytesWritten <= 0L) {
+                throw IllegalStateException("PdfDocument produced empty output on device runtime")
+            }
+            outputStream.flush()
+            return
+        }
         val nativeBytes = tryRenderNativePdf(pages)
         if (nativeBytes != null && nativeBytes.isNotEmpty()) {
             outputStream.write(nativeBytes)
             outputStream.flush()
             return
         }
-        if (!isRobolectricRuntime()) {
-            throw IllegalStateException("PdfDocument produced empty output on device runtime")
-        }
         writeFallbackPdf14(pages, outputStream)
         outputStream.flush()
+    }
+
+    private fun streamNativePdf(pages: List<PdfPageSpec>, outputStream: OutputStream): Long {
+        val document = PdfDocument()
+        try {
+            for (spec in pages) {
+                val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, spec.pageNumber).create()
+                val page = document.startPage(pageInfo)
+                drawPageOnCanvas(page.canvas, spec)
+                document.finishPage(page)
+            }
+            val counting = CountingOutputStream(outputStream)
+            document.writeTo(counting)
+            return counting.bytesWritten
+        } finally {
+            runCatching { document.close() }
+        }
+    }
+
+    private class CountingOutputStream(target: OutputStream) : FilterOutputStream(target) {
+        var bytesWritten: Long = 0L
+            private set
+
+        override fun write(b: Int) {
+            out.write(b)
+            bytesWritten++
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            out.write(b, off, len)
+            bytesWritten += len
+        }
     }
 
     private fun tryRenderNativePdf(pages: List<PdfPageSpec>): ByteArray? {

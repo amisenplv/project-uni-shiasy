@@ -88,5 +88,10 @@ class VehicleRepositoryTest {
             rows[vehicle.id] = vehicle
             return 1
         }
+
+        override suspend fun deleteById(id: String): Int {
+            writeFailure?.let { throw it }
+            return if (rows.remove(id) != null) 1 else 0
+        }
     }
 }

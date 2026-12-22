@@ -99,7 +99,8 @@ import org.unishiasy.vehiclelog.ui.theme.ButtonShape
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.SheetShape
 import org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto
-import org.unishiasy.vehiclelog.ui.vehicle.toPersianYear
+import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.vehicle.toLocaleYear
 
 enum class MainTab {
     HOME,
@@ -983,7 +984,7 @@ fun VehicleSwitcherSheet(
                                 )
                                 car.productionYear?.let { year ->
                                     Text(
-                                        text = stringResource(R.string.vehicle_model_year, year.toPersianYear()),
+                                        text = stringResource(R.string.vehicle_model_year, year.toLocaleYear(LocalAppLanguage.current)),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

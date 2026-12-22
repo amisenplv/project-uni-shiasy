@@ -84,6 +84,33 @@ class LedgerRepository internal constructor(
     fun observeAllReadings(vehicleId: String): Flow<List<OdometerReadingEntity>> =
         readings.observeAllForVehicle(vehicleId)
 
+    suspend fun recentStationNames(vehicleId: String, category: String, limit: Int = 6): List<String> =
+        try {
+            dao.recentStationNames(vehicleId, category, limit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SQLiteException) {
+            emptyList()
+        } catch (_: IllegalStateException) {
+            emptyList()
+        }
+
+    suspend fun latestFuelUnitPriceRialsPerLiter(vehicleId: String): Long? =
+        try {
+            val row = dao.latestFuelPriceRow(vehicleId) ?: return null
+            org.unishiasy.vehiclelog.domain.Money.effectiveFuelUnitPriceRialsPerLiter(
+                explicitUnitPriceRialsPerLiter = row.fuelUnitPriceRialsPerLiter,
+                amountRials = row.amountRials,
+                fuelVolumeMl = row.fuelVolumeMl,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SQLiteException) {
+            null
+        } catch (_: IllegalStateException) {
+            null
+        }
+
     suspend fun create(
         id: UUID,
         createdAtEpochMillis: Long,
@@ -145,7 +172,7 @@ class LedgerRepository internal constructor(
                     ReminderEntity(
                         id = serviceReminderId.toString(),
                         vehicleId = input.vehicleId,
-                        title = serviceReminder.title,
+                        title = serviceReminder.title.trim(),
                         dueOn = serviceReminder.dueOn,
                         dueKilometers = serviceReminder.dueKilometers,
                         state = ReminderState.Active.key,

@@ -37,4 +37,8 @@
     <string name="export_status_storage_failure">Could not create or save the report. Please try again.</string>
     <string name="export_status_vehicle_missing">Selected vehicle was not found.</string>
     <string name="export_status_dismiss">Dismiss</string>
+    <string name="export_share_action">Share</string>
+    <string name="export_share_chooser">Share report</string>
+    <string name="export_share_unavailable">No app was found to share this file.</string>
+    <string name="export_status_shared">Report ready to share.</string>
 </resources>

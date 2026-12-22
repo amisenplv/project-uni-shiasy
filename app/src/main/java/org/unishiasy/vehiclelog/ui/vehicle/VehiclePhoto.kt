@@ -1,6 +1,5 @@
 package org.unishiasy.vehiclelog.ui.vehicle
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,10 +13,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import java.io.IOException
+import java.io.FileInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.data.VehiclePhotoStorage
 
 @Composable
 internal fun VehiclePhoto(photoUri: String?) {
@@ -29,29 +29,19 @@ internal fun VehiclePhoto(photoUri: String?) {
 @Composable
 internal fun rememberVehiclePhoto(photoUri: String?, maxDimension: Int): ImageBitmap? {
     if (photoUri == null) return null
-    val resolver = LocalContext.current.contentResolver
-    return key(photoUri, resolver, maxDimension) {
+    val context = LocalContext.current
+    return key(photoUri, context, maxDimension) {
         produceState<ImageBitmap?>(null) {
             value = withContext(Dispatchers.IO) {
-                val uri = Uri.parse(photoUri)
-                try {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                    val largestSide = maxOf(bounds.outWidth, bounds.outHeight)
-                    if (largestSide <= 0) return@withContext null
-
-                    val options = BitmapFactory.Options().apply { inSampleSize = 1 }
-                    while (largestSide / options.inSampleSize > maxDimension) options.inSampleSize *= 2
-                    resolver.openInputStream(uri)?.use {
-                        BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
-                    }
-                } catch (_: IOException) {
-                    null
-                } catch (_: SecurityException) {
-                    null
-                } catch (_: IllegalArgumentException) {
-                    null
+                val managedFile = VehiclePhotoStorage.resolvePhotoFile(context, photoUri)
+                val openStream = if (managedFile != null) {
+                    { if (managedFile.isFile) FileInputStream(managedFile) else null }
+                } else {
+                    val uri = Uri.parse(photoUri)
+                    val resolver = context.contentResolver
+                    { resolver.openInputStream(uri) }
                 }
+                VehiclePhotoStorage.decodeScaledUprightBitmap(openStream, maxDimension)?.asImageBitmap()
             }
         }.value
     }

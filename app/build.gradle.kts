@@ -12,7 +12,7 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "org.mewlog.vehiclelog"
+        applicationId = "ir.farmoon.vehiclelog"
         minSdk = 26
         targetSdk = 36
         versionCode = 9

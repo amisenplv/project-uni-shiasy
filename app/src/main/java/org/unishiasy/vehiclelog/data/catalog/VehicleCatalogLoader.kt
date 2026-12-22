@@ -62,6 +62,17 @@ internal object VehicleCatalogLoader {
                         requiredText(alias, "$path.aliases[$aliasIndex]")
                     }
                 }.orEmpty(),
+                tankCapacityLiters = entry["tankCapacityLiters"]?.takeUnless { it == JsonNull }?.let { value ->
+                    val number = value as? JsonPrimitive
+                    require(number != null && !number.isString) {
+                        "$path.tankCapacityLiters must be a positive number."
+                    }
+                    val parsed = number.content.toDoubleOrNull()
+                    require(parsed != null && parsed.isFinite() && parsed > 0.0 && parsed <= 500.0) {
+                        "$path.tankCapacityLiters must be a positive number."
+                    }
+                    parsed
+                },
             )
         }
         return VehicleCatalog(entries)

@@ -90,25 +90,36 @@ internal fun commonCarPartsFor(language: AppLanguage): List<String> = when (lang
     AppLanguage.ENGLISH -> commonCarPartsEn
 }
 
-private const val PART_NOTE_PREFIX = "قطعه: "
+private const val PART_NOTE_PREFIX_FA = "قطعه: "
+private const val PART_NOTE_PREFIX_EN = "Part: "
 
 internal fun extractPartAndNotes(category: EntryCategory?, rawNotes: String?): Pair<String, String> {
     val text = rawNotes.orEmpty()
     if (category != EntryCategory.Repair && category != EntryCategory.Parts) return "" to text
     val lines = text.lines()
     val first = lines.firstOrNull().orEmpty()
-    if (!first.startsWith(PART_NOTE_PREFIX)) return "" to text
-    val part = first.removePrefix(PART_NOTE_PREFIX).trim()
+    val matchedPrefix = when {
+        first.startsWith(PART_NOTE_PREFIX_FA) -> PART_NOTE_PREFIX_FA
+        first.startsWith(PART_NOTE_PREFIX_EN) -> PART_NOTE_PREFIX_EN
+        else -> return "" to text
+    }
+    val part = first.removePrefix(matchedPrefix).trim()
     val rest = lines.drop(1).joinToString("\n").trimStart('\n')
     return part to rest
 }
 
-internal fun combinePartAndNotes(category: EntryCategory?, partName: String, notes: String): String {
+internal fun combinePartAndNotes(
+    category: EntryCategory?,
+    partName: String,
+    notes: String,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
     val trimmedNotes = notes.trim()
     if (category != EntryCategory.Repair && category != EntryCategory.Parts) return trimmedNotes
     val trimmedPart = partName.trim()
     if (trimmedPart.isEmpty()) return trimmedNotes
-    val header = "$PART_NOTE_PREFIX$trimmedPart"
+    val prefix = if (language == AppLanguage.ENGLISH) PART_NOTE_PREFIX_EN else PART_NOTE_PREFIX_FA
+    val header = "$prefix$trimmedPart"
     return if (trimmedNotes.isEmpty()) header else "$header\n$trimmedNotes"
 }
 
@@ -283,7 +294,7 @@ internal data class EntryDraft(
                 partName = parsedPartName,
                 stationName = entry.stationName.orEmpty(),
                 isFullTank = entry.isFullTank,
-                time = formatEntryTime(entry.occurredAtMinute).orEmpty(),
+                time = formatEntryTime(entry.occurredAtMinute, language).orEmpty(),
                 policyType = entry.policyType,
                 policyExpiry = entry.policyExpiresOn?.let { AppCalendar.formatDateInput(it, calendar, language) }.orEmpty(),
                 policyReminder = entry.policyReminder,
@@ -602,7 +613,7 @@ internal data class EntryDraft(
                 occurredOn = gregorian,
                 amountRials = rials,
                 fuelVolumeLiters = liters,
-                notes = combinePartAndNotes(category, partName, notes),
+                notes = combinePartAndNotes(category, partName, notes, language),
                 stationName = stationName.trim().takeIf { (isFuel || category == EntryCategory.Wash) && it.isNotBlank() },
                 isFullTank = isFullTank && category == EntryCategory.Fuel,
                 occurredAtMinute = minute,

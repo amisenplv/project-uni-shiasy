@@ -42,4 +42,17 @@
     <string name="entry_service_reminder_title_oil_change">Next oil change</string>
     <string name="entry_service_reminder_title_repair">Next repair follow-up</string>
     <string name="entry_service_reminder_title_parts">Next parts check</string>
+
+    <!-- Battery Optimization Guidance -->
+    <string name="reminder_battery_guidance">On some phones (such as Xiaomi and Samsung), battery savers may delay periodic reminder checks. If needed, set Farmoon battery usage to Unrestricted in app settings.</string>
+    <string name="reminder_battery_app_settings">App &amp; battery settings</string>
+
+    <!-- Log Expense from Completed Reminder -->
+    <string name="reminder_recurring_log_expense">Log expense for this service</string>
+
+    <!-- Launcher App Shortcuts -->
+    <string name="shortcut_log_fuel_short">Log fuel</string>
+    <string name="shortcut_log_fuel_long">Quickly log a new fuel fill-up</string>
+    <string name="shortcut_log_expense_short">Log expense</string>
+    <string name="shortcut_log_expense_long">Quickly log a new expense or service</string>
 </resources>

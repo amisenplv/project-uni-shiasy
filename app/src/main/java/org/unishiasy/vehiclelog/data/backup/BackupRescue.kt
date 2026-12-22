@@ -2,6 +2,7 @@ package org.unishiasy.vehiclelog.data.backup
 
 import android.util.JsonReader
 import android.util.JsonToken
+import android.util.MalformedJsonException
 import java.io.BufferedWriter
 import java.io.EOFException
 import java.io.FilterInputStream
@@ -10,6 +11,7 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.io.OutputStreamWriter
+import java.nio.charset.CharacterCodingException
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.zip.GZIPInputStream
@@ -204,6 +206,10 @@ internal object BackupRescue {
     } catch (_: ZipException) {
         BackupResult.Failure(BackupError.MalformedJson)
     } catch (_: EOFException) {
+        BackupResult.Failure(BackupError.MalformedJson)
+    } catch (_: MalformedJsonException) {
+        BackupResult.Failure(BackupError.MalformedJson)
+    } catch (_: CharacterCodingException) {
         BackupResult.Failure(BackupError.MalformedJson)
     } catch (_: IllegalStateException) {
         BackupResult.Failure(BackupError.MalformedJson)

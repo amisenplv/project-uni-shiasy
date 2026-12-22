@@ -2,8 +2,10 @@ package org.unishiasy.vehiclelog.ui.reminders
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -144,6 +146,28 @@ internal fun ReminderNotificationOptions(notifications: ReminderNotifications, r
                         else R.string.reminder_notification_system_settings,
                     ),
                 )
+            }
+            Text(
+                text = stringResource(R.string.reminder_battery_guidance),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("settingsBatteryGuidance"),
+            )
+            TextButton(
+                onClick = {
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null),
+                    )
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        // Safe no-op if device lacks a settings activity handler.
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("settingsBatteryAppSettings"),
+            ) {
+                Text(stringResource(R.string.reminder_battery_app_settings))
             }
         }
     }

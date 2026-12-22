@@ -331,4 +331,49 @@ class EntryDraftTest {
         ).validate() as DraftValidation.Valid
         assertEquals("تعمیر بعدی: لنت ترمز", repairWithSeparateReminderPart.serviceReminder?.title)
     }
+
+    @Test
+    fun editUsesGregorianCalendarAndEnglishDigitsAndPartPrefixRoundTripsAcrossLanguages() {
+        val id = java.util.UUID.randomUUID()
+        val entity = org.unishiasy.vehiclelog.data.local.EntryEntity(
+            id = id.toString(),
+            vehicleId = vehicleId,
+            category = EntryCategory.Repair.key,
+            occurredOn = "2026-03-21",
+            createdAtEpochMillis = 1_700_000_000_000L,
+            notes = "Part: Brake pads\nFront axle",
+            amountRials = 2_500_000L,
+            fuelVolumeMl = null,
+            occurredAtMinute = 9 * 60 + 5,
+        )
+        val reading = org.unishiasy.vehiclelog.data.local.OdometerReadingEntity(
+            id = java.util.UUID.randomUUID().toString(),
+            vehicleId = vehicleId,
+            occurredOn = "2026-03-21",
+            kilometers = 42_000L,
+            entryId = id.toString(),
+        )
+        val draft = EntryDraft.edit(
+            org.unishiasy.vehiclelog.data.EntryWithReading(entity, reading),
+            calendar = org.unishiasy.vehiclelog.ui.settings.CalendarSystem.GREGORIAN,
+            language = org.unishiasy.vehiclelog.ui.settings.AppLanguage.ENGLISH,
+        )!!
+        assertEquals("2026-03-21", draft.date)
+        assertEquals("09:05", draft.time)
+        assertEquals("250,000", draft.amount)
+        assertEquals("42000", draft.mileage)
+        assertEquals("Brake pads", draft.partName)
+        assertEquals("Front axle", draft.notes)
+
+        val validEn = draft.validate(
+            calendar = org.unishiasy.vehiclelog.ui.settings.CalendarSystem.GREGORIAN,
+            language = org.unishiasy.vehiclelog.ui.settings.AppLanguage.ENGLISH,
+        ) as DraftValidation.Valid
+        assertEquals("Part: Brake pads\nFront axle", validEn.input.notes)
+
+        // Legacy Persian prefix still extracts cleanly when editing in English.
+        val (legacyPart, legacyNotes) = extractPartAndNotes(EntryCategory.Repair, "قطعه: لنت ترمز\nجلو")
+        assertEquals("لنت ترمز", legacyPart)
+        assertEquals("جلو", legacyNotes)
+    }
 }

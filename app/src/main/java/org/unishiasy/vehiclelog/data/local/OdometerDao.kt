@@ -58,4 +58,7 @@ internal interface OdometerDao {
 
     @Query("DELETE FROM odometer_readings WHERE id = :id AND entryId IS NULL")
     suspend fun deleteStandalone(id: String): Int
+
+    @Query("DELETE FROM odometer_readings WHERE vehicleId = :vehicleId")
+    suspend fun deleteAllForVehicle(vehicleId: String): Int
 }

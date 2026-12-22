@@ -512,4 +512,40 @@
     <string name="reminder_notification_test_sent">Test notification sent.</string>
     <string name="reminder_notification_test_blocked">Cannot send notification. Check notification permission in Android settings.</string>
     <string name="reminder_notification_system_settings">Android notification settings</string>
+
+    <!-- Delete Vehicle & Wipe Local Data -->
+    <string name="vehicle_delete">Delete vehicle</string>
+    <string name="vehicle_delete_confirm_title">Delete this vehicle permanently?</string>
+    <string name="vehicle_delete_confirm_body">Deleting “%1$s” permanently removes all expenses, odometer readings, and reminders for this vehicle. This cannot be undone.</string>
+    <string name="vehicle_delete_confirm_action">Delete permanently</string>
+    <string name="vehicle_deleted">Vehicle and its linked data were deleted.</string>
+    <string name="vehicle_deleting">Deleting vehicle…</string>
+
+    <string name="backup_wipe_title">Erase all local data</string>
+    <string name="backup_wipe_explanation">To start fresh or restore a backup file, you can erase all vehicles, expenses, odometer readings, reminders, and saved vehicle photos on this device.</string>
+    <string name="backup_wipe_action">Erase all local data</string>
+    <string name="backup_wipe_confirm_title">Erase all local data?</string>
+    <string name="backup_wipe_confirm_body">This permanently deletes every vehicle, expense, odometer reading, reminder, and local photo in Farmoon. Export a backup first if you need to keep them.</string>
+    <string name="backup_wipe_confirm_action">Yes, erase everything</string>
+    <string name="backup_wiping">Erasing local data…</string>
+    <string name="backup_wiped">All local data has been erased. You can now add a new vehicle or restore from a backup file.</string>
+    <string name="backup_wiped_notification_warning">Local data was erased, but clearing previous notification state did not complete. Check notification settings.</string>
+
+    <!-- Backup Share -->
+    <string name="backup_share">Share backup</string>
+    <string name="backup_rescue_share">Share rescue file</string>
+    <string name="backup_share_chooser">Share backup file</string>
+    <string name="backup_share_unavailable">No app was found to share this file.</string>
+    <string name="backup_share_disclaimer">Sharing does not confirm the target app saved or sent the file, and does not update the last backup date.</string>
+
+    <!-- About: Developer Contact & GitHub -->
+    <string name="settings_support_email_button">Support / Bug report email</string>
+    <string name="settings_support_email_copy">Copy support email</string>
+    <string name="settings_support_email_copied">Support email copied.</string>
+    <string name="settings_support_email_subject">Farmoon Support (%1$s)</string>
+    <string name="settings_support_email_body">Please describe your issue or feedback:\n\n---\nFarmoon version: %1$s (%2$s)\nAndroid API: %3$s\nDevice: %4$s %5$s\n(No vehicle or ledger data is included.)</string>
+    <string name="settings_support_email_no_app">No email app found; support email copied.</string>
+    <string name="settings_github_button">Developer GitHub</string>
+    <string name="settings_github_copied">GitHub URL copied.</string>
+    <string name="settings_github_no_app">No browser found to open the link; URL copied.</string>
 </resources>

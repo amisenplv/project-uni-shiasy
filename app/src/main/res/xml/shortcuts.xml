@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_log_fuel"
+        android:enabled="true"
+        android:icon="@drawable/ic_fuel"
+        android:shortcutShortLabel="@string/shortcut_log_fuel_short"
+        android:shortcutLongLabel="@string/shortcut_log_fuel_long">
+        <intent
+            android:action="org.unishiasy.vehiclelog.action.QUICK_LOG_FUEL"
+            android:targetPackage="ir.farmoon.vehiclelog"
+            android:targetClass="org.unishiasy.vehiclelog.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="quick_log_expense"
+        android:enabled="true"
+        android:icon="@drawable/ic_wallet"
+        android:shortcutShortLabel="@string/shortcut_log_expense_short"
+        android:shortcutLongLabel="@string/shortcut_log_expense_long">
+        <intent
+            android:action="org.unishiasy.vehiclelog.action.QUICK_LOG_EXPENSE"
+            android:targetPackage="ir.farmoon.vehiclelog"
+            android:targetClass="org.unishiasy.vehiclelog.MainActivity" />
+    </shortcut>
+</shortcuts>

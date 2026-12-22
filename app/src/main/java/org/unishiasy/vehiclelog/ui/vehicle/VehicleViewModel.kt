@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
@@ -17,6 +18,7 @@ import org.unishiasy.vehiclelog.data.VehicleSaveResult
 import org.unishiasy.vehiclelog.data.catalog.VehicleCatalog
 import org.unishiasy.vehiclelog.data.catalog.VehicleCatalogEntry
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 
 internal data class VehicleUiState(
     val vehicles: List<VehicleEntity>? = null,
@@ -24,6 +26,10 @@ internal data class VehicleUiState(
     val managingList: Boolean = false,
     val draft: VehicleDraft? = null,
     val saving: Boolean = false,
+    val deleting: Boolean = false,
+    val pendingDeleteConfirmation: Boolean = false,
+    val importingPhoto: Boolean = false,
+    val photoError: Boolean = false,
     val saveResult: VehicleSaveResult? = null,
     val catalog: VehicleCatalog? = null,
 )
@@ -34,9 +40,15 @@ internal class VehicleViewModel(
     private val repository: VehicleRepository,
     private val savedStateHandle: SavedStateHandle? = null,
     loadCatalog: suspend () -> VehicleCatalog? = { null },
+    private val deleteManagedPhoto: (String) -> Unit = {},
+    private val appLanguage: StateFlow<AppLanguage> = MutableStateFlow(AppLanguage.PERSIAN),
+    private val onVehicleDeleted: (String) -> Unit = {},
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle))
     val state = mutableState.asStateFlow()
+    private val pendingDraftPhotos = mutableSetOf<String>().apply {
+        savedStateHandle?.get<ArrayList<String>>(KEY_PENDING_PHOTOS)?.let(::addAll)
+    }
 
     init {
         observeVehicles()
@@ -72,7 +84,10 @@ internal class VehicleViewModel(
     }
 
     fun closeManagement() {
-        updateState { if (it.saving) it else it.copy(managingList = false, draft = null, saveResult = null) }
+        val current = mutableState.value
+        if (current.saving || current.importingPhoto) return
+        cleanupPendingDraftPhotos()
+        updateState { it.copy(managingList = false, draft = null, photoError = false, saveResult = null) }
     }
 
     fun clearSaveResult() {
@@ -80,25 +95,31 @@ internal class VehicleViewModel(
     }
 
     fun addVehicle() {
-        updateState { it.copy(draft = VehicleDraft(), saveResult = null) }
+        val current = mutableState.value
+        if (current.saving || current.importingPhoto) return
+        cleanupPendingDraftPhotos()
+        updateState { it.copy(draft = VehicleDraft(), photoError = false, saveResult = null) }
     }
 
     fun editVehicle(vehicle: VehicleEntity) {
+        val current = mutableState.value
+        if (current.saving || current.importingPhoto) return
+        cleanupPendingDraftPhotos()
         val input = VehicleInput(
             displayLabel = vehicle.displayLabel,
             catalogKey = vehicle.catalogKey,
-            productionYear = vehicle.productionYear?.toPersianYear(),
+            productionYear = vehicle.productionYear?.toLocaleYear(appLanguage.value),
             productionYearCalendar = vehicle.productionYearCalendar,
             photoUri = vehicle.photoUri,
             tankCapacityLiters = vehicle.tankCapacityMl?.let { java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString() }.orEmpty(),
         )
-        updateState { it.copy(draft = VehicleDraft(vehicle.id, input), saveResult = null) }
+        updateState { it.copy(draft = VehicleDraft(vehicle.id, input), photoError = false, saveResult = null) }
     }
 
     fun changeInput(change: (VehicleInput) -> VehicleInput) {
         updateState { current ->
             val draft = current.draft
-            if (draft == null || current.saving) current
+            if (draft == null || current.saving || current.importingPhoto) current
             else current.copy(draft = draft.copy(input = change(draft.input)), saveResult = null)
         }
     }
@@ -106,9 +127,18 @@ internal class VehicleViewModel(
     fun selectCatalogEntry(entry: VehicleCatalogEntry) {
         updateState { current ->
             val draft = current.draft
-            if (draft == null || current.saving || current.catalog == null) return@updateState current
+            if (draft == null || current.saving || current.importingPhoto || current.catalog == null) return@updateState current
 
-            val input = draft.input.copy(displayLabel = entry.displayLabel, catalogKey = entry.key)
+            val tankText = if (draft.input.tankCapacityLiters.isBlank() && entry.tankCapacityLiters != null) {
+                java.math.BigDecimal.valueOf(entry.tankCapacityLiters).stripTrailingZeros().toPlainString()
+            } else {
+                draft.input.tankCapacityLiters
+            }
+            val input = draft.input.copy(
+                displayLabel = entry.displayLabel,
+                catalogKey = entry.key,
+                tankCapacityLiters = tankText,
+            )
             val result = current.saveResult.takeUnless {
                 it == VehicleSaveResult.InvalidInput(VehicleInputError.BlankDisplayLabel)
             }
@@ -116,21 +146,132 @@ internal class VehicleViewModel(
         }
     }
 
+    fun importDraftPhoto(import: suspend () -> String?) {
+        val current = mutableState.value
+        val draftId = current.draft?.id
+        if (current.draft == null || current.saving || current.importingPhoto) return
+        updateState { it.copy(importingPhoto = true, photoError = false) }
+        viewModelScope.launch {
+            val imported = try {
+                import()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                null
+            }
+            val latest = mutableState.value
+            val stillSameDraft = latest.draft != null && latest.draft.id == draftId && !latest.saving
+            if (imported == null) {
+                updateState { it.copy(importingPhoto = false, photoError = stillSameDraft) }
+                return@launch
+            }
+            if (!stillSameDraft) {
+                if (org.unishiasy.vehiclelog.data.VehiclePhotoStorage.isManagedPhotoUri(imported)) {
+                    deleteManagedPhoto(imported)
+                }
+                updateState { it.copy(importingPhoto = false) }
+                return@launch
+            }
+            updateState { it.copy(importingPhoto = false, photoError = false) }
+            setDraftPhoto(imported)
+        }
+    }
+
+    fun setDraftPhoto(photoUri: String?) {
+        val current = mutableState.value
+        val draft = current.draft
+        if (draft == null || current.saving || current.importingPhoto) {
+            if (photoUri != null && org.unishiasy.vehiclelog.data.VehiclePhotoStorage.isManagedPhotoUri(photoUri)) {
+                deleteManagedPhoto(photoUri)
+            }
+            return
+        }
+        val previous = draft.input.photoUri
+        if (previous != null && previous != photoUri && pendingDraftPhotos.remove(previous)) {
+            deleteManagedPhoto(previous)
+        }
+        if (photoUri != null && org.unishiasy.vehiclelog.data.VehiclePhotoStorage.isManagedPhotoUri(photoUri)) {
+            pendingDraftPhotos.add(photoUri)
+        }
+        savedStateHandle?.set(KEY_PENDING_PHOTOS, ArrayList(pendingDraftPhotos))
+        updateState { st ->
+            val activeDraft = st.draft ?: return@updateState st
+            st.copy(
+                draft = activeDraft.copy(input = activeDraft.input.copy(photoUri = photoUri)),
+                photoError = false,
+                saveResult = null,
+            )
+        }
+    }
+
     fun cancel() {
-        updateState { if (it.saving) it else it.copy(draft = null, saveResult = null) }
+        val current = mutableState.value
+        if (current.saving || current.deleting || current.importingPhoto) return
+        cleanupPendingDraftPhotos()
+        updateState { it.copy(draft = null, pendingDeleteConfirmation = false, photoError = false, saveResult = null) }
+    }
+
+    fun requestDeleteDraftVehicle() {
+        val current = mutableState.value
+        if (current.draft?.id == null || current.saving || current.deleting || current.importingPhoto) return
+        updateState { it.copy(pendingDeleteConfirmation = true) }
+    }
+
+    fun cancelDeleteDraftVehicle() {
+        if (mutableState.value.deleting) return
+        updateState { it.copy(pendingDeleteConfirmation = false) }
+    }
+
+    fun confirmDeleteDraftVehicle() {
+        val current = mutableState.value
+        val vehicleId = current.draft?.id ?: return
+        if (current.saving || current.deleting || current.importingPhoto) return
+        updateState { it.copy(deleting = true, pendingDeleteConfirmation = false, saveResult = null) }
+        viewModelScope.launch {
+            val result = repository.delete(vehicleId)
+            val deleted = result is VehicleSaveResult.Deleted
+            if (deleted) {
+                cleanupPendingDraftPhotos()
+                onVehicleDeleted(vehicleId)
+            }
+            updateState {
+                it.copy(
+                    draft = if (deleted) null else it.draft,
+                    deleting = false,
+                    pendingDeleteConfirmation = false,
+                    photoError = if (deleted) false else it.photoError,
+                    saveResult = result,
+                )
+            }
+        }
+    }
+
+    private fun cleanupPendingDraftPhotos(keepUri: String? = null) {
+        val toDelete = pendingDraftPhotos.filter { it != keepUri }
+        pendingDraftPhotos.clear()
+        savedStateHandle?.set(KEY_PENDING_PHOTOS, ArrayList<String>())
+        toDelete.forEach(deleteManagedPhoto)
     }
 
     fun save() {
         val current = mutableState.value
         val draft = current.draft ?: return
-        if (current.saving) return
+        if (current.saving || current.importingPhoto) return
         updateState { it.copy(saving = true, saveResult = null) }
         viewModelScope.launch {
             val result = if (draft.id == null) repository.create(draft.input)
             else repository.update(draft.id, draft.input)
             val saved = result is VehicleSaveResult.Created || result is VehicleSaveResult.Updated
+            if (saved) {
+                cleanupPendingDraftPhotos(keepUri = draft.input.photoUri)
+            }
             updateState {
-                it.copy(draft = if (saved) null else draft, saving = false, saveResult = result)
+                it.copy(
+                    draft = if (saved) null else draft,
+                    saving = false,
+                    photoError = if (saved) false else it.photoError,
+                    saveResult = result,
+                )
             }
         }
     }
@@ -167,6 +308,7 @@ internal class VehicleViewModel(
         private const val KEY_DRAFT_PHOTO = "vehicle_vm_draft_photo"
         private const val KEY_DRAFT_CAPACITY = "vehicle_vm_draft_capacity"
         private const val KEY_DRAFT_CALENDAR = "vehicle_vm_draft_calendar"
+        private const val KEY_PENDING_PHOTOS = "vehicle_vm_pending_photos"
 
         private fun restoreInitialState(handle: SavedStateHandle?): VehicleUiState {
             if (handle == null) return VehicleUiState()

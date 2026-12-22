@@ -42,4 +42,17 @@
     <string name="entry_service_reminder_title_oil_change">تعویض روغن بعدی</string>
     <string name="entry_service_reminder_title_repair">پیگیری تعمیر بعدی</string>
     <string name="entry_service_reminder_title_parts">بازبینی قطعات بعدی</string>
+
+    <!-- Battery Optimization Guidance -->
+    <string name="reminder_battery_guidance">در برخی گوشی‌ها (مثل شیائومی و سامسونگ)، محدودیت باتری ممکن است بررسی دوره‌ای یادآورها را با تأخیر همراه کند. در صورت نیاز، مصرف باتری فرمون را روی «بدون محدودیت» بگذارید.</string>
+    <string name="reminder_battery_app_settings">تنظیمات برنامه و باتری</string>
+
+    <!-- Log Expense from Completed Reminder -->
+    <string name="reminder_recurring_log_expense">ثبت هزینه برای این سرویس</string>
+
+    <!-- Launcher App Shortcuts -->
+    <string name="shortcut_log_fuel_short">ثبت سوخت</string>
+    <string name="shortcut_log_fuel_long">ثبت سریع سوخت‌گیری جدید</string>
+    <string name="shortcut_log_expense_short">ثبت هزینه</string>
+    <string name="shortcut_log_expense_long">ثبت سریع هزینه یا سرویس جدید</string>
 </resources>

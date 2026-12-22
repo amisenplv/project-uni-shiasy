@@ -59,6 +59,8 @@ internal data class LedgerUiState(
     val toolsOpen: Boolean = false,
     val tripCalculatorOpen: Boolean = false,
     val reportsExportOpen: Boolean = false,
+    val recentFuelStations: List<String> = emptyList(),
+    val recentWashStations: List<String> = emptyList(),
 ) {
     val recent: List<HistoryEntry>? get() = entries
 }
@@ -137,6 +139,7 @@ internal class LedgerViewModel(
             ),
         )
         if (current.vehicle == null) observe(vehicle.id)
+        loadRepeatEntryHints(vehicle.id, applyLastFuelPrice = initialCategory == EntryCategory.Fuel)
     }
 
     fun openDashboardForVehicle(
@@ -190,6 +193,13 @@ internal class LedgerViewModel(
 
     fun closeTools() {
         updateState { it.copy(toolsOpen = false, tripCalculatorOpen = false, reportsExportOpen = false) }
+    }
+
+    fun clearVehicleState() {
+        observation?.cancel()
+        dashboardGeneration++
+        dashboardObservation?.cancel()
+        setState(LedgerUiState())
     }
 
     fun openEntryFromHome(vehicle: VehicleEntity, entryId: String) {
@@ -375,6 +385,44 @@ internal class LedgerViewModel(
                 lastActionWasDelete = false,
             ),
         )
+        loadRepeatEntryHints(vehicle.id, applyLastFuelPrice = true)
+    }
+
+    private fun loadRepeatEntryHints(vehicleId: String, applyLastFuelPrice: Boolean) {
+        viewModelScope.launch {
+            val fuelStations = repository.recentStationNames(vehicleId, EntryCategory.Fuel.key)
+            val washStations = repository.recentStationNames(vehicleId, EntryCategory.Wash.key)
+            val lastRate = if (applyLastFuelPrice) repository.latestFuelUnitPriceRialsPerLiter(vehicleId) else null
+            updateState { current ->
+                if (current.vehicle?.id != vehicleId) return@updateState current
+                val updatedDraft = current.draft?.let { d ->
+                    if (applyLastFuelPrice && !d.editing && !current.draftChanged &&
+                        d.category == EntryCategory.Fuel && d.fuelPrice == null && d.customFuelPrice.isBlank() &&
+                        lastRate != null && lastRate > 0L
+                    ) {
+                        val preset = FuelPrice.entries.firstOrNull { it.rialsPerLiter == lastRate }
+                        if (preset != null) {
+                            d.copy(fuelPrice = preset)
+                        } else {
+                            d.copy(
+                                fuelPrice = FuelPrice.Custom,
+                                customFuelPrice = org.unishiasy.vehiclelog.domain.Money.formatTomanInput(
+                                    lastRate,
+                                    appLanguage.value,
+                                ),
+                            )
+                        }
+                    } else {
+                        d
+                    }
+                }
+                current.copy(
+                    draft = updatedDraft,
+                    recentFuelStations = fuelStations,
+                    recentWashStations = washStations,
+                )
+            }
+        }
     }
 
     fun editEntry(id: String) {
@@ -390,7 +438,7 @@ internal class LedgerViewModel(
         viewModelScope.launch {
             val (draft, failure) = try {
                 val saved = repository.findWithReading(uuid)?.takeIf { it.entry.vehicleId == vehicle.id }
-                val draft = saved?.let(EntryDraft::edit)
+                val draft = saved?.let { EntryDraft.edit(it, calendarSystem.value, appLanguage.value) }
                 draft to EntrySaveResult.NotFound.takeIf { draft == null }
             } catch (_: SQLiteException) {
                 null to EntrySaveResult.StorageFailure

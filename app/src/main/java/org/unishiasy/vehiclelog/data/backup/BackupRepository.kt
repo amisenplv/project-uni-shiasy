@@ -16,8 +16,8 @@ import org.unishiasy.vehiclelog.reminders.ReminderNotifications
 import org.unishiasy.vehiclelog.reminders.RestoreNotificationResult
 
 internal enum class BackupOutcome {
-    Exported, Restored, RestoredWithNotificationWarning, Canceled, LedgerPopulated,
-    TooLarge, UnsupportedFormat, InvalidData, FileUnavailable, StorageFailure,
+    Exported, Restored, RestoredWithNotificationWarning, Wiped, WipedWithNotificationWarning,
+    Canceled, LedgerPopulated, TooLarge, UnsupportedFormat, InvalidData, FileUnavailable, StorageFailure,
 }
 
 internal data class BackupCapacityWarning(
@@ -153,6 +153,24 @@ internal class BackupRepository(
             is BackupResult.Failure -> return@backupOperation result.reason.toOutcome()
         }
         restoreSnapshot(snapshot, verifyRemote, verifyLocal)
+    }
+
+    suspend fun wipeAllLocalData(
+        onAfterDbWipe: () -> Unit = {},
+    ): BackupOutcome = backupOperation {
+        val result = notifications.clearAllAndReset(reconcileSchedule) {
+            database.withTransaction {
+                dao.deleteAllReadings()
+                dao.deleteAllReminders()
+                dao.deleteAllEntries()
+                dao.deleteAllVehicles()
+            }
+            onAfterDbWipe()
+        }
+        when (result) {
+            RestoreNotificationResult.CleanupFailed -> BackupOutcome.WipedWithNotificationWarning
+            RestoreNotificationResult.Reset, RestoreNotificationResult.LedgerPopulated -> BackupOutcome.Wiped
+        }
     }
 
     private suspend fun restoreSnapshot(

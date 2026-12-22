@@ -1,11 +1,11 @@
 package org.unishiasy.vehiclelog.ui.vehicle
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import org.unishiasy.vehiclelog.data.VehiclePhotoStorage
 import androidx.annotation.StringRes
 import org.unishiasy.vehiclelog.ui.components.numericVisualTransformation
 import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
@@ -42,6 +42,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -123,7 +124,7 @@ internal fun VehicleScreen(
                         HeaderCloseButton(
                             onClose = viewModel::cancel,
                             modifier = Modifier.testTag("vehicleCancel"),
-                            enabled = !state.saving,
+                            enabled = !state.saving && !state.deleting && !state.importingPhoto,
                         )
                     },
                 )
@@ -143,7 +144,7 @@ internal fun VehicleScreen(
                     actionLabel = stringResource(R.string.vehicle_save),
                     onAction = viewModel::save,
                     modifier = Modifier.navigationBarsPadding(),
-                    isActionBusy = state.saving,
+                    isActionBusy = state.saving || state.deleting || state.importingPhoto,
                     actionTestTag = "vehicleSave",
                 )
             }
@@ -182,6 +183,10 @@ private fun VehicleList(
         is VehicleSaveResult.Created, is VehicleSaveResult.Updated -> Text(
             stringResource(R.string.vehicle_saved),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        is VehicleSaveResult.Deleted -> Text(
+            stringResource(R.string.vehicle_deleted),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("vehicleDeletedFeedback"),
         )
         else -> Unit
     }
@@ -432,7 +437,7 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
     }
     val calendarError = invalid == VehicleInputError.UnsupportedYearCalendar ||
         (invalid == VehicleInputError.YearAndCalendarMustBePaired && year.isNotBlank())
-    val enabled = !state.saving
+    val enabled = !state.saving && !state.deleting && !state.importingPhoto
     val focusManager = LocalFocusManager.current
     val nameField = remember { BringIntoViewRequester() }
     LaunchedEffect(nameError) {
@@ -487,6 +492,7 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         shape = VehicleLogShapes.medium,
         enabled = enabled,
         singleLine = true,
+        visualTransformation = numericVisualTransformation(LocalAppLanguage.current),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
         isError = yearError != null,
@@ -502,9 +508,10 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("vehicleModelPickerOpen"),
     ) { Text(stringResource(R.string.vehicle_choose_model)) }
     if (yearPickerOpen) {
+        val language = LocalAppLanguage.current
         VehicleModelPicker(input, onDismiss = { yearPickerOpen = false }) { selectedYear, calendar ->
             viewModel.changeInput {
-                it.copy(productionYear = selectedYear.toPersianYear(), productionYearCalendar = calendar)
+                it.copy(productionYear = selectedYear.toLocaleYear(language), productionYearCalendar = calendar)
             }
             yearPickerOpen = false
         }
@@ -528,17 +535,10 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         }
     }
     VehiclePhoto(input.photoUri)
-    val resolver = LocalContext.current.contentResolver
-    var photoError by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            photoError = try {
-                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                viewModel.changeInput { it.copy(photoUri = uri.toString()) }
-                false
-            } catch (_: SecurityException) {
-                true
-            }
+            viewModel.importDraftPhoto { VehiclePhotoStorage.importPhoto(context, uri) }
         }
     }
     OutlinedButton(
@@ -550,12 +550,12 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
     }
     if (input.photoUri != null) {
         TextButton(
-            onClick = { viewModel.changeInput { it.copy(photoUri = null) } },
+            onClick = { viewModel.setDraftPhoto(null) },
             enabled = enabled,
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.vehicle_photo_remove)) }
     }
-    if (photoError) ErrorText(R.string.vehicle_photo_error)
+    if (state.photoError) ErrorText(R.string.vehicle_photo_error)
     val capacityError = invalid == VehicleInputError.InvalidTankCapacity
     OutlinedTextField(
         value = input.tankCapacityLiters,
@@ -574,6 +574,56 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         VehicleSaveResult.NotFound -> ErrorText(R.string.vehicle_not_found)
         VehicleSaveResult.StorageFailure -> ErrorText(R.string.vehicle_save_failed)
         else -> Unit
+    }
+    if (draft.id != null) {
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = viewModel::requestDeleteDraftVehicle,
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("vehicleDeleteButton"),
+            shape = VehicleLogShapes.medium,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) {
+            Text(stringResource(if (state.deleting) R.string.vehicle_deleting else R.string.vehicle_delete))
+        }
+    }
+    if (state.pendingDeleteConfirmation && draft.id != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelDeleteDraftVehicle,
+            title = { Text(stringResource(R.string.vehicle_delete_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.vehicle_delete_confirm_body,
+                        input.displayLabel.ifBlank { "—" },
+                    ),
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = viewModel::cancelDeleteDraftVehicle,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("vehicleDeleteCancel"),
+                ) {
+                    Text(stringResource(R.string.date_picker_close))
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::confirmDeleteDraftVehicle,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("vehicleDeleteConfirm"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Text(stringResource(R.string.vehicle_delete_confirm_action))
+                }
+            },
+        )
     }
 }
 

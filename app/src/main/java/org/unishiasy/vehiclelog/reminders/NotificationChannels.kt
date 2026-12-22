@@ -67,6 +67,8 @@ internal class NotificationChannels(
             manager.getNotificationChannel(channelId)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    fun anyChannelAvailable(): Boolean = available(DATE_CHANNEL) || available(APPROACHING_CHANNEL)
+
     fun post(reminderId: String, title: String): Boolean {
         val loc = localizedContext()
         return post(
@@ -169,7 +171,12 @@ internal class NotificationChannels(
     }
 
     fun updateGroupSummary(activeLines: List<String>) {
-        if (activeLines.size < 2 || !available(DATE_CHANNEL)) {
+        val summaryChannel = when {
+            available(DATE_CHANNEL) -> DATE_CHANNEL
+            available(APPROACHING_CHANNEL) -> APPROACHING_CHANNEL
+            else -> null
+        }
+        if (activeLines.size < 2 || summaryChannel == null) {
             manager.cancel(SUMMARY_NOTIFICATION_ID)
             return
         }
@@ -190,7 +197,7 @@ internal class NotificationChannels(
         )
         val inbox = Notification.InboxStyle().setBigContentTitle(summaryTitle)
         activeLines.take(5).forEach(inbox::addLine)
-        val summary = Notification.Builder(context, DATE_CHANNEL)
+        val summary = Notification.Builder(context, summaryChannel)
             .setSmallIcon(R.drawable.ic_farmoon_brand)
             .setColor(BRAND_ACCENT_COLOR)
             .setCategory(Notification.CATEGORY_REMINDER)

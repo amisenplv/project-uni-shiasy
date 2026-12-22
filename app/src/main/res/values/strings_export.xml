@@ -37,4 +37,8 @@
     <string name="export_status_storage_failure">ساخت یا ذخیره گزارش انجام نشد. دوباره تلاش کنید.</string>
     <string name="export_status_vehicle_missing">خودروی انتخاب‌شده پیدا نشد.</string>
     <string name="export_status_dismiss">بستن</string>
+    <string name="export_share_action">اشتراک‌گذاری</string>
+    <string name="export_share_chooser">اشتراک‌گذاری گزارش</string>
+    <string name="export_share_unavailable">برنامه‌ای برای اشتراک‌گذاری فایل پیدا نشد.</string>
+    <string name="export_status_shared">گزارش برای اشتراک‌گذاری آماده شد.</string>
 </resources>

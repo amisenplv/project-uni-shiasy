@@ -2,8 +2,12 @@ package org.unishiasy.vehiclelog.ui.settings
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.selection.selectable
@@ -84,6 +90,7 @@ import org.unishiasy.vehiclelog.BuildConfig
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.ReminderThresholds
 import org.unishiasy.vehiclelog.data.backup.BackupOutcome
+import org.unishiasy.vehiclelog.data.export.ShareExportHelper
 import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.withLocaleDigits
@@ -645,6 +652,30 @@ internal fun BackupSettingsScreen(
                                 ),
                             )
                         }
+                        val shareBackupChooserTitle = stringResource(R.string.backup_share_chooser)
+                        OutlinedButton(
+                            onClick = {
+                                viewModel.shareBackup(context, rescue = false) { file, mimeType ->
+                                    ShareExportHelper.launchShareChooser(context, file, mimeType, shareBackupChooserTitle)
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("backupShare"),
+                            shape = VehicleLogShapes.medium,
+                            enabled = idle,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.backup_share),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.backup_share_disclaimer),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         if (state.capacityWarning?.nearLimit == true || state.outcome == BackupOutcome.TooLarge) {
                             Text(
                                 text = stringResource(R.string.backup_capacity_warning),
@@ -667,6 +698,24 @@ internal fun BackupSettingsScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.backup_rescue_export),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.shareBackup(context, rescue = true) { file, mimeType ->
+                                        ShareExportHelper.launchShareChooser(context, file, mimeType, shareBackupChooserTitle)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("backupRescueShare"),
+                                shape = VehicleLogShapes.medium,
+                                enabled = idle,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.backup_rescue_share),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                 )
                             }
@@ -736,6 +785,71 @@ internal fun BackupSettingsScreen(
                     }
                 }
 
+                // Wipe All Local Data Card
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = VehicleLogShapes.large,
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = stringResource(R.string.backup_wipe_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        Text(
+                            text = stringResource(R.string.backup_wipe_explanation),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(
+                            onClick = viewModel::requestWipeConfirmation,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("backupWipeAll"),
+                            shape = VehicleLogShapes.medium,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            enabled = idle,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.backup_wipe_action),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                    }
+                }
+
+                if (state.pendingWipeConfirmation) {
+                    AlertDialog(
+                        onDismissRequest = viewModel::cancelWipeConfirmation,
+                        title = { Text(stringResource(R.string.backup_wipe_confirm_title)) },
+                        text = { Text(stringResource(R.string.backup_wipe_confirm_body)) },
+                        dismissButton = {
+                            TextButton(
+                                onClick = viewModel::cancelWipeConfirmation,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("backupWipeCancel"),
+                            ) {
+                                Text(stringResource(R.string.date_picker_close))
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = viewModel::confirmWipeAllLocalData,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("backupWipeConfirm"),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError,
+                                ),
+                            ) {
+                                Text(stringResource(R.string.backup_wipe_confirm_action))
+                            }
+                        },
+                    )
+                }
+
                 // Cloud Button if available
                 if (cloudSettings != null) {
                     OutlinedButton(
@@ -753,14 +867,26 @@ internal fun BackupSettingsScreen(
 
                 // Result feedback card
                 val message = when {
-                    state.working && state.action == BackupAction.Export -> R.string.backup_exporting
+                    state.working && state.action == BackupAction.Wipe -> R.string.backup_wiping
+                    state.working && (
+                        state.action == BackupAction.Export ||
+                            state.action == BackupAction.RescueExport ||
+                            state.action == BackupAction.ShareExport ||
+                            state.action == BackupAction.ShareRescueExport
+                        ) -> R.string.backup_exporting
                     state.working -> R.string.backup_restoring
+                    state.shareError -> R.string.backup_share_unavailable
                     state.outcome != null -> outcomeMessage(state.outcome)
                     else -> null
                 }
                 if (message != null) {
-                    val isSuccess = state.outcome == BackupOutcome.Exported || state.outcome == BackupOutcome.Restored
-                    val isError = state.outcome != null && !isSuccess && state.outcome != BackupOutcome.Canceled
+                    val isSuccess = state.outcome == BackupOutcome.Exported ||
+                        state.outcome == BackupOutcome.Restored ||
+                        state.outcome == BackupOutcome.Wiped
+                    val isWarning = state.outcome == BackupOutcome.RestoredWithNotificationWarning ||
+                        state.outcome == BackupOutcome.WipedWithNotificationWarning
+                    val isError = state.shareError ||
+                        (state.outcome != null && !isSuccess && !isWarning && state.outcome != BackupOutcome.Canceled)
 
                     OutlinedCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -768,6 +894,7 @@ internal fun BackupSettingsScreen(
                         colors = CardDefaults.outlinedCardColors(
                             containerColor = when {
                                 isSuccess -> semanticColors.successSurface
+                                isWarning -> semanticColors.warningSurface
                                 isError -> semanticColors.dangerSurface
                                 else -> semanticColors.wash
                             }
@@ -776,6 +903,7 @@ internal fun BackupSettingsScreen(
                             1.dp,
                             when {
                                 isSuccess -> semanticColors.successEdge
+                                isWarning -> semanticColors.warningEdge
                                 isError -> semanticColors.dangerEdge
                                 else -> MaterialTheme.colorScheme.outlineVariant
                             }
@@ -790,6 +918,7 @@ internal fun BackupSettingsScreen(
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = when {
                                 isSuccess -> semanticColors.onSuccess
+                                isWarning -> semanticColors.onWarning
                                 isError -> semanticColors.onDanger
                                 else -> MaterialTheme.colorScheme.onSurface
                             },
@@ -844,6 +973,71 @@ internal fun BackupSettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        var contactFeedbackRes by remember { mutableStateOf<Int?>(null) }
+                        val supportSubject = stringResource(R.string.settings_support_email_subject, BuildConfig.VERSION_NAME)
+                        val supportBody = stringResource(
+                            R.string.settings_support_email_body,
+                            BuildConfig.VERSION_NAME,
+                            BuildConfig.VERSION_CODE.toString(),
+                            Build.VERSION.SDK_INT.toString(),
+                            Build.MANUFACTURER,
+                            Build.MODEL,
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val mailUri = Uri.parse("mailto:$SUPPORT_EMAIL")
+                                    .buildUpon()
+                                    .appendQueryParameter("subject", supportSubject)
+                                    .appendQueryParameter("body", supportBody)
+                                    .build()
+                                val mailIntent = Intent(Intent.ACTION_SENDTO, mailUri)
+                                try {
+                                    context.startActivity(mailIntent)
+                                    contactFeedbackRes = null
+                                } catch (_: ActivityNotFoundException) {
+                                    copyToClipboard(context, "support_email", SUPPORT_EMAIL)
+                                    contactFeedbackRes = R.string.settings_support_email_no_app
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settingsSupportEmail"),
+                            shape = VehicleLogShapes.medium,
+                        ) {
+                            Text(stringResource(R.string.settings_support_email_button))
+                        }
+                        TextButton(
+                            onClick = {
+                                copyToClipboard(context, "support_email", SUPPORT_EMAIL)
+                                contactFeedbackRes = R.string.settings_support_email_copied
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settingsCopySupportEmail"),
+                        ) {
+                            Text(stringResource(R.string.settings_support_email_copy))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(DEVELOPER_GITHUB_URL))
+                                try {
+                                    context.startActivity(viewIntent)
+                                    contactFeedbackRes = null
+                                } catch (_: ActivityNotFoundException) {
+                                    copyToClipboard(context, "github_url", DEVELOPER_GITHUB_URL)
+                                    contactFeedbackRes = R.string.settings_github_no_app
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settingsDeveloperGithub"),
+                            shape = VehicleLogShapes.medium,
+                        ) {
+                            Text(stringResource(R.string.settings_github_button))
+                        }
+                        contactFeedbackRes?.let { res ->
+                            Text(
+                                text = stringResource(res),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("settingsContactFeedback"),
+                            )
+                        }
                     }
                 }
             }
@@ -867,6 +1061,8 @@ private fun outcomeMessage(outcome: BackupOutcome): Int = when (outcome) {
     BackupOutcome.Exported -> R.string.backup_exported
     BackupOutcome.Restored -> R.string.backup_restored
     BackupOutcome.RestoredWithNotificationWarning -> R.string.backup_restored_notification_warning
+    BackupOutcome.Wiped -> R.string.backup_wiped
+    BackupOutcome.WipedWithNotificationWarning -> R.string.backup_wiped_notification_warning
     BackupOutcome.Canceled -> R.string.backup_canceled
     BackupOutcome.LedgerPopulated -> R.string.backup_populated
     BackupOutcome.TooLarge -> R.string.backup_too_large
@@ -874,6 +1070,14 @@ private fun outcomeMessage(outcome: BackupOutcome): Int = when (outcome) {
     BackupOutcome.InvalidData -> R.string.backup_invalid
     BackupOutcome.FileUnavailable -> R.string.backup_file_unavailable
     BackupOutcome.StorageFailure -> R.string.backup_storage_failure
+}
+
+internal const val SUPPORT_EMAIL = "amir.plv1382@gmail.com"
+internal const val DEVELOPER_GITHUB_URL = "https://github.com/amisenplv"
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
 @Composable

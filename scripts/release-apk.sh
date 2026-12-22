@@ -89,7 +89,7 @@ export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$project_root/.gradle/local-user-home}"
 export JAVA_HOME ANDROID_HOME
 
-application_id=org.mewlog.vehiclelog
+application_id=ir.farmoon.vehiclelog
 output_root="$project_root/build/releases"
 destination="$output_root/$version_code"
 mkdir -p -- "$output_root"
@@ -121,7 +121,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-apk_name="vehiclelog-$version_code-$version_name.apk"
+apk_name="farmoon-$version_code-$version_name.apk"
 aligned_apk="$stage/aligned.apk"
 signed_apk="$stage/$apk_name"
 "$build_tools/zipalign" -P 16 4 "$unsigned_apk" "$aligned_apk"

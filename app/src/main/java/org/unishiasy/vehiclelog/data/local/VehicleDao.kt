@@ -20,4 +20,7 @@ interface VehicleDao {
 
     @Update
     suspend fun update(vehicle: VehicleEntity): Int
+
+    @Query("DELETE FROM vehicles WHERE id = :id")
+    suspend fun deleteById(id: String): Int
 }

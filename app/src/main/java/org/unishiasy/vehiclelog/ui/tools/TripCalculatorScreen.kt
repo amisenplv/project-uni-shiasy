@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -328,6 +329,7 @@ fun TripCalculatorScreen(
                 .fillMaxSize()
                 .background(colors.background)
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding()
                 .testTag("tripCalculatorScreen")
                 .verticalScroll(rememberScrollState())
@@ -350,7 +352,7 @@ fun TripCalculatorScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.date_picker_close),
+                            contentDescription = stringResource(R.string.dashboard_back),
                             tint = colors.onSurface,
                             modifier = Modifier.size(24.dp),
                         )
@@ -672,8 +674,6 @@ private fun TripResultCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val language = LocalAppLanguage.current
-    val numericTransformation = remember(language) { numericVisualTransformation(language) }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -700,8 +700,6 @@ private fun TripResultCard(
 @Composable
 private fun TripCostResults(state: TripCalculatorState) {
     val colors = MaterialTheme.colorScheme
-    val language = LocalAppLanguage.current
-    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     val totalFuelLiters = state.totalFuelLiters
     val totalCostToman = state.totalCostToman
 
@@ -755,8 +753,6 @@ private fun TripCostResults(state: TripCalculatorState) {
 @Composable
 private fun ReachableDistanceResults(state: TripCalculatorState) {
     val colors = MaterialTheme.colorScheme
-    val language = LocalAppLanguage.current
-    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     val distanceKm = state.reachableDistanceKm
     val isBudgetSource = state.distanceSource == ReachableDistanceSource.BUDGET
 
@@ -831,8 +827,6 @@ private fun ReachableDistanceResults(state: TripCalculatorState) {
 @Composable
 private fun FuelConsumptionResults(state: TripCalculatorState) {
     val colors = MaterialTheme.colorScheme
-    val language = LocalAppLanguage.current
-    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     val calculatedConsumption = state.calculatedConsumptionL100Km
     val costPerKm = state.costPerKmToman
 
@@ -920,8 +914,6 @@ private fun FuelConsumptionResults(state: TripCalculatorState) {
 @Composable
 private fun RequiredFuelResults(state: TripCalculatorState) {
     val colors = MaterialTheme.colorScheme
-    val language = LocalAppLanguage.current
-    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     val totalFuelLiters = state.totalFuelLiters
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -954,8 +946,6 @@ private fun RequiredFuelRow(
     totalFuelLiters: Double?,
 ) {
     val colors = MaterialTheme.colorScheme
-    val language = LocalAppLanguage.current
-    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -991,8 +981,6 @@ private fun fuelDisplayTriple(
     primary: Boolean,
 ): Triple<String, androidx.compose.ui.graphics.Color, androidx.compose.ui.text.TextStyle> {
     val colors = MaterialTheme.colorScheme
-    val language = LocalAppLanguage.current
-    val numericTransformation = remember(language) { numericVisualTransformation(language) }
     return when {
         totalFuelLiters != null -> Triple(
             "${formatGroupedDecimal(totalFuelLiters, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_liter)}",

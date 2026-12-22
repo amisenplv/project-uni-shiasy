@@ -36,6 +36,21 @@ internal interface BackupDao {
             (SELECT COALESCE(SUM(LENGTH(title)), 0) FROM reminders) AS totalTextChars
     """)
     suspend fun capacityStats(): BackupCapacityStats
+
+    @Query("SELECT photoUri FROM vehicles WHERE photoUri IS NOT NULL")
+    suspend fun allVehiclePhotoUris(): List<String>
+
+    @Query("DELETE FROM odometer_readings")
+    suspend fun deleteAllReadings()
+
+    @Query("DELETE FROM reminders")
+    suspend fun deleteAllReminders()
+
+    @Query("DELETE FROM entries")
+    suspend fun deleteAllEntries()
+
+    @Query("DELETE FROM vehicles")
+    suspend fun deleteAllVehicles()
 }
 
 internal data class BackupCapacityStats(

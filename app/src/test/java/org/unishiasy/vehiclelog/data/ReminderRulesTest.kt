@@ -25,6 +25,12 @@ class ReminderRulesTest {
     }
 
     @Test
+    fun malformedDueOnReturnsFalseWithoutThrowing() {
+        assertFalse(date.copy(dueOn = "not-a-date").isDue(day, null))
+        assertFalse(date.copy(dueOn = "2026-02-29").isDue(day, null))
+    }
+
+    @Test
     fun dateThresholdUsesTehranMidnight() {
         fun tehranDate(instant: String) =
             JalaliDates.captureDefaultDate(Clock.fixed(Instant.parse(instant), ZoneOffset.UTC))

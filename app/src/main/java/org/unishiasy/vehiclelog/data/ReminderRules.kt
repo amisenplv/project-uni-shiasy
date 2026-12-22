@@ -27,7 +27,7 @@ internal fun ReminderInput.isValid(): Boolean =
 fun ReminderEntity.isDue(tehranDate: LocalDate, currentMileage: Long?): Boolean {
     if (state != ReminderState.Active.key) return false
     return if (dueOn != null) {
-        tehranDate >= LocalDate.parse(dueOn)
+        JalaliDates.parseGregorian(dueOn)?.let { tehranDate >= it } ?: false
     } else {
         dueKilometers != null && currentMileage != null && currentMileage >= dueKilometers
     }

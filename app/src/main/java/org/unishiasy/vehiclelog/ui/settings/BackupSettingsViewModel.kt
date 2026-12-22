@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -17,14 +18,18 @@ import kotlinx.coroutines.launch
 import org.unishiasy.vehiclelog.data.backup.BackupCapacityWarning
 import org.unishiasy.vehiclelog.data.backup.BackupOutcome
 import org.unishiasy.vehiclelog.data.backup.BackupRepository
+import org.unishiasy.vehiclelog.data.export.ShareExportHelper
+import org.unishiasy.vehiclelog.data.openTruncatedOutputStream
 
-internal enum class BackupAction { Export, RescueExport, Restore }
+internal enum class BackupAction { Export, RescueExport, ShareExport, ShareRescueExport, Restore, Wipe }
 
 internal data class BackupSettingsState(
     val open: Boolean = false,
     val action: BackupAction? = null,
     val working: Boolean = false,
+    val pendingWipeConfirmation: Boolean = false,
     val outcome: BackupOutcome? = null,
+    val shareError: Boolean = false,
     val capacityWarning: BackupCapacityWarning? = null,
 )
 
@@ -33,6 +38,7 @@ internal class BackupSettingsViewModel(
     private val resolver: ContentResolver,
     private val savedStateHandle: SavedStateHandle? = null,
     private val onExportRecorded: () -> Unit = {},
+    private val onAfterWipe: () -> Unit = {},
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle))
     val state = mutableState.asStateFlow()
@@ -91,14 +97,100 @@ internal class BackupSettingsViewModel(
         setState(state.value.copy(working = true))
         viewModelScope.launch {
             val outcome = when (action) {
-                BackupAction.Export -> repository.export { resolver.openOutputStream(uri, "wt") }
-                BackupAction.RescueExport -> repository.exportRescue { resolver.openOutputStream(uri, "wt") }
+                BackupAction.Export -> repository.export { resolver.openTruncatedOutputStream(uri) }
+                BackupAction.RescueExport -> repository.exportRescue { resolver.openTruncatedOutputStream(uri) }
                 BackupAction.Restore -> repository.restore { resolver.openInputStream(uri) }
+                BackupAction.ShareExport, BackupAction.ShareRescueExport, BackupAction.Wipe -> return@launch
             }
             if (outcome == BackupOutcome.Exported) {
                 onExportRecorded()
             }
             finish(outcome)
+        }
+    }
+
+    /**
+     * Exports a backup (or rescue gzip) to cacheDir/shared-exports/ and invokes [onReady]
+     * to launch ACTION_SEND. Intentionally does NOT call [onExportRecorded] because Android
+     * cannot confirm whether the target app saved or transmitted the shared file.
+     */
+    fun shareBackup(
+        context: android.content.Context,
+        rescue: Boolean,
+        onReady: (File, String) -> Boolean,
+    ) {
+        if (!state.value.open || state.value.action != null) return
+        val action = if (rescue) BackupAction.ShareRescueExport else BackupAction.ShareExport
+        val mimeType = if (rescue) "application/gzip" else "application/json"
+        val filename = suggestedExportFilename(rescue = rescue)
+        setState(state.value.copy(open = true, action = action, working = true, outcome = null, shareError = false))
+        viewModelScope.launch {
+            val file = ShareExportHelper.createTempFile(context, filename)
+            if (file == null) {
+                finish(BackupOutcome.FileUnavailable)
+                return@launch
+            }
+            val outcome = if (rescue) {
+                repository.exportRescue { ShareExportHelper.openTempOutputStream(file) }
+            } else {
+                repository.export { ShareExportHelper.openTempOutputStream(file) }
+            }
+            if (outcome != BackupOutcome.Exported) {
+                runCatching { file.delete() }
+                finish(outcome)
+                return@launch
+            }
+            val launched = onReady(file, mimeType)
+            if (!launched) {
+                runCatching { file.delete() }
+                setState(
+                    BackupSettingsState(
+                        open = true,
+                        shareError = true,
+                        capacityWarning = state.value.capacityWarning,
+                    ),
+                )
+            } else {
+                setState(
+                    BackupSettingsState(
+                        open = true,
+                        capacityWarning = state.value.capacityWarning,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun requestWipeConfirmation() {
+        if (!state.value.open || state.value.action != null) return
+        mutableState.value = state.value.copy(pendingWipeConfirmation = true, outcome = null, shareError = false)
+    }
+
+    fun cancelWipeConfirmation() {
+        if (state.value.working) return
+        mutableState.value = state.value.copy(pendingWipeConfirmation = false)
+    }
+
+    fun confirmWipeAllLocalData() {
+        if (!state.value.open || state.value.action != null) return
+        setState(
+            state.value.copy(
+                action = BackupAction.Wipe,
+                working = true,
+                pendingWipeConfirmation = false,
+                outcome = null,
+                shareError = false,
+            ),
+        )
+        viewModelScope.launch {
+            val outcome = repository.wipeAllLocalData(onAfterDbWipe = onAfterWipe)
+            setState(
+                BackupSettingsState(
+                    open = true,
+                    outcome = outcome,
+                    capacityWarning = BackupCapacityWarning(nearLimit = false, estimatedBytes = 0L, estimatedJsonValues = 0L),
+                ),
+            )
         }
     }
 

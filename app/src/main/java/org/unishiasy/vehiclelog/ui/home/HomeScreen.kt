@@ -356,6 +356,35 @@ internal fun HomeScreen(
                     }
                 }
 
+                if (remindersFailed) {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth().testTag("homeRemindersError"),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reminders_load_failed),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            if (onRetryReminders != null) {
+                                OutlinedButton(
+                                    onClick = onRetryReminders,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("homeRetryReminders"),
+                                    shape = VehicleLogShapes.medium,
+                                ) {
+                                    Text(stringResource(R.string.vehicle_retry))
+                                }
+                            }
+                        }
+                    }
+                }
+
                 val dueReminder = dueReminders?.firstOrNull()
                 val showDueBanner = dueReminder != null && onOpenReminders != null
                 val showApproachingBanner = dueCount == 0 && dueReminder == null &&
@@ -515,6 +544,8 @@ internal fun HomeScreen(
                     state.standaloneReadings,
                     selectedVehicle.id,
                     today,
+                    calendarSystem,
+                    language,
                 ) {
                     if (state.fuelSummary == null && historyState is HomeSectionState.Loaded) {
                         VehicleStatisticsCalculator.calculate(
@@ -1406,7 +1437,12 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
                 )
             }
             Text(
-                formatEntryDate(entry.occurredOn, entry.occurredAtMinute),
+                formatEntryDate(
+                    entry.occurredOn,
+                    entry.occurredAtMinute,
+                    LocalCalendarSystem.current,
+                    LocalAppLanguage.current,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

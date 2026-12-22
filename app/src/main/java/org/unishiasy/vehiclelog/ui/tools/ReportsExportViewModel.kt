@@ -1,12 +1,14 @@
 package org.unishiasy.vehiclelog.ui.tools
 
 import android.content.ContentResolver
+import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -25,9 +27,11 @@ import kotlinx.coroutines.launch
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.LedgerRepository
 import org.unishiasy.vehiclelog.data.VehicleRepository
+import org.unishiasy.vehiclelog.data.openTruncatedOutputStream
 import org.unishiasy.vehiclelog.data.export.ExportOutcome
 import org.unishiasy.vehiclelog.data.export.ReportExportRepository
 import org.unishiasy.vehiclelog.data.export.ReportExportType
+import org.unishiasy.vehiclelog.data.export.ShareExportHelper
 import org.unishiasy.vehiclelog.data.export.VehicleReportBuilder
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.AppCalendar
@@ -284,11 +288,11 @@ internal class ReportsExportViewModel(
             val outcome = try {
                 when (type) {
                     ReportExportType.SELLER_MAINTENANCE_PDF ->
-                        exportRepository.exportSellerHistoryPdf(vehicleId) { resolver.openOutputStream(uri, "wt") }
+                        exportRepository.exportSellerHistoryPdf(vehicleId) { resolver.openTruncatedOutputStream(uri) }
                     ReportExportType.ANNUAL_JALALI_SUMMARY_PDF ->
-                        exportRepository.exportAnnualSummaryPdf(vehicleId, annualYear) { resolver.openOutputStream(uri, "wt") }
+                        exportRepository.exportAnnualSummaryPdf(vehicleId, annualYear) { resolver.openTruncatedOutputStream(uri) }
                     ReportExportType.FULL_LEDGER_CSV ->
-                        exportRepository.exportFullLedgerCsv(vehicleId) { resolver.openOutputStream(uri, "wt") }
+                        exportRepository.exportFullLedgerCsv(vehicleId) { resolver.openTruncatedOutputStream(uri) }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -308,6 +312,91 @@ internal class ReportsExportViewModel(
                     } else {
                         stateAfter.statusBanner
                     },
+                )
+            }
+        }
+    }
+
+    fun shareReport(
+        context: Context,
+        type: ReportExportType,
+        onReady: (File, String) -> Boolean,
+    ) {
+        val current = mutableState.value
+        if (!current.canTriggerExport) return
+        val vehicleId = current.vehicle?.id ?: current.vehicleId
+        if (vehicleId == null) {
+            mutableState.update {
+                it.copy(
+                    statusBanner = ExportStatusBanner(
+                        messageRes = R.string.export_status_vehicle_missing,
+                        tone = ExportStatusTone.Error,
+                    ),
+                )
+            }
+            return
+        }
+        val annualYear = current.selectedAnnualYear
+        val filename = suggestedFilename(type, annualYear)
+        savedStateHandle?.set(KEY_EXPORTING, true)
+        mutableState.update {
+            it.copy(
+                pendingReportType = null,
+                activeExportType = type,
+                statusBanner = null,
+            )
+        }
+        viewModelScope.launch {
+            var tempFile: File? = null
+            val banner = try {
+                val file = ShareExportHelper.createTempFile(context, filename)
+                tempFile = file
+                if (file == null) {
+                    ExportOutcome.FileUnavailable.toBanner()
+                } else {
+                    val outcome = when (type) {
+                        ReportExportType.SELLER_MAINTENANCE_PDF ->
+                            exportRepository.exportSellerHistoryPdf(vehicleId) { ShareExportHelper.openTempOutputStream(file) }
+                        ReportExportType.ANNUAL_JALALI_SUMMARY_PDF ->
+                            exportRepository.exportAnnualSummaryPdf(vehicleId, annualYear) { ShareExportHelper.openTempOutputStream(file) }
+                        ReportExportType.FULL_LEDGER_CSV ->
+                            exportRepository.exportFullLedgerCsv(vehicleId) { ShareExportHelper.openTempOutputStream(file) }
+                    }
+                    if (outcome is ExportOutcome.Success) {
+                        if (onReady(file, type.mimeType)) {
+                            ExportStatusBanner(
+                                messageRes = R.string.export_status_shared,
+                                tone = ExportStatusTone.Info,
+                            )
+                        } else {
+                            runCatching { file.delete() }
+                            ExportStatusBanner(
+                                messageRes = R.string.export_share_unavailable,
+                                tone = ExportStatusTone.Error,
+                            )
+                        }
+                    } else {
+                        runCatching { file.delete() }
+                        outcome.toBanner()
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                runCatching { tempFile?.delete() }
+                throw cancelled
+            } catch (_: SecurityException) {
+                runCatching { tempFile?.delete() }
+                ExportOutcome.FileUnavailable.toBanner()
+            } catch (_: IllegalStateException) {
+                runCatching { tempFile?.delete() }
+                ExportOutcome.StorageFailure.toBanner()
+            } finally {
+                savedStateHandle?.set(KEY_EXPORTING, false)
+            }
+
+            mutableState.update { stateAfter ->
+                stateAfter.copy(
+                    activeExportType = null,
+                    statusBanner = if (stateAfter.vehicleId == vehicleId) banner else stateAfter.statusBanner,
                 )
             }
         }

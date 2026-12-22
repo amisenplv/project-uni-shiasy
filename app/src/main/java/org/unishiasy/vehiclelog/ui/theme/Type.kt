@@ -16,11 +16,28 @@ import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 private val PersianLocales = LocaleList("fa")
 private val EnglishLocales = LocaleList("en")
 
+@OptIn(ExperimentalTextApi::class)
 val VazirmatnFontFamily = FontFamily(
-    Font(R.font.vazirmatn, FontWeight.Normal),
-    Font(R.font.vazirmatn, FontWeight.Medium),
-    Font(R.font.vazirmatn, FontWeight.SemiBold),
-    Font(R.font.vazirmatn, FontWeight.Bold),
+    Font(
+        R.font.vazirmatn,
+        FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Normal.weight)),
+    ),
+    Font(
+        R.font.vazirmatn,
+        FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Medium.weight)),
+    ),
+    Font(
+        R.font.vazirmatn,
+        FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.SemiBold.weight)),
+    ),
+    Font(
+        R.font.vazirmatn,
+        FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Bold.weight)),
+    ),
 )
 
 @OptIn(ExperimentalTextApi::class)

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="farmoon_startup_background">#101412</color>
     <color name="farmoon_splash_background">#101412</color>
+    <style name="Theme.Farmoon.Base" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/farmoon_startup_background</item>
+        <item name="android:statusBarColor">@color/farmoon_startup_background</item>
+        <item name="android:navigationBarColor">@color/farmoon_startup_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

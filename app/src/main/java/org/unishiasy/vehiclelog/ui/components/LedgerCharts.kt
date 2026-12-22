@@ -524,7 +524,7 @@ fun ConsumptionTrendChart(
             )
         }
 
-        val summary = remember(normalized, points, safeAverage) {
+        val summary = remember(normalized, points, safeAverage, language) {
             val firstIdx = normalized.validIndices[0]
             val lastIdx = normalized.validIndices[count - 1]
             var minCons = points[firstIdx].consumptionL100Km

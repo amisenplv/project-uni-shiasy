@@ -25,6 +25,11 @@ class BackupPreferences(context: Context) {
         _lastExportEpochMillis.value = safeMillis
     }
 
+    fun clearExportRecord() {
+        prefs.edit { remove(KEY_LAST_EXPORT_EPOCH_MILLIS) }
+        _lastExportEpochMillis.value = null
+    }
+
     fun freshness(
         nowMillis: Long = System.currentTimeMillis(),
         staleDays: Long = DEFAULT_STALE_DAYS,

@@ -21,12 +21,12 @@ class FarmoonWindowThemeTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun startupUsesGraphiteAndSystemBarIconsFollowThemeChoice() {
+    fun startupUsesLightAndSystemBarIconsFollowThemeChoice() {
         val activity = compose.activity
         val app = activity.application as VehicleLedgerApplication
         val appearance = app.container.appearancePreferences
         assertEquals(
-            VehicleLogDarkColorScheme.background.toArgb(),
+            activity.getColor(R.color.farmoon_splash_background),
             activity.getColor(R.color.farmoon_startup_background),
         )
 

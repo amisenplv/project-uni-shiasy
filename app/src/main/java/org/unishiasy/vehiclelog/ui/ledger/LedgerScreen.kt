@@ -176,6 +176,22 @@ import org.unishiasy.vehiclelog.ui.tools.TripCalculatorScreen
 import org.unishiasy.vehiclelog.ui.vehicle.VehicleScreen
 import org.unishiasy.vehiclelog.ui.vehicle.VehicleViewModel
 
+internal fun inferCategoryFromReminderTitle(title: String): EntryCategory? {
+    val normalized = title.trim().lowercase(java.util.Locale.ROOT)
+        .replace('ي', 'ی')
+        .replace('ك', 'ک')
+    return when {
+        normalized.contains("روغن") || normalized.contains("oil") -> EntryCategory.OilChange
+        normalized.contains("بیمه") || normalized.contains("insurance") || normalized.contains("policy") -> EntryCategory.Insurance
+        normalized.contains("کارواش") || normalized.contains("واش") || normalized.contains("wash") -> EntryCategory.Wash
+        listOf("لنت", "فیلتر", "شمع", "تسمه", "باتری", "لاستیک", "قطعه", "part", "filter", "pad", "spark", "belt", "battery", "tire", "tyre")
+            .any { normalized.contains(it) } -> EntryCategory.Parts
+        listOf("تعمیر", "جلوبندی", "مکانیک", "سرویس", "repair", "service", "mechanic", "brake", "suspension")
+            .any { normalized.contains(it) } -> EntryCategory.Repair
+        else -> null
+    }
+}
+
 @Composable
 internal fun LedgerHost(
     vehicles: VehicleViewModel,
@@ -290,6 +306,27 @@ internal fun LedgerHost(
         val result = vehicleState.saveResult
         if (result is VehicleSaveResult.Created) {
             home?.selectVehicle(result.id)
+        } else if (result is VehicleSaveResult.Deleted) {
+            if (state.vehicle?.id == result.id) ledger.clearVehicleState()
+            if (reminderState?.vehicle?.id == result.id) reminders.clearVehicleState()
+            if (reportsExport?.state?.value?.vehicleId == result.id) reportsExport.setVehicleId(null)
+            home?.clearSelectionIfMatches(result.id)
+        }
+    }
+
+    var hadVehicles by remember { mutableStateOf(false) }
+    LaunchedEffect(vehicleState.vehicles) {
+        val list = vehicleState.vehicles
+        if (list != null) {
+            if (list.isNotEmpty()) {
+                hadVehicles = true
+            } else if (hadVehicles) {
+                hadVehicles = false
+                if (state.vehicle != null || state.toolsOpen || state.reportsExportOpen) ledger.clearVehicleState()
+                if (reminderState?.vehicle != null) reminders.clearVehicleState()
+                if (reportsExport?.state?.value?.vehicleId != null) reportsExport.setVehicleId(null)
+                home?.clearSelectionIfMatches(null)
+            }
         }
     }
 
@@ -452,6 +489,11 @@ internal fun LedgerHost(
                         bottomBar = {},
                         newReminderRequestCount = reminderAddTrigger,
                         onNewReminder = { reminderAddTrigger++ },
+                        onLogExpense = { completedReminder ->
+                            val inferred = inferCategoryFromReminderTitle(completedReminder.title)
+                            reminders.back()
+                            ledger.openQuickAdd(reminderVehicle, initialCategory = inferred)
+                        },
                     )
                 }
                 return
@@ -1135,11 +1177,12 @@ private fun EntryForm(
             runCatching { LocalTime.parse(draft.time.trim().normalizeInputDigits()) }.getOrNull()
                 ?: ledger.currentTime()
         }
+        val timeLanguage = LocalAppLanguage.current
         EntryTimePickerDialog(
             initialTime = initialTime,
             hasTime = draft.time.isNotBlank(),
             onSelectTime = { selected ->
-                ledger.changeField(EntryField.Time, formatEntryTime(selected).orEmpty())
+                ledger.changeField(EntryField.Time, formatEntryTime(selected, timeLanguage).orEmpty())
                 showTimePicker = false
             },
             onDismiss = { showTimePicker = false },
@@ -1206,6 +1249,12 @@ private fun EntryForm(
             keyboard = KeyboardType.Text,
             placeholder = R.string.ledger_placeholder_station,
             imeAction = ImeAction.Next,
+        )
+        StationSuggestionsRow(
+            suggestions = state.recentFuelStations,
+            currentValue = draft.stationName,
+            enabled = enabled,
+            onSelect = { ledger.changeField(EntryField.StationName, it) },
         )
         if (draft.editing) {
             CategoryField(draft.category, enabled, allowFuel = true, onSelect = ledger::changeCategory, error = null)
@@ -1316,6 +1365,12 @@ private fun EntryForm(
                 keyboard = KeyboardType.Text,
                 placeholder = R.string.ledger_placeholder_carwash,
                 imeAction = ImeAction.Next,
+            )
+            StationSuggestionsRow(
+                suggestions = state.recentWashStations,
+                currentValue = draft.stationName,
+                enabled = enabled,
+                onSelect = { ledger.changeField(EntryField.StationName, it) },
             )
         }
     }
@@ -1603,6 +1658,32 @@ private fun EntryPickerField(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StationSuggestionsRow(
+    suggestions: List<String>,
+    currentValue: String,
+    enabled: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    if (suggestions.isEmpty()) return
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().testTag("ledgerStationSuggestions"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        suggestions.forEach { station ->
+            LedgerFilterChip(
+                selected = currentValue.trim() == station,
+                enabled = enabled,
+                onClick = { onSelect(station) },
+                label = { Text(station, maxLines = 1) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("stationSuggestion:$station"),
+            )
+        }
+    }
+}
+
 @Composable
 private fun FuelPriceFields(
     draft: EntryDraft,
@@ -1613,8 +1694,9 @@ private fun FuelPriceFields(
     // 1. Volume first (with live tank-capacity check)
     val tankCapacityMl = state.vehicle?.tankCapacityMl
     val parsedVolumeMl = parseFuelVolumeMl(draft.volume)
+    val tankLanguage = LocalAppLanguage.current
     val tankOverflowMessage = if (tankCapacityMl != null && parsedVolumeMl != null && parsedVolumeMl > tankCapacityMl) {
-        stringResource(R.string.ledger_volume_exceeds_tank_detail, formatFuelVolumeInput(tankCapacityMl))
+        stringResource(R.string.ledger_volume_exceeds_tank_detail, formatFuelVolumeInput(tankCapacityMl, tankLanguage))
     } else {
         null
     }

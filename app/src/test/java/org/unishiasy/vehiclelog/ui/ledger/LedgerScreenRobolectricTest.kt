@@ -242,6 +242,9 @@ class LedgerScreenRobolectricTest {
         ledgerVm.openVehicle(testVehicle)
         renderLedgerHost()
 
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("ledgerRecent:$entryId").fetchSemanticsNodes().isNotEmpty()
+        }
         // Card should display safely with liters without crashing
         compose.onNodeWithTag("ledgerRecent:$entryId").assertIsDisplayed()
         compose.onNode(hasText("۴۰۰۰", substring = true) and hasText("لیتر", substring = true)).assertIsDisplayed()

@@ -91,4 +91,30 @@ internal interface LedgerDao {
 
     @Query("DELETE FROM entries WHERE id = :id AND vehicleId = :vehicleId")
     suspend fun deleteForVehicle(id: String, vehicleId: String): Int
+
+    @Query("DELETE FROM entries WHERE vehicleId = :vehicleId")
+    suspend fun deleteAllForVehicle(vehicleId: String): Int
+
+    @Query("""
+        SELECT DISTINCT TRIM(station_name) FROM entries
+        WHERE vehicleId = :vehicleId AND category = :category
+          AND station_name IS NOT NULL AND TRIM(station_name) != ''
+        ORDER BY occurredOn DESC, occurredAtMinute DESC, createdAtEpochMillis DESC
+        LIMIT :limit
+    """)
+    suspend fun recentStationNames(vehicleId: String, category: String, limit: Int = 6): List<String>
+
+    @Query("""
+        SELECT fuelUnitPriceRialsPerLiter, amountRials, fuelVolumeMl FROM entries
+        WHERE vehicleId = :vehicleId AND category = 'fuel'
+        ORDER BY occurredOn DESC, occurredAtMinute DESC, createdAtEpochMillis DESC
+        LIMIT 1
+    """)
+    suspend fun latestFuelPriceRow(vehicleId: String): LatestFuelPriceRow?
 }
+
+internal data class LatestFuelPriceRow(
+    val fuelUnitPriceRialsPerLiter: Long?,
+    val amountRials: Long?,
+    val fuelVolumeMl: Long?,
+)

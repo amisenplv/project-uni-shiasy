@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.unishiasy.vehiclelog.data.LedgerRepository
 import org.unishiasy.vehiclelog.data.VehicleRepository
+import org.unishiasy.vehiclelog.data.openTruncatedOutputStream
 import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.JalaliDates
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
@@ -121,7 +122,7 @@ internal class ReportExportRepository(
                 val lang = languageProvider()
                 val cal = calendarProvider()
                 val built = VehicleReportBuilder.buildSellerHistoryReport(vehicle, entries, readings, today, cal, lang)
-                built to pdfRenderer.buildSellerPages(built, lang)
+                built to pdfRenderer.buildSellerPages(built, lang, cal)
             }
             currentCoroutineContext().ensureActive()
 
@@ -203,7 +204,7 @@ internal class ReportExportRepository(
     ): ExportOutcome {
         if (uri == null) return ExportOutcome.Canceled
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) return ExportOutcome.FileUnavailable
-        return block { context.contentResolver.openOutputStream(uri, "wt") }
+        return block { context.contentResolver.openTruncatedOutputStream(uri) }
     }
 
     private suspend fun executeGuarded(block: suspend () -> ExportOutcome): ExportOutcome = try {

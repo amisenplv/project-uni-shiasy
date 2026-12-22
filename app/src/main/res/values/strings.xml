@@ -513,4 +513,40 @@
     <string name="reminder_notification_test_sent">نوتیفیکیشن آزمایشی ارسال شد.</string>
     <string name="reminder_notification_test_blocked">امکان ارسال نوتیفیکیشن وجود ندارد. لطفاً مجوز اعلان را در تنظیمات اندروید بررسی کنید.</string>
     <string name="reminder_notification_system_settings">تنظیمات اعلان در اندروید</string>
+
+    <!-- Delete Vehicle & Wipe Local Data -->
+    <string name="vehicle_delete">حذف خودرو</string>
+    <string name="vehicle_delete_confirm_title">حذف دائمی این خودرو؟</string>
+    <string name="vehicle_delete_confirm_body">با حذف «%1$s»، همهٔ هزینه‌ها، کارکردها و یادآورهای ثبت‌شده برای این خودرو برای همیشه پاک می‌شوند و قابل بازگشت نیستند.</string>
+    <string name="vehicle_delete_confirm_action">حذف دائمی</string>
+    <string name="vehicle_deleted">خودرو و داده‌های مرتبط با آن حذف شدند.</string>
+    <string name="vehicle_deleting">در حال حذف خودرو…</string>
+
+    <string name="backup_wipe_title">پاک‌سازی همهٔ اطلاعات محلی</string>
+    <string name="backup_wipe_explanation">برای شروع دوباره یا بازیابی فایل پشتیبان، می‌توانید همهٔ خودروها، هزینه‌ها، کارکردها، یادآورها و عکس‌های ذخیره شده در این گوشی را پاک کنید.</string>
+    <string name="backup_wipe_action">پاک کردن همهٔ داده‌های گوشی</string>
+    <string name="backup_wipe_confirm_title">همهٔ داده‌ها پاک شوند؟</string>
+    <string name="backup_wipe_confirm_body">این کار همهٔ خودروها، هزینه‌ها، کارکردها، یادآورها و عکس‌های محلی فرمون را به‌صورت دائمی پاک می‌کند. اگر به این اطلاعات نیاز دارید، ابتدا یک فایل پشتیبان ذخیره کنید.</string>
+    <string name="backup_wipe_confirm_action">بله، همه را پاک کن</string>
+    <string name="backup_wiping">در حال پاک‌سازی اطلاعات…</string>
+    <string name="backup_wiped">همهٔ اطلاعات محلی پاک شدند. اکنون می‌توانید خودروی جدید بسازید یا فایل پشتیبان را بازیابی کنید.</string>
+    <string name="backup_wiped_notification_warning">اطلاعات محلی پاک شدند، اما پاک‌سازی وضعیت اعلان‌های قبلی کامل نشد؛ تنظیمات اعلان را بررسی کنید.</string>
+
+    <!-- Backup Share -->
+    <string name="backup_share">اشتراک‌گذاری پشتیبان</string>
+    <string name="backup_rescue_share">اشتراک‌گذاری فایل نجات</string>
+    <string name="backup_share_chooser">اشتراک‌گذاری فایل پشتیبان</string>
+    <string name="backup_share_unavailable">برنامه‌ای برای اشتراک‌گذاری فایل پیدا نشد.</string>
+    <string name="backup_share_disclaimer">اشتراک‌گذاری، ذخیره یا رسیدن فایل در برنامهٔ مقصد را تضمین نمی‌کند و تاریخ آخرین پشتیبان را تغییر نمی‌دهد.</string>
+
+    <!-- About: Developer Contact & GitHub -->
+    <string name="settings_support_email_button">ارسال ایمیل پشتیبانی / گزارش خطا</string>
+    <string name="settings_support_email_copy">کپی ایمیل پشتیبانی</string>
+    <string name="settings_support_email_copied">ایمیل پشتیبانی کپی شد.</string>
+    <string name="settings_support_email_subject">پشتیبانی فرمون (%1$s)</string>
+    <string name="settings_support_email_body">لطفاً توضیح مشکل یا پیشنهاد خود را بنویسید:\n\n---\nنسخهٔ فرمون: %1$s (%2$s)\nاندروید API: %3$s\nدستگاه: %4$s %5$s\n(هیچ‌یک از داده‌های مالی یا خودروها ارسال نمی‌شود.)</string>
+    <string name="settings_support_email_no_app">برنامهٔ ایمیلی پیدا نشد؛ آدرس ایمیل کپی شد.</string>
+    <string name="settings_github_button">صفحهٔ گیت‌هاب توسعه‌دهنده</string>
+    <string name="settings_github_copied">نشانی گیت‌هاب کپی شد.</string>
+    <string name="settings_github_no_app">مرورگری برای باز کردن پیوند پیدا نشد؛ نشانی کپی شد.</string>
 </resources>
