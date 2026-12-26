@@ -1,9 +1,13 @@
 package org.unishiasy.vehiclelog.ui.ledger
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,11 +21,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.graphics.graphicsLayer
 import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +48,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -63,6 +68,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -75,6 +81,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -93,6 +101,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -123,7 +133,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.math.BigInteger
 import java.time.LocalTime
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.ui.components.EmptyStateCard
+import org.unishiasy.vehiclelog.ui.components.FarmoonSnackbarHost
 import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
+import org.unishiasy.vehiclelog.ui.components.SkeletonCard
+import org.unishiasy.vehiclelog.ui.components.categoryBadgeColors
+import org.unishiasy.vehiclelog.ui.components.categoryIconRes
+import org.unishiasy.vehiclelog.ui.components.rememberAnimationsEnabled
+import org.unishiasy.vehiclelog.ui.components.rememberFarmoonHaptics
+import org.unishiasy.vehiclelog.ui.theme.SectionCardShape
 import org.unishiasy.vehiclelog.data.EntrySaveResult
 import org.unishiasy.vehiclelog.data.VehicleSaveResult
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
@@ -161,6 +179,7 @@ import org.unishiasy.vehiclelog.ui.reminders.RemindersViewModel
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.settings.AppearancePreferences
 import org.unishiasy.vehiclelog.ui.settings.BackupPreferences
+import org.unishiasy.vehiclelog.ui.settings.BudgetPreferences
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.settings.BackupSettingsScreen
@@ -202,6 +221,7 @@ internal fun LedgerHost(
     cloudSettings: CloudSettingsViewModel? = null,
     appearancePreferences: AppearancePreferences? = null,
     backupPreferences: BackupPreferences? = null,
+    budgetPreferences: BudgetPreferences? = null,
     reportsExport: ReportsExportViewModel? = null,
     reminderPreferences: ReminderPreferences? = null,
     reminderNotificationOptions: @Composable () -> Unit = {},
@@ -226,6 +246,7 @@ internal fun LedgerHost(
     }
 
     val state by ledger.state.collectAsStateWithLifecycle()
+    val homeEntrySaved by ledger.homeEntrySaved.collectAsStateWithLifecycle()
     val vehicle = state.vehicle
     val vehicleState by vehicles.state.collectAsStateWithLifecycle()
     val homeState = home?.state?.collectAsStateWithLifecycle()?.value
@@ -354,7 +375,7 @@ internal fun LedgerHost(
                             if (state.toolsOpen) ledger.closeTools()
                             if (reminderVehicle != null) reminders.back()
                             if (vehicle == null && currentVehicle != null) {
-                                ledger.openVehicle(currentVehicle)
+                                ledger.openVehicle(currentVehicle, initialEntries = homeState?.allHistory)
                             }
                         }
                         MainTab.TOOLS -> {
@@ -368,7 +389,9 @@ internal fun LedgerHost(
         }
     }
 
-    if (vehicle != null) {
+    val showingHistoryAsTopTab = showHome && vehicle != null && state.draft == null && state.dashboard == null
+
+    if (vehicle != null && !showingHistoryAsTopTab) {
         val draft = state.draft
         val dashboard = state.dashboard
         BackHandler(enabled = draft == null, onBack = ledger::back)
@@ -383,6 +406,7 @@ internal fun LedgerHost(
                         onBack = ledger::back,
                         onSelectTab = ledger::selectDashboardTab,
                         onSelectTimeframe = ledger::selectDashboardTimeframe,
+                        onOpenExport = if (reportsExport != null) ledger::openReportsExport else null,
                     )
                 }
             } else if (draft == null) {
@@ -391,6 +415,7 @@ internal fun LedgerHost(
                         vehicle, state, ledger,
                         bottomBar = dockComposable,
                         floatingActionButton = entryFab,
+                        onQuickAddEntry = { showEntrySelector = true },
                     )
                 }
             } else {
@@ -435,41 +460,6 @@ internal fun LedgerHost(
             return
         }
 
-        if (state.toolsOpen) {
-            BackHandler(onBack = ledger::closeTools)
-            screenStateHolder.SaveableStateProvider("tools") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    ) {
-                        ToolsHubScreen(
-                            currentVehicle = currentVehicle,
-                            onOpenTripCalculator = ledger::openTripCalculator,
-                            onOpenVehicleManagement = vehicles::openManagement,
-                            onOpenReports = {
-                                if (currentVehicle != null) {
-                                    ledger.openDashboardForVehicle(currentVehicle)
-                                }
-                            },
-                            onOpenSettings = {
-                                backupSettings?.open()
-                            },
-                            bottomBar = {},
-                            onOpenReportsExport = if (reportsExport != null) ledger::openReportsExport else null,
-                        )
-                    }
-                    dockComposable()
-                }
-            }
-            return
-        }
-
         val observedVehicleId = reminderVehicle?.id ?: homeState?.selectedVehicle?.id
         if (reminders != null && observedVehicleId != null) {
             val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -499,41 +489,154 @@ internal fun LedgerHost(
                 return
             }
         }
+
+        if (state.toolsOpen) {
+            BackHandler(onBack = ledger::closeTools)
+        } else if (showingHistoryAsTopTab) {
+            BackHandler(onBack = ledger::back)
+        }
+
         val homeReminders = reminderState?.takeIf { it.observedVehicleId == homeState?.selectedVehicle?.id }
         var staleBackupDismissed by rememberSaveable { mutableStateOf(false) }
         val lastBackupEpoch by (backupPreferences?.lastExportEpochMillis ?: remember {
             kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
         }).collectAsStateWithLifecycle()
+        val backupCadence by (backupPreferences?.reminderCadence ?: remember {
+            kotlinx.coroutines.flow.MutableStateFlow(org.unishiasy.vehiclelog.ui.settings.BackupReminderCadence.BIWEEKLY)
+        }).collectAsStateWithLifecycle()
         val hasHomeEntries = homeState?.recentHistory?.isNotEmpty() == true
         val showStaleBackupBanner = backupPreferences != null &&
+            backupCadence != org.unishiasy.vehiclelog.ui.settings.BackupReminderCadence.OFF &&
             !staleBackupDismissed &&
             hasHomeEntries &&
             (lastBackupEpoch == null || backupPreferences.isBackupStale())
-        screenStateHolder.SaveableStateProvider("home:${homeState?.selectedVehicle?.id.orEmpty()}") {
-            HomeScreen(
-                viewModel = home,
-                state = checkNotNull(homeState),
-                onOpenHistory = ledger::openVehicle,
-                onOpenDashboard = ledger::openDashboardForVehicle,
-                onAddVehicle = vehicles::addVehicle,
-                onEditVehicle = vehicles::editVehicle,
-                onOpenReminders = reminders?.let { it::open },
-                dueReminders = homeReminders?.list?.due,
-                remindersFailed = homeReminders?.loadFailed == true,
-                onRetryReminders = reminders?.let { it::retry },
-                onOpenSettings = backupSettings?.let { it::open },
-                onManageVehicles = vehicles::openManagement,
-                onOpenEntry = ledger::openEntryFromHome,
-                showVehicleSavedBanner = vehicleSaved,
-                onDismissVehicleSaved = vehicles::clearSaveResult,
-                showStaleBackupBanner = showStaleBackupBanner,
-                onDismissStaleBackup = { staleBackupDismissed = true },
-                bottomBar = dockComposable,
-                floatingActionButton = entryFab,
-                onOpenCharts = homeState.selectedVehicle?.let { selected ->
-                    { ledger.openDashboardForVehicle(selected, initialTab = DashboardTab.CHARTS) }
-                },
-            )
+
+        val targetTab = activeTab ?: MainTab.HOME
+        val animationsEnabled = rememberAnimationsEnabled()
+        val persistentDockActive = showHome && !overlaySheetOpen
+        val persistentDockClearance = if (persistentDockActive) 84.dp else 0.dp
+        var activeTabScrolling by remember(targetTab) { mutableStateOf(false) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            Crossfade(
+                targetState = targetTab,
+                animationSpec = tween(durationMillis = if (animationsEnabled) 150 else 0, easing = FarmoonEaseOut),
+                label = "mainTabCrossfade",
+            ) { tab ->
+                when (tab) {
+                    MainTab.TOOLS -> {
+                        screenStateHolder.SaveableStateProvider("tools") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .navigationBarsPadding()
+                                    .padding(bottom = persistentDockClearance),
+                            ) {
+                                ToolsHubScreen(
+                                    currentVehicle = currentVehicle,
+                                    onOpenTripCalculator = ledger::openTripCalculator,
+                                    onOpenVehicleManagement = vehicles::openManagement,
+                                    onOpenReports = {
+                                        if (currentVehicle != null) {
+                                            ledger.openDashboardForVehicle(currentVehicle)
+                                        }
+                                    },
+                                    onOpenSettings = {
+                                        backupSettings?.open()
+                                    },
+                                    bottomBar = {},
+                                    onOpenReportsExport = if (reportsExport != null) ledger::openReportsExport else null,
+                                )
+                            }
+                        }
+                    }
+                    MainTab.HISTORY -> {
+                        val historyVehicle = vehicle ?: currentVehicle
+                        if (historyVehicle != null) {
+                            screenStateHolder.SaveableStateProvider("history:${historyVehicle.id}") {
+                                HistoryView(
+                                    historyVehicle, state, ledger,
+                                    bottomBar = {},
+                                    floatingActionButton = { _ -> },
+                                    extraBottomClearance = persistentDockClearance,
+                                    onScrollInProgressChange = { if (targetTab == MainTab.HISTORY) activeTabScrolling = it },
+                                    onQuickAddEntry = { showEntrySelector = true },
+                                )
+                            }
+                        }
+                    }
+                    MainTab.HOME -> {
+                        screenStateHolder.SaveableStateProvider("home:${homeState?.selectedVehicle?.id.orEmpty()}") {
+                            HomeScreen(
+                                viewModel = home,
+                                state = checkNotNull(homeState),
+                                onOpenHistory = { v -> ledger.openVehicle(v, initialEntries = homeState.allHistory) },
+                                onOpenDashboard = ledger::openDashboardForVehicle,
+                                onAddVehicle = vehicles::addVehicle,
+                                onEditVehicle = vehicles::editVehicle,
+                                onOpenReminders = reminders?.let { it::open },
+                                dueReminders = homeReminders?.list?.due,
+                                remindersFailed = homeReminders?.loadFailed == true,
+                                onRetryReminders = reminders?.let { it::retry },
+                                onOpenSettings = backupSettings?.let { it::open },
+                                onManageVehicles = vehicles::openManagement,
+                                onOpenEntry = ledger::openEntryFromHome,
+                                showVehicleSavedBanner = vehicleSaved,
+                                onDismissVehicleSaved = vehicles::clearSaveResult,
+                                showEntrySavedBanner = homeEntrySaved,
+                                onDismissEntrySaved = ledger::consumeHomeEntrySaved,
+                                onQuickAddEntry = currentVehicle?.let { { showEntrySelector = true } },
+                                showStaleBackupBanner = showStaleBackupBanner,
+                                onDismissStaleBackup = { staleBackupDismissed = true },
+                                budgetPreferences = budgetPreferences,
+                                extraBottomClearance = persistentDockClearance,
+                                onScrollInProgressChange = { if (targetTab == MainTab.HOME) activeTabScrolling = it },
+                                bottomBar = {},
+                                floatingActionButton = { _ -> },
+                                onOpenCharts = homeState.selectedVehicle?.let { selected ->
+                                    { ledger.openDashboardForVehicle(selected, initialTab = DashboardTab.CHARTS) }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            if (persistentDockActive) {
+                Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                    dockComposable()
+                }
+                if (targetTab != MainTab.TOOLS && currentVehicle != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .padding(end = 16.dp, bottom = 84.dp),
+                    ) {
+                        entryFab(activeTabScrolling)
+                    }
+                }
+            }
+        }
+
+        if (showingHistoryAsTopTab) {
+            state.inspectingEntryId?.let { inspectedId ->
+                val inspected = state.entries?.firstOrNull { it.id == inspectedId }
+                if (inspected != null) {
+                    EntryDetailSheet(
+                        entry = inspected,
+                        onEdit = { ledger.editFromDetail(inspected.id) },
+                        onDelete = { ledger.deleteFromDetail(inspected.id) },
+                        onDismiss = ledger::dismissEntryDetail,
+                    )
+                }
+            }
+
+            state.entryPendingDeletion?.let {
+                DeleteConfirmationDialog(
+                    deleting = state.deleting,
+                    onConfirm = ledger::confirmDelete,
+                    onDismiss = ledger::cancelDelete,
+                )
+            }
         }
     } else {
         VehicleScreen(vehicles, ledger::openVehicle, backupSettings?.let { it::open })
@@ -555,14 +658,68 @@ private fun HistoryView(
     listState: LazyListState = rememberLazyListState(),
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable (Boolean) -> Unit,
+    extraBottomClearance: androidx.compose.ui.unit.Dp = 0.dp,
+    onScrollInProgressChange: (Boolean) -> Unit = {},
+    onQuickAddEntry: (() -> Unit)? = null,
 ) {
+    LaunchedEffect(listState.isScrollInProgress) {
+        onScrollInProgressChange(listState.isScrollInProgress)
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val transientResult = state.result
+    val transientText = when (transientResult) {
+        EntrySaveResult.Saved -> stringResource(if (state.lastActionWasDelete) R.string.ledger_deleted else R.string.ledger_saved)
+        EntrySaveResult.NotFound -> stringResource(R.string.ledger_not_found)
+        EntrySaveResult.StorageFailure -> stringResource(R.string.ledger_storage_failure)
+        else -> null
+    }
+    val transientIsError = transientResult == EntrySaveResult.NotFound || transientResult == EntrySaveResult.StorageFailure
+    LaunchedEffect(transientResult, state.lastActionWasDelete, transientText) {
+        val text = transientText
+        if (transientResult != null && text != null) {
+            try {
+                snackbarHostState.showSnackbar(
+                    message = text,
+                    duration = SnackbarDuration.Short,
+                )
+            } finally {
+                ledger.consumeTransientResult()
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             LedgerTopBar(
                 title = stringResource(R.string.dock_history),
                 subtitleVehicle = vehicle,
+                // Keep back arrow for compatibility with HomeScreenTest asserting R.string.ledger_back.
                 onBack = ledger::back,
+                actions = {
+                    FilledTonalButton(
+                        onClick = ledger::openDashboard,
+                        enabled = !state.openingEntry && !state.deleting,
+                        shape = VehicleLogShapes.medium,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .heightIn(min = 48.dp)
+                            .testTag("ledgerOpenDashboard"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_chart),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.dashboard_title),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                    }
+                },
             )
         },
         bottomBar = bottomBar,
@@ -571,6 +728,7 @@ private fun HistoryView(
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
         val layoutDirection = LocalLayoutDirection.current
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -581,18 +739,6 @@ private fun HistoryView(
                 )
                 .consumeWindowInsets(paddingValues),
         ) {
-            TextButton(
-                onClick = ledger::openDashboard,
-                enabled = !state.openingEntry && !state.deleting,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .padding(horizontal = 16.dp)
-                    .heightIn(min = 48.dp)
-                    .testTag("ledgerOpenDashboard"),
-            ) {
-                Text(stringResource(R.string.dashboard_title))
-            }
-
             val language = LocalAppLanguage.current
             val calendarSystem = LocalCalendarSystem.current
             var searchQuery by rememberSaveable(vehicle.id) { mutableStateOf("") }
@@ -691,11 +837,15 @@ private fun HistoryView(
                         .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ResultMessage(state.result, isDelete = state.lastActionWasDelete)
                     Text(
                         stringResource(if (state.openingEntry) R.string.ledger_loading_entry else R.string.ledger_loading_recent),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                    SkeletonCard(lineCount = 3)
+                    SkeletonCard(lineCount = 2)
+                    SkeletonCard(lineCount = 2)
                 }
             } else {
             LazyColumn(
@@ -706,12 +856,10 @@ private fun HistoryView(
                     .testTag("ledgerHistoryList"),
                 contentPadding = PaddingValues(
                     top = 16.dp,
-                    bottom = paddingValues.calculateBottomPadding() + 16.dp + LedgerFabContentClearance,
+                    bottom = paddingValues.calculateBottomPadding() + extraBottomClearance + 16.dp + LedgerFabContentClearance,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { ResultMessage(state.result, isDelete = state.lastActionWasDelete) }
-
                 when {
                     state.listFailed -> {
                         item {
@@ -725,37 +873,39 @@ private fun HistoryView(
                     }
                     state.entries.isNullOrEmpty() -> {
                         item {
-                            OutlinedCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = VehicleLogShapes.medium,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            ) {
-                                Text(
-                                    stringResource(R.string.ledger_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(16.dp),
-                                )
-                            }
+                            EmptyStateCard(
+                                iconRes = R.drawable.ic_receipt,
+                                message = stringResource(R.string.ledger_empty),
+                                actionLabel = onQuickAddEntry?.let { stringResource(R.string.empty_cta_log_first_entry) },
+                                actionTestTag = "historyEmptyAddEntry",
+                                onAction = onQuickAddEntry,
+                            )
                         }
                     }
                     displayItems.isEmpty() -> {
                         item {
                             OutlinedCard(
                                 modifier = Modifier.fillMaxWidth().testTag("historyFilterEmpty"),
-                                shape = VehicleLogShapes.medium,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                shape = SectionCardShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                             ) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
+                                    CircularIconBadge(
+                                        painter = painterResource(R.drawable.ic_receipt),
+                                        backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(40.dp),
+                                    )
                                     Text(
                                         stringResource(R.string.history_filter_empty),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
                                     )
                                     OutlinedButton(
                                         onClick = {
@@ -845,6 +995,19 @@ private fun HistoryView(
             }
             }
         }
+        FarmoonSnackbarHost(
+            hostState = snackbarHostState,
+            snackbarTestTag = "historyResultSnackbar",
+            isError = transientIsError,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(
+                    start = 16.dp,
+                    end = 84.dp,
+                    bottom = paddingValues.calculateBottomPadding() + extraBottomClearance + 12.dp,
+                ),
+        )
+        }
     }
 }
 
@@ -865,12 +1028,8 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
         stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
     } ?: stringResource(R.string.ledger_unpriced)
 
-    val iconRes = when (entry.category) {
-        "fuel" -> R.drawable.ic_fuel
-        "oil_change" -> R.drawable.ic_drop
-        "repair", "parts" -> R.drawable.ic_tool
-        else -> R.drawable.ic_file
-    }
+    val iconRes = categoryIconRes(entry.category)
+    val (badgeBackground, badgeIconTint) = categoryBadgeColors(entry.category)
 
     Surface(
         onClick = onClick,
@@ -878,7 +1037,7 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag("ledgerRecent:${entry.id}"),
-        shape = RoundedCornerShape(16.dp),
+        shape = SectionCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -888,7 +1047,7 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Header Row: Circular Icon Badge, Category Title, Date, Linked Odometer, and Amount
+            // Header Row: Category-tinted Icon Badge, Category Title, Date, Linked Odometer, and Amount
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -896,8 +1055,8 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
             ) {
                 CircularIconBadge(
                     painter = painterResource(iconRes),
-                    backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    iconColor = MaterialTheme.colorScheme.primary,
+                    backgroundColor = badgeBackground,
+                    iconColor = badgeIconTint,
                     contentDescription = categoryLabel,
                     modifier = Modifier.size(40.dp),
                 )
@@ -942,75 +1101,72 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
                 }
             }
 
-            // Fuel volume & unit rate breakdown
-            if (entry.fuelVolumeMl != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                val language = LocalAppLanguage.current
-                val plain = java.math.BigDecimal.valueOf(entry.fuelVolumeMl, 3).stripTrailingZeros().toPlainString()
-                val liters = if (language == AppLanguage.PERSIAN) {
-                    AppFormatters.formatDigits(plain.replace('.', '٫'), language)
-                } else {
-                    plain
-                }
-                val rate = Money.formatFuelUnitCost(entry.amountRials, entry.fuelVolumeMl, language)
-                val breakdownText = if (rate != null) {
-                    stringResource(R.string.ledger_fuel_rate_breakdown, liters, rate)
-                } else {
-                    stringResource(R.string.ledger_liters, liters)
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_drop),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = breakdownText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // Station Name
-            if (!entry.stationName.isNullOrBlank()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_pin),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = entry.stationName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // Status Pill (Full Tank)
-            if (entry.isFullTank) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                Row(
+            // Compact secondary metadata footer (liters/rate, station, full-tank pill) without stacked dividers
+            val hasMetadata = entry.fuelVolumeMl != null || !entry.stationName.isNullOrBlank() || entry.isFullTank
+            if (hasMetadata) {
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    StatusPill(
-                        text = stringResource(R.string.ledger_full_tank),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.testTag("entryFullTank:${entry.id}"),
-                    )
+                    if (entry.fuelVolumeMl != null) {
+                        val plain = java.math.BigDecimal.valueOf(entry.fuelVolumeMl, 3).stripTrailingZeros().toPlainString()
+                        val liters = if (language == AppLanguage.PERSIAN) {
+                            AppFormatters.formatDigits(plain.replace('.', '٫'), language)
+                        } else {
+                            plain
+                        }
+                        val rate = Money.formatFuelUnitCost(entry.amountRials, entry.fuelVolumeMl, language)
+                        val breakdownText = if (rate != null) {
+                            stringResource(R.string.ledger_fuel_rate_breakdown, liters, rate)
+                        } else {
+                            stringResource(R.string.ledger_liters, liters)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_drop),
+                                contentDescription = null,
+                                tint = badgeIconTint,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = breakdownText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    if (!entry.stationName.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_pin),
+                                contentDescription = null,
+                                tint = badgeIconTint,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = entry.stationName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    if (entry.isFullTank) {
+                        StatusPill(
+                            text = stringResource(R.string.ledger_full_tank),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.testTag("entryFullTank:${entry.id}"),
+                        )
+                    }
                 }
             }
         }
@@ -1138,7 +1294,7 @@ private fun EntryForm(
     val isFuel = draft.category == EntryCategory.Fuel
     val isPolicy = draft.category == EntryCategory.Insurance
 
-    val hasOptionalData = draft.editing && draft.notes.isNotBlank()
+    val hasOptionalData = draft.editing && (draft.notes.isNotBlank() || !draft.receiptPhotoUri.isNullOrBlank())
     val hasDetailsError = state.fieldErrors.containsKey(EntryField.Notes)
     var detailsExpanded by rememberSaveable(draft.id) { mutableStateOf(hasOptionalData || hasDetailsError) }
     LaunchedEffect(hasDetailsError) {
@@ -1234,9 +1390,13 @@ private fun EntryForm(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                val fullTankHaptics = rememberFarmoonHaptics()
                 Switch(
                     checked = draft.isFullTank,
-                    onCheckedChange = ledger::changeFullTank,
+                    onCheckedChange = { checked ->
+                        fullTankHaptics.toggle(checked)
+                        ledger.changeFullTank(checked)
+                    },
                     modifier = Modifier.testTag("ledgerFullTankSwitch").semantics { contentDescription = fullTankLabel },
                     enabled = enabled,
                 )
@@ -1396,6 +1556,43 @@ private fun EntryForm(
             dateSection.bringIntoView()
         }
     }
+    val quickDateHaptics = rememberFarmoonHaptics()
+    val todayFormatted = remember(todayLocalDate, calendarSystem, language) {
+        AppCalendar.formatDateInput(todayLocalDate.toString(), calendarSystem, language).orEmpty()
+    }
+    val yesterdayFormatted = remember(todayLocalDate, calendarSystem, language) {
+        AppCalendar.formatDateInput(todayLocalDate.minusDays(1).toString(), calendarSystem, language).orEmpty()
+    }
+    val quickDateChips: @Composable () -> Unit = {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            LedgerFilterChip(
+                selected = draft.date.isNotBlank() && draft.date == todayFormatted,
+                onClick = {
+                    quickDateHaptics.tick()
+                    ledger.changeField(EntryField.Date, todayFormatted)
+                },
+                enabled = enabled,
+                shape = VehicleLogShapes.medium,
+                label = { Text(stringResource(R.string.date_chip_today)) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerDateToday"),
+            )
+            LedgerFilterChip(
+                selected = draft.date.isNotBlank() && draft.date == yesterdayFormatted,
+                onClick = {
+                    quickDateHaptics.tick()
+                    ledger.changeField(EntryField.Date, yesterdayFormatted)
+                },
+                enabled = enabled,
+                shape = VehicleLogShapes.medium,
+                label = { Text(stringResource(R.string.date_chip_yesterday)) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerDateYesterday"),
+            )
+        }
+    }
     if (!isPolicy) {
         val timeError = state.fieldErrors[EntryField.Time]
         Column(Modifier.bringIntoViewRequester(dateSection), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1430,6 +1627,7 @@ private fun EntryForm(
                     },
                 )
             }
+            quickDateChips()
             if (dateError != null) StatusText(dateError, error = true)
             if (timeError != null) StatusText(timeError, error = true)
         }
@@ -1448,6 +1646,7 @@ private fun EntryForm(
                     showDatePicker = true
                 },
             )
+            quickDateChips()
             if (dateError != null) StatusText(dateError, error = true)
         }
         PolicyExpiryFields(draft, state, ledger)
@@ -1518,6 +1717,81 @@ private fun EntryForm(
                         imeAction = ImeAction.Done,
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    val photoContext = LocalContext.current
+                    val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                        if (uri != null) {
+                            ledger.importDraftReceiptPhoto {
+                                org.unishiasy.vehiclelog.data.VehiclePhotoStorage.importPhoto(
+                                    context = photoContext,
+                                    sourceUri = uri,
+                                    maxDimension = 1440,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.ledger_receipt_photo_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val receiptBitmap = org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto(
+                        draft.receiptPhotoUri,
+                        maxDimension = 512,
+                    )
+                    if (receiptBitmap != null) {
+                        Image(
+                            bitmap = receiptBitmap,
+                            contentDescription = stringResource(R.string.detail_receipt_photo_label),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(160.dp)
+                                .clip(VehicleLogShapes.medium)
+                                .testTag("ledgerReceiptPhotoPreview"),
+                        )
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                receiptPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
+                            enabled = enabled,
+                            shape = VehicleLogShapes.medium,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerReceiptPhotoPick"),
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (draft.receiptPhotoUri.isNullOrBlank()) R.string.ledger_receipt_photo_add
+                                    else R.string.ledger_receipt_photo_replace,
+                                ),
+                            )
+                        }
+                        if (!draft.receiptPhotoUri.isNullOrBlank()) {
+                            TextButton(
+                                onClick = { ledger.setDraftReceiptPhoto(null) },
+                                enabled = enabled,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerReceiptPhotoRemove"),
+                            ) {
+                                Text(
+                                    stringResource(R.string.ledger_receipt_photo_remove),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.ledger_receipt_photo_local_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("ledgerReceiptPhotoLocalNote"),
+                    )
                 }
             }
         }
@@ -1560,6 +1834,7 @@ private fun EntryForm(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryField(
     category: EntryCategory?,
@@ -1568,47 +1843,100 @@ private fun CategoryField(
     onSelect: (EntryCategory) -> Unit,
     @StringRes error: Int?,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
     val requester = remember { BringIntoViewRequester() }
+    val haptics = rememberFarmoonHaptics()
     LaunchedEffect(error) {
         if (error != null) requester.bringIntoView()
     }
+    val options = remember(allowFuel) {
+        EntryCategory.entries.filter { it != EntryCategory.Insurance && (allowFuel || it != EntryCategory.Fuel) }
+    }
     Column(
         Modifier.fillMaxWidth().bringIntoViewRequester(requester),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(R.string.ledger_category), style = MaterialTheme.typography.labelMedium)
 
-        Box(Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("ledgerCategory"),
+        val tileContent: @Composable (EntryCategory, Modifier) -> Unit = { option, tileModifier ->
+            val isSelected = category == option
+            val (badgeBg, iconTint) = categoryBadgeColors(option.key)
+            val borderColor = when {
+                error != null && !isSelected -> MaterialTheme.colorScheme.error
+                isSelected -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
+            Surface(
+                selected = isSelected,
+                onClick = {
+                    haptics.tick()
+                    onSelect(option)
+                },
                 enabled = enabled,
                 shape = VehicleLogShapes.medium,
-                border = BorderStroke(1.dp, if (error == null) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error),
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else badgeBg,
+                border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
+                modifier = tileModifier
+                    .sizeIn(minWidth = 88.dp, minHeight = 64.dp)
+                    .testTag("ledgerCategory:${option.key}"),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 ) {
-                    Text(
-                        stringResource(category?.label ?: R.string.ledger_select_category),
-                        style = MaterialTheme.typography.bodyLarge,
+                    Icon(
+                        painter = painterResource(categoryIconRes(option.key)),
+                        contentDescription = null,
+                        tint = if (isSelected) MaterialTheme.colorScheme.primary else iconTint,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Text("▼", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    Text(
+                        text = stringResource(option.label),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        ),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 1,
+                    )
                 }
             }
-            DropdownMenu(expanded && enabled, onDismissRequest = { expanded = false }) {
-                for (option in EntryCategory.entries.filter { it != EntryCategory.Insurance && (allowFuel || it != EntryCategory.Fuel) }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(option.label)) },
-                        onClick = {
-                            expanded = false
-                            onSelect(option)
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerCategory:${option.key}"),
-                    )
+        }
+
+        if (LocalDensity.current.fontScale >= 1.35f) {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ledgerCategory"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (option in options) {
+                    tileContent(option, Modifier)
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ledgerCategory"),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                options.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowItems.forEach { option ->
+                            tileContent(option, Modifier.weight(1f))
+                        }
+                        repeat(3 - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -1917,7 +2245,7 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
     val language = LocalAppLanguage.current
     val calendarSystem = LocalCalendarSystem.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val latest = state.latestMileage?.let { AppFormatters.formatDigits(it, language) }
+        val latest = state.latestMileage?.toLocaleGroupedDigits(language)
         Text(
             if (latest == null) stringResource(R.string.ledger_mileage_reference_empty)
             else stringResource(R.string.ledger_mileage_reference, "\u2066$latest\u2069"),

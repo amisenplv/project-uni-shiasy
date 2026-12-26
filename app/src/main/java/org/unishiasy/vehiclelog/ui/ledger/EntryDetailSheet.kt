@@ -1,13 +1,16 @@
 package org.unishiasy.vehiclelog.ui.ledger
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,18 +32,26 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import java.math.BigDecimal
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
@@ -250,6 +261,74 @@ internal fun EntryDetailSheet(
                         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.ContentOrRtl),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                }
+            }
+
+            entry.receiptPhotoUri?.takeIf { it.isNotBlank() }?.let { photoUri ->
+                var showFullScreen by remember(photoUri) { mutableStateOf(false) }
+                val previewBitmap = org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto(photoUri, maxDimension = 720)
+                if (previewBitmap != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(R.string.detail_receipt_photo_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Image(
+                            bitmap = previewBitmap,
+                            contentDescription = stringResource(R.string.detail_receipt_photo_tap_expand),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp)
+                                .clip(VehicleLogShapes.medium)
+                                .clickable(role = Role.Button) { showFullScreen = true }
+                                .testTag("entryDetailReceiptPhoto"),
+                        )
+                        Text(
+                            text = stringResource(R.string.detail_receipt_photo_tap_expand),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (showFullScreen) {
+                        val fullBitmap = org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto(photoUri, maxDimension = 1440)
+                            ?: previewBitmap
+                        Dialog(
+                            onDismissRequest = { showFullScreen = false },
+                            properties = DialogProperties(usePlatformDefaultWidth = false),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.92f))
+                                    .clickable { showFullScreen = false }
+                                    .testTag("receiptPhotoFullscreenDialog"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Image(
+                                    bitmap = fullBitmap,
+                                    contentDescription = stringResource(R.string.detail_receipt_photo_label),
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                                )
+                                IconButton(
+                                    onClick = { showFullScreen = false },
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(16.dp)
+                                        .size(48.dp)
+                                        .testTag("receiptPhotoFullscreenClose"),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_close),
+                                        contentDescription = stringResource(R.string.date_picker_close),
+                                        tint = MaterialTheme.colorScheme.surface,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

@@ -265,6 +265,12 @@ private fun VehicleList(
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
+                    Text(
+                        text = stringResource(R.string.welcome_local_privacy_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("welcomePrivacyNote"),
+                    )
                 }
             }
 

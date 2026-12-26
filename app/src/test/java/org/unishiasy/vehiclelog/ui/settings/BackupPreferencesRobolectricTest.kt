@@ -95,6 +95,28 @@ class BackupPreferencesRobolectricTest {
     }
 
     @Test
+    fun reminderCadenceControlsStalenessThresholdAndOffDisablesStaleWarning() {
+        context.deleteSharedPreferences("vehicle_log_backup_meta")
+        val prefs = BackupPreferences(context)
+        assertEquals(BackupReminderCadence.BIWEEKLY, prefs.reminderCadence.value)
+
+        val exportedAt = 1_774_087_200_000L
+        prefs.recordExport(exportedAt)
+
+        prefs.setReminderCadence(BackupReminderCadence.WEEKLY)
+        assertEquals(BackupReminderCadence.WEEKLY, BackupPreferences(context).reminderCadence.value)
+        assertFalse(prefs.isBackupStale(nowMillis = exportedAt + 6L * 86_400_000L))
+        assertTrue(prefs.isBackupStale(nowMillis = exportedAt + 7L * 86_400_000L))
+
+        prefs.setReminderCadence(BackupReminderCadence.MONTHLY)
+        assertFalse(prefs.isBackupStale(nowMillis = exportedAt + 29L * 86_400_000L))
+        assertTrue(prefs.isBackupStale(nowMillis = exportedAt + 30L * 86_400_000L))
+
+        prefs.setReminderCadence(BackupReminderCadence.OFF)
+        assertFalse(prefs.isBackupStale(nowMillis = exportedAt + 90L * 86_400_000L))
+    }
+
+    @Test
     fun futureDatedLastExportIsClockInconsistentAndNeverFresh() {
         context.deleteSharedPreferences("vehicle_log_backup_meta")
         val prefs = BackupPreferences(context)

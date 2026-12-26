@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertTextContains
@@ -30,6 +32,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -53,11 +56,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowLooper
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -80,6 +85,7 @@ import org.unishiasy.vehiclelog.data.local.VehicleDao
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.ui.settings.BudgetPreferences
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 
 @RunWith(RobolectricTestRunner::class)
@@ -104,6 +110,7 @@ class HomeScreenRobolectricTest {
 
     @Before
     fun setUp() {
+        context.deleteSharedPreferences(BudgetPreferences.PREFS_NAME)
         database = Room.inMemoryDatabaseBuilder(context, VehicleDatabase::class.java)
             .allowMainThreadQueries()
             .build()
@@ -117,6 +124,7 @@ class HomeScreenRobolectricTest {
         if (::database.isInitialized) {
             database.close()
         }
+        context.deleteSharedPreferences(BudgetPreferences.PREFS_NAME)
     }
 
     private fun renderHomeScreen(
@@ -271,9 +279,14 @@ class HomeScreenRobolectricTest {
         compose.onNodeWithText("در ۱۰۰ کیلومتر").assertDoesNotExist()
         val cost = compose.onNodeWithTag("homeMonthlyCostCard").getUnclippedBoundsInRoot()
         val consumption = compose.onNodeWithTag("homeConsumptionCard").getUnclippedBoundsInRoot()
+        val sparkline = compose.onNodeWithTag("homeTrendsSparklineCard").getUnclippedBoundsInRoot()
         assertTrue(
-            "Monthly cost should appear above fuel consumption: cost=$cost, consumption=$consumption",
-            cost.left == consumption.left && cost.right == consumption.right && cost.bottom < consumption.top,
+            "Monthly cost should appear above 2-column Bento row (fuel + trends): cost=$cost, consumption=$consumption, sparkline=$sparkline",
+            cost.bottom < consumption.top &&
+                consumption.top == sparkline.top &&
+                consumption.bottom == sparkline.bottom &&
+                consumption.right == cost.right &&
+                sparkline.left == cost.left,
         )
     }
 
@@ -450,7 +463,8 @@ class HomeScreenRobolectricTest {
         awaitTag("homeVehiclePhoto")
         compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true).assertTextContains(first.displayLabel)
         compose.onNodeWithTag("homeVehiclePhoto", useUnmergedTree = true).assertIsDisplayed()
-        assertTrue(compose.onAllNodesWithText(first.displayLabel, useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+        // Multi-vehicle Home shows the selected vehicle in both HomeVehicleCard and HomeVehicleCarousel.
+        assertEquals(2, compose.onAllNodesWithText(first.displayLabel, useUnmergedTree = true).fetchSemanticsNodes().size)
 
         select(second)
         awaitTag("homeVehicleFallback")
@@ -1218,6 +1232,236 @@ class HomeScreenRobolectricTest {
             compose.onNodeWithTag("homeTrendsSparklineCard").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             compose.onNodeWithTag("homeOpenHistory").performScrollTo().assertHeightIsAtLeast(48.dp)
         }
+    }
+
+    @Test
+    fun bentoRowStacksAtNarrowWidthAndHeroShowsDeltaBadge() {
+        val today = JalaliDates.captureDefaultDate(clock)
+        val curMonth = checkNotNull(JalaliDates.monthOf(today))
+        val prevMonth = checkNotNull(JalaliDates.previousMonth(curMonth))
+        val curDate = today
+        val prevDate = checkNotNull(JalaliDates.monthRange(prevMonth)).startInclusive
+        val state = HomeUiState(
+            vehicles = listOf(testVehicle),
+            selectedVehicleId = testVehicle.id,
+            selectedVehicleMileage = 30_000L,
+            mileageLoaded = true,
+            allHistory = listOf(
+                HistoryEntry("c1", testVehicle.id, "fuel", curDate.toString(), 2_000L, null, 2_000_000L, 40_000L, 30_000L, isFullTank = true),
+                HistoryEntry("p1", testVehicle.id, "fuel", prevDate.toString(), 1_000L, null, 1_000_000L, 20_000L, 29_500L, isFullTank = true),
+            ),
+        )
+
+        renderHomeScreen(state = state, widthDp = 320, fontScale = 1.5f)
+        compose.onNodeWithTag("homeMonthlyDeltaBadge", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("homeConsumptionCard").performScrollTo().assertIsDisplayed()
+        val fuelBounds = compose.onNodeWithTag("homeConsumptionCard").getUnclippedBoundsInRoot()
+        val trendBounds = compose.onNodeWithTag("homeTrendsSparklineCard").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Expected Bento cards to stack vertically at 320dp/1.5x: fuel=$fuelBounds, trend=$trendBounds",
+            fuelBounds.left == trendBounds.left && fuelBounds.right == trendBounds.right && fuelBounds.bottom < trendBounds.top,
+        )
+    }
+
+    @Test
+    fun skeletonLoadingSettlesCleanlyWithoutHangingWaitForIdle() {
+        val state = HomeUiState(
+            vehicles = listOf(testVehicle),
+            selectedVehicleId = testVehicle.id,
+            mileageState = HomeSectionState.Loading,
+            historyState = HomeSectionState.Loading,
+        )
+
+        renderHomeScreen(state = state, widthDp = 400)
+        compose.waitForIdle()
+        compose.onNodeWithTag("homeHistoryLoading").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("homeConsumptionCard").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("homeTrendsSparklineCard").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun oneShotHomeEntrySavedSnackbarDisplaysAndConsumesWithoutReplaying() {
+        var consumed = 0
+        val showSaved = androidx.compose.runtime.mutableStateOf(true)
+        val state = HomeUiState(
+            vehicles = listOf(testVehicle),
+            selectedVehicleId = testVehicle.id,
+            selectedVehicleMileage = 10_000L,
+            mileageLoaded = true,
+            allHistory = emptyList(),
+        )
+        compose.mainClock.autoAdvance = false
+        compose.activity.runOnUiThread {
+            compose.activity.setContent {
+                VehicleLogTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        HomeScreen(
+                            viewModel = homeVm,
+                            state = state,
+                            onOpenHistory = {},
+                            onOpenDashboard = { _, _ -> },
+                            onAddVehicle = {},
+                            onEditVehicle = {},
+                            showEntrySavedBanner = showSaved.value,
+                            onDismissEntrySaved = {
+                                consumed++
+                                showSaved.value = false
+                            },
+                            onQuickAddEntry = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(300L)
+        compose.onNodeWithTag("homeEntrySavedBanner").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(5_000L)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(1, consumed)
+        compose.onNodeWithTag("homeEntrySavedBanner").assertDoesNotExist()
+        compose.onNodeWithTag("homeEmptyAddEntry").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun multiMillionTomanComparisonStacksWithZeroOverlapBetweenColumns() {
+        val today = JalaliDates.captureDefaultDate(clock)
+        val curMonth = checkNotNull(JalaliDates.monthOf(today))
+        val prevMonth = checkNotNull(JalaliDates.previousMonth(curMonth))
+        val prevDate = checkNotNull(JalaliDates.monthRange(prevMonth)).startInclusive
+        val state = HomeUiState(
+            vehicles = listOf(testVehicle),
+            selectedVehicleId = testVehicle.id,
+            selectedVehicleMileage = 89_000L,
+            mileageLoaded = true,
+            allHistory = listOf(
+                HistoryEntry("mm-cur-fuel", testVehicle.id, "fuel", today.toString(), 4_000L, null, 60_000_000L, 60_000L, 89_000L, isFullTank = true),
+                HistoryEntry("mm-cur-other", testVehicle.id, "repair", today.toString(), 3_000L, null, 65_000_000L, null, null, isFullTank = false),
+                HistoryEntry("mm-prev-fuel", testVehicle.id, "fuel", prevDate.toString(), 2_000L, null, 45_000_000L, 45_000L, 88_200L, isFullTank = true),
+                HistoryEntry("mm-prev-other", testVehicle.id, "oil_change", prevDate.toString(), 1_000L, null, 42_500_000L, null, null, isFullTank = false),
+            ),
+        )
+
+        renderHomeScreen(state = state, widthDp = 360)
+        // Scroll the previous-month (lower) column into view first so both bounds are read at the same scroll offset.
+        compose.onNodeWithTag("homeComparisonPreviousCol").performScrollTo().assertIsDisplayed()
+        val currentBounds = compose.onNodeWithTag("homeComparisonCurrentCol").getUnclippedBoundsInRoot()
+        val prevBounds = compose.onNodeWithTag("homeComparisonPreviousCol").getUnclippedBoundsInRoot()
+        val verticalClear = currentBounds.bottom <= prevBounds.top || prevBounds.bottom <= currentBounds.top
+        val horizontalClear = currentBounds.right <= prevBounds.left || prevBounds.right <= currentBounds.left
+        assertTrue(
+            "Comparison columns must not overlap with multi-million Toman amounts: current=$currentBounds, prev=$prevBounds",
+            verticalClear || horizontalClear,
+        )
+        assertTrue("Expected stacked layout for >= 10,000,000 Toman comparison", currentBounds.bottom <= prevBounds.top)
+    }
+
+    @Test
+    fun homeMonthlyBudgetCapPersistsShowsProgressAndClearsCleanly() {
+        val today = JalaliDates.captureDefaultDate(clock)
+        runBlocking {
+            database.vehicleDao().insert(testVehicle)
+            ledgerRepo.create(
+                UUID.randomUUID(),
+                1_000L,
+                org.unishiasy.vehiclelog.data.EntryInput(testVehicle.id, "other", today.toString(), 20_000_000L),
+            )
+        }
+        renderHomeScreen()
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag("homeBudgetEditAction").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Initially no budget progress bar
+        compose.onNodeWithTag("homeMonthlyBudgetProgress").assertDoesNotExist()
+        compose.onNodeWithTag("homeBudgetEditAction").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("homeBudgetDialog").assertIsDisplayed()
+
+        // Set cap = 5,000,000 Toman (50,000,000 Rials) -> 2,000,000 / 5,000,000 = 40%
+        compose.onNodeWithTag("homeBudgetInput").performTextReplacement("5000000")
+        compose.onNodeWithTag("homeBudgetSave").performClick()
+        compose.waitForIdle()
+
+        assertEquals(50_000_000L, BudgetPreferences(context).budgetRialsFor(testVehicle.id))
+        compose.onNodeWithTag("homeMonthlyBudgetProgress").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("۴۰٪", substring = true).assertIsDisplayed()
+
+        // Tap progress bar to clear cap
+        compose.onNodeWithTag("homeMonthlyBudgetProgress").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("homeBudgetClear").performClick()
+        compose.waitForIdle()
+
+        assertEquals(null, BudgetPreferences(context).budgetRialsFor(testVehicle.id))
+        compose.onNodeWithTag("homeMonthlyBudgetProgress").assertDoesNotExist()
+    }
+
+    @Test
+    fun homeInlineMonthSwitcherStepsThroughMonthsAndUpdatesDisplayedTotal() {
+        val today = JalaliDates.captureDefaultDate(clock)
+        val curMonth = checkNotNull(JalaliDates.monthOf(today))
+        val prevMonth = checkNotNull(JalaliDates.previousMonth(curMonth))
+        val prevDate = checkNotNull(JalaliDates.monthRange(prevMonth)).startInclusive
+        runBlocking {
+            database.vehicleDao().insert(testVehicle)
+            ledgerRepo.create(
+                UUID.randomUUID(),
+                2_000L,
+                org.unishiasy.vehiclelog.data.EntryInput(testVehicle.id, "other", today.toString(), 10_000_000L),
+            )
+            ledgerRepo.create(
+                UUID.randomUUID(),
+                1_000L,
+                org.unishiasy.vehiclelog.data.EntryInput(testVehicle.id, "other", prevDate.toString(), 35_000_000L),
+            )
+        }
+        renderHomeScreen()
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithText("۱٬۰۰۰٬۰۰۰ تومان", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Next month is disabled at current month; Prev month steps back and updates total to 3,500,000 Toman
+        compose.onNodeWithTag("homeMonthNext").assertIsNotEnabled()
+        compose.onNodeWithTag("homeMonthPrev").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("homeMonthTotal").assertTextContains("۳٬۵۰۰٬۰۰۰ تومان")
+        compose.onNodeWithTag("homeMonthNext").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("homeMonthTotal").assertTextContains("۱٬۰۰۰٬۰۰۰ تومان")
+    }
+
+    @Test
+    fun homeVehicleCarouselAppearsOnlyForMultipleVehiclesAndSwitchesSelection() {
+        val secondVehicle = VehicleEntity(id = "vehicle-soren", kind = "car", displayLabel = "سمند سورن")
+        runBlocking {
+            database.vehicleDao().insert(testVehicle)
+        }
+        renderHomeScreen()
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag("homeSelectedVehicleCard").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Single vehicle -> no carousel clutter
+        compose.onNodeWithTag("homeVehicleCarousel").assertDoesNotExist()
+
+        runBlocking {
+            database.vehicleDao().insert(secondVehicle)
+        }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithTag("homeVehicleCarousel").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("homeVehicleCarousel").assertIsDisplayed()
+        compose.onNodeWithTag("homeVehiclePill:${secondVehicle.id}").performClick()
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            homeVm.state.value.selectedVehicle?.id == secondVehicle.id
+        }
+        compose.onNodeWithTag("homeSelectedVehicleName", useUnmergedTree = true).assertTextContains("سمند سورن")
     }
 
     private class FaultControl(

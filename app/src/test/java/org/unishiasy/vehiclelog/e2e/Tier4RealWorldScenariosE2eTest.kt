@@ -146,8 +146,7 @@ class Tier4RealWorldScenariosE2eTest : E2eTestHarness() {
 
         // 2. Log oil change at 25,200 km with next-service reminder toggle ON
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:oil_change")
+        scrollAndClickTag("ledgerCategory:oil_change")
         replaceTextTag("ledgerAmount", "700000", scrollTo = true)
         replaceTextTag("ledgerMileage", "25200", scrollTo = true)
         scrollAndClickTag("entryCreateServiceReminderToggle")
@@ -362,8 +361,7 @@ class Tier4RealWorldScenariosE2eTest : E2eTestHarness() {
         launchMainActivity()
 
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:oil_change")
+        scrollAndClickTag("ledgerCategory:oil_change")
         replaceTextTag("ledgerAmount", "850000", scrollTo = true)
         replaceTextTag("ledgerMileage", "91000", scrollTo = true)
         scrollAndClickTag("ledgerDetailsToggle")
@@ -373,8 +371,7 @@ class Tier4RealWorldScenariosE2eTest : E2eTestHarness() {
 
         waitForTag("homeScreen")
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:parts")
+        scrollAndClickTag("ledgerCategory:parts")
         replaceTextTag("ledgerAmount", "1200000", scrollTo = true)
         replaceTextTag("ledgerMileage", "91200", scrollTo = true)
         scrollAndClickTag("ledgerDetailsToggle")

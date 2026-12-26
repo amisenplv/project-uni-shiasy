@@ -50,6 +50,8 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -106,7 +108,11 @@ import org.unishiasy.vehiclelog.ui.components.DismissibleHeading
 import org.unishiasy.vehiclelog.ui.components.HeaderCloseButton
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.LedgerFab
+import org.unishiasy.vehiclelog.ui.components.EmptyStateCard
+import org.unishiasy.vehiclelog.ui.components.FarmoonSnackbarHost
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
+import org.unishiasy.vehiclelog.ui.components.SkeletonCard
+import org.unishiasy.vehiclelog.ui.components.rememberFarmoonHaptics
 import org.unishiasy.vehiclelog.ui.components.JalaliDatePickerDialog
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.SheetShape
@@ -281,8 +287,43 @@ internal fun RemindersScreen(
         }
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val transientReminderMessage = if (state.actionId == null && !showReminderSheet) state.message else null
+    val transientReminderText = transientReminderMessage?.let { message ->
+        stringResource(
+            when (message) {
+                ReminderMessage.Created -> R.string.reminder_created
+                ReminderMessage.Updated -> R.string.reminder_updated
+                ReminderMessage.Completed -> R.string.reminder_completed
+                ReminderMessage.Canceled -> R.string.reminder_canceled
+                ReminderMessage.Failed -> R.string.reminder_write_failed
+                ReminderMessage.NoActiveReminder -> R.string.reminder_no_longer_active
+            },
+        )
+    }
+    LaunchedEffect(transientReminderMessage, transientReminderText) {
+        val text = transientReminderText
+        if (transientReminderMessage != null && text != null) {
+            try {
+                snackbarHostState.showSnackbar(
+                    message = text,
+                    duration = SnackbarDuration.Short,
+                )
+            } finally {
+                viewModel.clearMessage()
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        snackbarHost = {
+            FarmoonSnackbarHost(
+                hostState = snackbarHostState,
+                snackbarTestTag = "reminderMessage",
+                isError = transientReminderMessage == ReminderMessage.Failed,
+            )
+        },
         topBar = {
             LedgerTopBar(
                 title = stringResource(R.string.reminders_title),
@@ -336,7 +377,7 @@ internal fun RemindersScreen(
                 end = 16.dp,
                 top = 16.dp,
                 bottom = paddingValues.calculateBottomPadding() + 32.dp +
-                    if (showReminderFab) LedgerFabContentClearance else 0.dp,
+                    if (showReminderFab) 112.dp else 0.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -389,12 +430,6 @@ internal fun RemindersScreen(
                 }
             }
 
-            if (state.actionId == null && !showReminderSheet) {
-                state.message?.let { message ->
-                    item(key = "reminder-feedback") { ReminderFeedback(message) }
-                }
-            }
-
             // Reminders list status
             when {
                 state.observedVehicleId == vehicle.id && state.loadFailed -> {
@@ -425,36 +460,34 @@ internal fun RemindersScreen(
                 }
                 list == null -> {
                     item {
-                        Text(
-                            text = stringResource(R.string.reminders_loading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 12.dp),
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reminders_loading),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                            SkeletonCard(lineCount = 2)
+                            SkeletonCard(lineCount = 2)
+                        }
                     }
                 }
                 list.rows.isEmpty() -> {
                     item {
-                        OutlinedCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = VehicleLogShapes.large,
-                            colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(24.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.reminders_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
+                        EmptyStateCard(
+                            iconRes = R.drawable.ic_bell,
+                            message = stringResource(R.string.reminders_empty),
+                            actionLabel = stringResource(R.string.empty_cta_add_first_reminder),
+                            actionTestTag = "remindersEmptyAdd",
+                            onAction = {
+                                if (state.draft.editing) viewModel.cancelEditing()
+                                onNewReminder()
+                                showReminderSheet = true
+                            },
+                        )
                     }
                 }
                 closedReminders.isNotEmpty() -> {
@@ -1150,8 +1183,12 @@ private fun ReminderCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val completeHaptics = rememberFarmoonHaptics()
                     Button(
-                        onClick = { viewModel.finish(UUID.fromString(reminder.id), complete = true) },
+                        onClick = {
+                            completeHaptics.confirm()
+                            viewModel.finish(UUID.fromString(reminder.id), complete = true)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)

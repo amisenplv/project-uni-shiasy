@@ -65,12 +65,12 @@ internal data class PdfPageSpec(
 
 internal class VehiclePdfReportRenderer(private val context: Context) {
 
-    private val vazirmatnTypeface: Typeface by lazy {
-        loadVariableTypeface(R.font.vazirmatn, weight = 400, fallback = Typeface.DEFAULT)
+    private val estedadTypeface: Typeface by lazy {
+        loadStaticTypeface(R.font.estedad_regular, fallback = Typeface.DEFAULT)
     }
 
-    private val vazirmatnBoldTypeface: Typeface by lazy {
-        loadVariableTypeface(R.font.vazirmatn, weight = 700, fallback = Typeface.create(vazirmatnTypeface, Typeface.BOLD))
+    private val estedadBoldTypeface: Typeface by lazy {
+        loadStaticTypeface(R.font.estedad_bold, fallback = Typeface.create(estedadTypeface, Typeface.BOLD))
     }
 
     private val interTypeface: Typeface by lazy {
@@ -80,6 +80,9 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
     private val interBoldTypeface: Typeface by lazy {
         loadVariableTypeface(R.font.inter, weight = 700, fallback = Typeface.create(interTypeface, Typeface.BOLD))
     }
+
+    private fun loadStaticTypeface(fontRes: Int, fallback: Typeface): Typeface =
+        runCatching { context.resources.getFont(fontRes) }.getOrNull() ?: fallback
 
     private fun loadVariableTypeface(fontRes: Int, weight: Int, fallback: Typeface): Typeface {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -121,14 +124,13 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         language: AppLanguage = AppLanguage.PERSIAN,
     ): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = when {
-            language == AppLanguage.PERSIAN && bold -> vazirmatnBoldTypeface
-            language == AppLanguage.PERSIAN -> vazirmatnTypeface
+            language == AppLanguage.PERSIAN && bold -> estedadBoldTypeface
+            language == AppLanguage.PERSIAN -> estedadTypeface
             bold -> interBoldTypeface
             else -> interTypeface
         }
-        if (language == AppLanguage.ENGLISH) {
-            fontFeatureSettings = "tnum"
-        }
+        // Keep `tnum` off for Persian Estedad to avoid wide U+066C/U+066B separator glyphs (740/761 upm).
+        fontFeatureSettings = if (language == AppLanguage.ENGLISH) "tnum" else null
         textSize = sizeSp
         this.color = color
     }

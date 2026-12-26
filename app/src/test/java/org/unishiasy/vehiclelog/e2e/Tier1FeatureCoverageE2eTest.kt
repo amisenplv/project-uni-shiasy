@@ -816,8 +816,7 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
         launchMainActivity()
         openEntryFormFromFab("selectorOption:expense")
 
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:oil_change")
+        scrollAndClickTag("ledgerCategory:oil_change")
         replaceTextTag("ledgerAmount", "850000", scrollTo = true)
         replaceTextTag("ledgerMileage", "41000", scrollTo = true)
 
@@ -840,8 +839,7 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
 
         // Verify repair form exposes service reminder toggle and saves with toggle on
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:repair")
+        scrollAndClickTag("ledgerCategory:repair")
         waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
         scrollAndClickTag("entryCreateServiceReminderToggle")
         replaceTextTag("ledgerAmount", "500000", scrollTo = true)
@@ -851,8 +849,7 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
 
         // Verify parts form exposes service reminder toggle
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:parts")
+        scrollAndClickTag("ledgerCategory:parts")
         waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
     }
 
@@ -1130,16 +1127,13 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
         launchMainActivity()
 
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:wash")
+        scrollAndClickTag("ledgerCategory:wash")
         waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithTag("ledgerCategory").performScrollTo().performClick()
-        clickTag("ledgerCategory:other")
+        scrollAndClickTag("ledgerCategory:other")
         waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithTag("ledgerCategory").performScrollTo().performClick()
-        clickTag("ledgerCategory:oil_change")
+        scrollAndClickTag("ledgerCategory:oil_change")
         waitForTag("entryCreateServiceReminderToggle").performScrollTo().assertIsDisplayed()
     }
 }

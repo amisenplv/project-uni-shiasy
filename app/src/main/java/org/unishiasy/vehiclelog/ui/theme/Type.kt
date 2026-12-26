@@ -16,28 +16,11 @@ import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 private val PersianLocales = LocaleList("fa")
 private val EnglishLocales = LocaleList("en")
 
-@OptIn(ExperimentalTextApi::class)
-val VazirmatnFontFamily = FontFamily(
-    Font(
-        R.font.vazirmatn,
-        FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Normal.weight)),
-    ),
-    Font(
-        R.font.vazirmatn,
-        FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Medium.weight)),
-    ),
-    Font(
-        R.font.vazirmatn,
-        FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.SemiBold.weight)),
-    ),
-    Font(
-        R.font.vazirmatn,
-        FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Bold.weight)),
-    ),
+val EstedadFontFamily = FontFamily(
+    Font(R.font.estedad_regular, FontWeight.Normal),
+    Font(R.font.estedad_medium, FontWeight.Medium),
+    Font(R.font.estedad_semibold, FontWeight.SemiBold),
+    Font(R.font.estedad_bold, FontWeight.Bold),
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -69,12 +52,15 @@ val OxaniumBrandFontFamily = FontFamily(
 )
 
 /**
- * Typography scale grounded in Vazirmatn for Persian (RTL) and Inter with
- * tabular numerals (`tnum`) for English (LTR).
+ * Typography scale grounded in Estedad (static weights) for Persian (RTL) and Inter for English (LTR).
+ *
+ * Tabular numerals (`tnum`) are enabled for English (Inter) only: Estedad v8.5's `tnum` GSUB lookup
+ * substitutes Persian separators `٬` (U+066C, 313 upm) and `٫` (U+066B, 265 upm) with full-digit-width
+ * glyphs (740/761 upm), producing wide gaps around thousands/decimal separators in Persian amounts.
  */
 fun vehicleLogTypography(language: AppLanguage = AppLanguage.PERSIAN): Typography {
     val isPersian = language == AppLanguage.PERSIAN
-    val fontFamily = if (isPersian) VazirmatnFontFamily else InterFontFamily
+    val fontFamily = if (isPersian) EstedadFontFamily else InterFontFamily
     val locales = if (isPersian) PersianLocales else EnglishLocales
     val textDirection = if (isPersian) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
     val featureSettings = if (isPersian) null else "tnum"

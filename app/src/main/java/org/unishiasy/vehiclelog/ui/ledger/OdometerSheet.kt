@@ -57,6 +57,7 @@ import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.AppFormatters
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.domain.normalizeInputDigits
 import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.components.DismissibleHeading
@@ -188,7 +189,7 @@ internal fun OdometerSheet(
                 Text(
                     text = stringResource(
                         R.string.ledger_mileage_reference,
-                        "\u2066${AppFormatters.formatDigits(currentMileage, language)}\u2069",
+                        "\u2066${currentMileage.toLocaleGroupedDigits(language)}\u2069",
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

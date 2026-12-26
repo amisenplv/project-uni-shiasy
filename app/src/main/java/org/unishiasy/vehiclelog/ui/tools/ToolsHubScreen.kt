@@ -39,6 +39,7 @@ import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.ui.components.CircularIconBadge
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
+import org.unishiasy.vehiclelog.ui.theme.SectionCardShape
 
 /**
  * Tools Hub screen displaying navigation cards for trip calculations, vehicle management,
@@ -146,7 +147,7 @@ fun ToolsNavigationCard(
                 onClick = onClick,
                 role = Role.Button,
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = SectionCardShape,
         colors = CardDefaults.cardColors(
             containerColor = colors.surfaceContainer,
         ),

@@ -45,6 +45,7 @@ class LedgerRepository internal constructor(
     private val mutatePolicyReminder: suspend (UUID, suspend () -> Int) -> Int = { _, mutate -> mutate() },
     private val onPolicyReminderChanged: () -> Unit = {},
     private val gateWrite: suspend () -> Unit = {},
+    private val onManagedPhotoObsolete: (String) -> Unit = {},
     private val appLanguage: () -> org.unishiasy.vehiclelog.ui.settings.AppLanguage = {
         org.unishiasy.vehiclelog.ui.settings.AppLanguage.PERSIAN
     },
@@ -144,6 +145,7 @@ class LedgerRepository internal constructor(
                 policyNumber = input.policyNumber?.trim()?.takeIf { it.isNotEmpty() },
                 policyDiscountPercent = input.policyDiscountPercent,
                 policyCoverageRials = input.policyCoverageRials,
+                receiptPhotoUri = input.receiptPhotoUri?.trim()?.takeIf { VehiclePhotoStorage.isValidPhotoUri(it) },
             )
             val existing = dao.findById(entry.id)
             if (existing != null) {
@@ -212,6 +214,7 @@ class LedgerRepository internal constructor(
         if (reading != null && reading != existingReading) {
             readingError(reading)?.let { return@saveEntry it }
         }
+        val sanitizedReceiptPhoto = input.receiptPhotoUri?.trim()?.takeIf { VehiclePhotoStorage.isValidPhotoUri(it) }
         val updated = dao.update(
             id = entryId,
             vehicleId = input.vehicleId,
@@ -231,8 +234,13 @@ class LedgerRepository internal constructor(
             policyNumber = input.policyNumber?.trim()?.takeIf { it.isNotEmpty() },
             policyDiscountPercent = input.policyDiscountPercent,
             policyCoverageRials = input.policyCoverageRials,
+            receiptPhotoUri = sanitizedReceiptPhoto,
         )
         if (updated == 0) return@saveEntry EntrySaveResult.NotFound
+        val oldPhoto = existing.receiptPhotoUri
+        if (oldPhoto != null && oldPhoto != sanitizedReceiptPhoto) {
+            onManagedPhotoObsolete(oldPhoto)
+        }
         syncPolicyReminder(id, existing, input)
         when {
             reading == existingReading -> Unit
@@ -258,6 +266,7 @@ class LedgerRepository internal constructor(
             if (vehicleId != null && existing.vehicleId != vehicleId) return@withPolicyReminder EntrySaveResult.NotFound
             dao.delete(id.toString())
             if (existing.policyReminder) reminders.deletePolicyReminder(policyReminderId(id).toString(), existing.vehicleId)
+            existing.receiptPhotoUri?.let(onManagedPhotoObsolete)
             EntrySaveResult.Saved
         }
 

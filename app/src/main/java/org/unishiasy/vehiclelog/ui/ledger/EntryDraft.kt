@@ -250,6 +250,7 @@ internal data class EntryDraft(
     val serviceReminderThreshold: ReminderThreshold? = null,
     val serviceReminderIntervalKm: Long = DEFAULT_SERVICE_INTERVAL_KM,
     val serviceReminderIntervalMonths: Int = DEFAULT_SERVICE_INTERVAL_MONTHS,
+    val receiptPhotoUri: String? = null,
 ) {
     companion object {
         fun create(
@@ -310,6 +311,7 @@ internal data class EntryDraft(
                 customFuelPrice = entry.fuelUnitPriceRialsPerLiter?.takeIf { rate ->
                     FuelPrice.entries.none { it.rialsPerLiter == rate }
                 }?.let { Money.formatTomanInput(it, language) }.orEmpty(),
+                receiptPhotoUri = entry.receiptPhotoUri,
             )
         }
     }
@@ -625,6 +627,7 @@ internal data class EntryDraft(
                 policyNumber = policyNumber.trim().takeIf { isPolicy && it.isNotEmpty() },
                 policyDiscountPercent = discountPercent.takeIf { isPolicy },
                 policyCoverageRials = coverageRials.takeIf { isPolicy },
+                receiptPhotoUri = receiptPhotoUri?.trim()?.takeIf { it.isNotEmpty() },
             ),
             kilometers,
             edit,

@@ -851,8 +851,7 @@ class Tier2BoundaryE2eTest : E2eTestHarness() {
         launchMainActivity()
 
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:wash")
+        scrollAndClickTag("ledgerCategory:wash")
         replaceTextTag("ledgerAmount", "500000", scrollTo = true)
         scrollAndClickTag("entryCreateServiceReminderToggle")
         clickTag("ledgerSave")

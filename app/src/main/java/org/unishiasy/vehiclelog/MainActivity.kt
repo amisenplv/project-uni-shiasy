@@ -306,6 +306,7 @@ class MainActivity : ComponentActivity() {
                     cloudSettings = cloudSettings,
                     appearancePreferences = container.appearancePreferences,
                     backupPreferences = container.backupPreferences,
+                    budgetPreferences = container.budgetPreferences,
                     reportsExport = reportsExport,
                     reminderPreferences = container.reminderPreferences,
                 ) {

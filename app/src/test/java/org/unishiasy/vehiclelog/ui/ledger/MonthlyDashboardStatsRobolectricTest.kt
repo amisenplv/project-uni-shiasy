@@ -80,6 +80,7 @@ class MonthlyDashboardStatsRobolectricTest {
         onSelectTab: (DashboardTab) -> Unit = {},
         onSelectTimeframe: (StatisticsTimeframe) -> Unit = {},
         onRetry: () -> Unit = {},
+        onOpenExport: (() -> Unit)? = null,
     ) {
         compose.activityRule.scenario.onActivity { activity ->
             activity.setContent {
@@ -97,6 +98,7 @@ class MonthlyDashboardStatsRobolectricTest {
                             onBack = {},
                             onSelectTab = onSelectTab,
                             onSelectTimeframe = onSelectTimeframe,
+                            onOpenExport = onOpenExport,
                         )
                     }
                 }
@@ -433,6 +435,42 @@ class MonthlyDashboardStatsRobolectricTest {
             assertTrue("${field.name} must not be blank", text.isNotBlank())
             assertFalse("${field.name} must not contain em-dash", text.contains('—'))
         }
+    }
+
+    @Test
+    fun dashboardExportShortcutAndSpendingChartTableToggleWorkCleanly() {
+        var exportOpened = false
+        val stats = sampleStatistics()
+        renderDashboard(
+            state = MonthlyDashboardState(
+                currentMonth = currentMonth,
+                report = VehicleMonthlyReport(emptyList(), emptyList()),
+                selectedTab = DashboardTab.CHARTS,
+                statistics = stats,
+            ),
+            onOpenExport = { exportOpened = true },
+        )
+
+        assertMinTarget("dashboardOpenExport")
+        compose.onNodeWithTag("dashboardOpenExport").performClick()
+        assertTrue("Expected dashboardOpenExport to invoke onOpenExport", exportOpened)
+
+        compose.onNodeWithTag("monthlyDashboard").performScrollToNode(hasTestTag("spendingViewTable"))
+        assertMinTarget("spendingViewChart")
+        assertMinTarget("spendingViewTable")
+        compose.onNodeWithTag("spendingViewChart").assertIsSelected()
+        compose.onNodeWithTag("spendingViewTable").assertIsNotSelected().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("spendingViewTable").assertIsSelected()
+        compose.onNodeWithTag("monthlyDashboard").performScrollToNode(hasTestTag("spendingTable"))
+        compose.onNodeWithTag("spendingTable").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("—", substring = true).fetchSemanticsNodes().isEmpty())
+
+        compose.onNodeWithTag("spendingViewChart").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("spendingViewChart").assertIsSelected()
+        assertTrue(compose.onAllNodesWithTag("spendingTable").fetchSemanticsNodes().isEmpty())
     }
 
     private fun assertMinTarget(tag: String) {

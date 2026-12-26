@@ -1,8 +1,12 @@
 package org.unishiasy.vehiclelog.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,13 +22,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -36,16 +48,25 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -54,12 +75,15 @@ import java.math.MathContext
 import java.math.RoundingMode
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.ConsumptionChartPoint
 import org.unishiasy.vehiclelog.domain.FuelPricePoint
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.MonthlySpendingBar
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
@@ -79,6 +103,42 @@ internal data class NormalizedStackedBar(
     val otherFraction: Float,
     val monthLabel: String,
 )
+
+internal fun resolveLineChartIndex(
+    touchX: Float,
+    plotLeft: Float,
+    plotRight: Float,
+    count: Int,
+): Int? {
+    if (count <= 0 || plotRight <= plotLeft) return null
+    if (count == 1) return 0
+    val fraction = ((touchX - plotLeft) / (plotRight - plotLeft)).coerceIn(0f, 1f)
+    return (fraction * (count - 1)).roundToInt().coerceIn(0, count - 1)
+}
+
+internal fun resolveBarChartIndex(
+    touchX: Float,
+    plotLeft: Float,
+    plotRight: Float,
+    count: Int,
+): Int? {
+    if (count <= 0 || plotRight <= plotLeft) return null
+    val slotWidth = (plotRight - plotLeft) / count.toFloat()
+    return ((touchX - plotLeft) / slotWidth).toInt().coerceIn(0, count - 1)
+}
+
+internal fun computePlotHorizontalBounds(
+    canvasWidth: Float,
+    maxYTickWidth: Float,
+    yTickGapPx: Float,
+    edgePadPx: Float,
+    isRtl: Boolean,
+): Pair<Float, Float> {
+    val yAxisWidth = minOf(maxYTickWidth + yTickGapPx, canvasWidth * 0.42f)
+    val plotLeft = if (isRtl) edgePadPx else yAxisWidth
+    val plotRight = if (isRtl) canvasWidth - yAxisWidth else canvasWidth - edgePadPx
+    return plotLeft to plotRight
+}
 
 internal fun normalizeLineSeries(
     values: List<Double>,
@@ -580,32 +640,139 @@ fun ConsumptionTrendChart(
             }
         }
 
-        Canvas(
+        val animationsEnabled = rememberAnimationsEnabled()
+        val haptics = rememberFarmoonHaptics()
+        val revealProgress = remember(points) { Animatable(if (animationsEnabled) 0f else 1f) }
+        LaunchedEffect(points, animationsEnabled) {
+            if (animationsEnabled) {
+                revealProgress.snapTo(0f)
+                revealProgress.animateTo(1f, tween(durationMillis = 340, easing = FarmoonEaseOut))
+            } else {
+                revealProgress.snapTo(1f)
+            }
+        }
+        var selectedIndex by remember(points) { mutableStateOf<Int?>(null) }
+        var containerWidthPx by remember { mutableIntStateOf(0) }
+        val maxYTickWidth = maxOf(
+            yTopLayout.size.width.toFloat(),
+            yMidLayout.size.width.toFloat(),
+            yBotLayout.size.width.toFloat(),
+        )
+        val yTickGapPx = with(density) { 8.dp.toPx() }
+        val edgePadPx = with(density) { 6.dp.toPx() }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(188.dp)
-                .semantics { contentDescription = summary },
+                .onSizeChanged { containerWidthPx = it.width },
         ) {
-            drawLineChartGeometry(
-                normalized = normalized,
-                isRtl = isRtl,
-                yTopLayout = yTopLayout,
-                yMidLayout = yMidLayout,
-                yBotLayout = yBotLayout,
-                xFirstLayout = xFirstLayout,
-                xMidLayout = xMidLayout,
-                xLastLayout = xLastLayout,
-                lineColor = lineColor,
-                avgColor = avgColor,
-                gridColor = gridColor,
-                labelColor = labelColor,
-                dotCenterColor = dotCenterColor,
-                linePath = linePath,
-                areaPath = areaPath,
-                lineStroke = lineStroke,
-                dashEffect = dashEffect,
-                areaBrush = areaBrush,
-            )
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(188.dp)
+                    .pointerInput(count, isRtl, maxYTickWidth, containerWidthPx) {
+                        detectTapGestures { offset ->
+                            val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                canvasWidth = size.width.toFloat(),
+                                maxYTickWidth = maxYTickWidth,
+                                yTickGapPx = yTickGapPx,
+                                edgePadPx = edgePadPx,
+                                isRtl = isRtl,
+                            )
+                            val hit = resolveLineChartIndex(offset.x, plotLeft, plotRight, count)
+                            selectedIndex = if (selectedIndex == hit) null else hit
+                            if (selectedIndex != null) haptics.tick()
+                        }
+                    }
+                    .pointerInput(count, isRtl, maxYTickWidth, containerWidthPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                    canvasWidth = size.width.toFloat(),
+                                    maxYTickWidth = maxYTickWidth,
+                                    yTickGapPx = yTickGapPx,
+                                    edgePadPx = edgePadPx,
+                                    isRtl = isRtl,
+                                )
+                                val hit = resolveLineChartIndex(offset.x, plotLeft, plotRight, count)
+                                if (hit != null && hit != selectedIndex) {
+                                    selectedIndex = hit
+                                    haptics.tick()
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                    canvasWidth = size.width.toFloat(),
+                                    maxYTickWidth = maxYTickWidth,
+                                    yTickGapPx = yTickGapPx,
+                                    edgePadPx = edgePadPx,
+                                    isRtl = isRtl,
+                                )
+                                val hit = resolveLineChartIndex(change.position.x, plotLeft, plotRight, count)
+                                if (hit != null && hit != selectedIndex) {
+                                    selectedIndex = hit
+                                    haptics.tick()
+                                }
+                            },
+                        )
+                    }
+                    .semantics { contentDescription = summary },
+            ) {
+                drawLineChartGeometry(
+                    normalized = normalized,
+                    isRtl = isRtl,
+                    yTopLayout = yTopLayout,
+                    yMidLayout = yMidLayout,
+                    yBotLayout = yBotLayout,
+                    xFirstLayout = xFirstLayout,
+                    xMidLayout = xMidLayout,
+                    xLastLayout = xLastLayout,
+                    lineColor = lineColor,
+                    avgColor = avgColor,
+                    gridColor = gridColor,
+                    labelColor = labelColor,
+                    dotCenterColor = dotCenterColor,
+                    linePath = linePath,
+                    areaPath = areaPath,
+                    lineStroke = lineStroke,
+                    dashEffect = dashEffect,
+                    areaBrush = areaBrush,
+                    revealProgress = revealProgress.value,
+                    selectedIndex = selectedIndex,
+                )
+            }
+
+            selectedIndex?.takeIf { it in 0 until count }?.let { idx ->
+                val point = points[normalized.validIndices[idx]]
+                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                    canvasWidth = containerWidthPx.toFloat(),
+                    maxYTickWidth = maxYTickWidth,
+                    yTickGapPx = yTickGapPx,
+                    edgePadPx = edgePadPx,
+                    isRtl = isRtl,
+                )
+                val anchorX = if (count == 1) {
+                    (plotLeft + plotRight) * 0.5f
+                } else {
+                    plotLeft + idx * (plotRight - plotLeft) / (count - 1).toFloat()
+                }
+                val consStr = formatChartDecimal(point.consumptionL100Km, language = language)
+                val distStr = point.distanceKm.toLocaleGroupedDigits(language)
+                val detailLine = if (language == AppLanguage.PERSIAN) {
+                    "\u2066$consStr\u2069 لیتر/۱۰۰ کم · \u2066$distStr\u2069 کیلومتر"
+                } else {
+                    "$consStr L/100 km · $distStr km"
+                }
+                ChartTooltipBubble(
+                    title = point.jalaliLabel,
+                    detail = detailLine,
+                    anchorXPx = anchorX,
+                    containerWidthPx = containerWidthPx,
+                    testTag = "consumptionChartTooltip",
+                    onDismiss = { selectedIndex = null },
+                    modifier = Modifier.align(BiasAbsoluteAlignment(-1f, -1f)),
+                )
+            }
         }
     }
 }
@@ -704,98 +871,209 @@ fun MonthlySpendingStackedBarChart(
             )
         }
 
-        Canvas(
+        val animationsEnabled = rememberAnimationsEnabled()
+        val haptics = rememberFarmoonHaptics()
+        val density = LocalDensity.current
+        val revealProgress = remember(bars) { Animatable(if (animationsEnabled) 0f else 1f) }
+        LaunchedEffect(bars, animationsEnabled) {
+            if (animationsEnabled) {
+                revealProgress.snapTo(0f)
+                revealProgress.animateTo(1f, tween(durationMillis = 340, easing = FarmoonEaseOut))
+            } else {
+                revealProgress.snapTo(1f)
+            }
+        }
+        var selectedIndex by remember(bars) { mutableStateOf<Int?>(null) }
+        var containerWidthPx by remember { mutableIntStateOf(0) }
+        val maxYTickWidth = maxOf(
+            yTopLayout.size.width.toFloat(),
+            yMidLayout.size.width.toFloat(),
+            yBotLayout.size.width.toFloat(),
+        )
+        val yTickGapPx = with(density) { 8.dp.toPx() }
+        val edgePadPx = with(density) { 4.dp.toPx() }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(196.dp)
-                .semantics { contentDescription = summary },
+                .onSizeChanged { containerWidthPx = it.width },
         ) {
-            val yTickGapPx = 8.dp.toPx()
-            val maxYTickWidth = maxOf(
-                yTopLayout.size.width.toFloat(),
-                yMidLayout.size.width.toFloat(),
-                yBotLayout.size.width.toFloat(),
-            )
-            val yAxisWidth = minOf(maxYTickWidth + yTickGapPx, size.width * 0.42f)
-            val xLabelHeight = maxOf(
-                xFirstLayout.size.height.toFloat(),
-                xLastLayout?.size?.height?.toFloat() ?: 0f,
-            )
-            val topPad = (yTopLayout.size.height * 0.5f).coerceAtLeast(6.dp.toPx())
-            val bottomPad = xLabelHeight + 10.dp.toPx()
-            val edgePad = 4.dp.toPx()
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(196.dp)
+                    .pointerInput(count, isRtl, maxYTickWidth, containerWidthPx) {
+                        detectTapGestures { offset ->
+                            val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                canvasWidth = size.width.toFloat(),
+                                maxYTickWidth = maxYTickWidth,
+                                yTickGapPx = yTickGapPx,
+                                edgePadPx = edgePadPx,
+                                isRtl = isRtl,
+                            )
+                            val hit = resolveBarChartIndex(offset.x, plotLeft, plotRight, count)
+                            selectedIndex = if (selectedIndex == hit) null else hit
+                            if (selectedIndex != null) haptics.tick()
+                        }
+                    }
+                    .pointerInput(count, isRtl, maxYTickWidth, containerWidthPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                    canvasWidth = size.width.toFloat(),
+                                    maxYTickWidth = maxYTickWidth,
+                                    yTickGapPx = yTickGapPx,
+                                    edgePadPx = edgePadPx,
+                                    isRtl = isRtl,
+                                )
+                                val hit = resolveBarChartIndex(offset.x, plotLeft, plotRight, count)
+                                if (hit != null && hit != selectedIndex) {
+                                    selectedIndex = hit
+                                    haptics.tick()
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                    canvasWidth = size.width.toFloat(),
+                                    maxYTickWidth = maxYTickWidth,
+                                    yTickGapPx = yTickGapPx,
+                                    edgePadPx = edgePadPx,
+                                    isRtl = isRtl,
+                                )
+                                val hit = resolveBarChartIndex(change.position.x, plotLeft, plotRight, count)
+                                if (hit != null && hit != selectedIndex) {
+                                    selectedIndex = hit
+                                    haptics.tick()
+                                }
+                            },
+                        )
+                    }
+                    .semantics { contentDescription = summary },
+            ) {
+                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                    canvasWidth = size.width,
+                    maxYTickWidth = maxYTickWidth,
+                    yTickGapPx = yTickGapPx,
+                    edgePadPx = edgePadPx,
+                    isRtl = isRtl,
+                )
+                val xLabelHeight = maxOf(
+                    xFirstLayout.size.height.toFloat(),
+                    xLastLayout?.size?.height?.toFloat() ?: 0f,
+                )
+                val topPad = (yTopLayout.size.height * 0.5f).coerceAtLeast(6.dp.toPx())
+                val bottomPad = xLabelHeight + 10.dp.toPx()
 
-            val plotLeft = if (isRtl) edgePad else yAxisWidth
-            val plotRight = if (isRtl) size.width - yAxisWidth else size.width - edgePad
-            val plotTop = topPad
-            val plotBottom = size.height - bottomPad
-            val plotWidth = plotRight - plotLeft
-            val plotHeight = plotBottom - plotTop
-            if (plotWidth <= 4f || plotHeight <= 4f) return@Canvas
+                val plotTop = topPad
+                val plotBottom = size.height - bottomPad
+                val plotWidth = plotRight - plotLeft
+                val plotHeight = plotBottom - plotTop
+                if (plotWidth <= 4f || plotHeight <= 4f) return@Canvas
 
-            drawHorizontalGridAndYAxis(
-                plotLeft = plotLeft,
-                plotRight = plotRight,
-                plotTop = plotTop,
-                plotBottom = plotBottom,
-                canvasWidth = size.width,
-                isRtl = isRtl,
-                yTickGapPx = yTickGapPx,
-                gridColor = gridColor,
-                labelColor = labelColor,
-                yTopLayout = yTopLayout,
-                yMidLayout = yMidLayout,
-                yBotLayout = yBotLayout,
-            )
+                drawHorizontalGridAndYAxis(
+                    plotLeft = plotLeft,
+                    plotRight = plotRight,
+                    plotTop = plotTop,
+                    plotBottom = plotBottom,
+                    canvasWidth = size.width,
+                    isRtl = isRtl,
+                    yTickGapPx = yTickGapPx,
+                    gridColor = gridColor,
+                    labelColor = labelColor,
+                    yTopLayout = yTopLayout,
+                    yMidLayout = yMidLayout,
+                    yBotLayout = yBotLayout,
+                )
 
-            val slotWidth = plotWidth / count.toFloat()
-            val barWidth = (slotWidth * 0.58f).coerceIn(2.dp.toPx(), 40.dp.toPx())
-            val radiusPx = 4.dp.toPx()
-            val minRoundHeight = 6.dp.toPx()
+                val slotWidth = plotWidth / count.toFloat()
+                val barWidth = (slotWidth * 0.58f).coerceIn(2.dp.toPx(), 40.dp.toPx())
+                val radiusPx = 4.dp.toPx()
+                val minRoundHeight = 6.dp.toPx()
+                val progress = revealProgress.value.coerceIn(0f, 1f)
 
-            for (i in 0 until count) {
-                val bar = normalizedBars[i]
-                val slotCenterX = plotLeft + (i + 0.5f) * slotWidth
-                val barLeft = (slotCenterX - barWidth * 0.5f).coerceIn(plotLeft, (plotRight - barWidth).coerceAtLeast(plotLeft))
-                val fuelHeight = bar.fuelFraction * plotHeight
-                val otherHeight = bar.otherFraction * plotHeight
+                for (i in 0 until count) {
+                    val bar = normalizedBars[i]
+                    val slotCenterX = plotLeft + (i + 0.5f) * slotWidth
+                    val barLeft = (slotCenterX - barWidth * 0.5f).coerceIn(plotLeft, (plotRight - barWidth).coerceAtLeast(plotLeft))
+                    val fuelHeight = bar.fuelFraction * plotHeight * progress
+                    val otherHeight = bar.otherFraction * plotHeight * progress
+                    val alphaMultiplier = if (selectedIndex != null && selectedIndex != i) 0.45f else 1f
 
-                if (fuelHeight > 0.5f) {
-                    val fuelTop = (plotBottom - fuelHeight).coerceIn(plotTop, plotBottom)
-                    val corner = if (otherHeight <= 0.5f && fuelHeight >= minRoundHeight) radiusPx else 0f
-                    drawRoundRect(
-                        color = fuelColor,
-                        topLeft = Offset(barLeft, fuelTop),
-                        size = Size(barWidth, plotBottom - fuelTop),
-                        cornerRadius = CornerRadius(corner, corner),
-                    )
+                    if (selectedIndex == i) {
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(slotCenterX, plotTop),
+                            end = Offset(slotCenterX, plotBottom),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                    }
+
+                    if (fuelHeight > 0.5f) {
+                        val fuelTop = (plotBottom - fuelHeight).coerceIn(plotTop, plotBottom)
+                        val corner = if (otherHeight <= 0.5f && fuelHeight >= minRoundHeight) radiusPx else 0f
+                        drawRoundRect(
+                            color = fuelColor.copy(alpha = alphaMultiplier),
+                            topLeft = Offset(barLeft, fuelTop),
+                            size = Size(barWidth, plotBottom - fuelTop),
+                            cornerRadius = CornerRadius(corner, corner),
+                        )
+                    }
+                    if (otherHeight > 0.5f) {
+                        val otherBottom = (plotBottom - fuelHeight).coerceIn(plotTop, plotBottom)
+                        val otherTop = (otherBottom - otherHeight).coerceIn(plotTop, otherBottom)
+                        val corner = if (otherHeight >= minRoundHeight) radiusPx else 0f
+                        drawRoundRect(
+                            color = otherColor.copy(alpha = alphaMultiplier),
+                            topLeft = Offset(barLeft, otherTop),
+                            size = Size(barWidth, (otherBottom - otherTop).coerceAtLeast(0f)),
+                            cornerRadius = CornerRadius(corner, corner),
+                        )
+                    }
                 }
-                if (otherHeight > 0.5f) {
-                    val otherBottom = (plotBottom - fuelHeight).coerceIn(plotTop, plotBottom)
-                    val otherTop = (otherBottom - otherHeight).coerceIn(plotTop, otherBottom)
-                    val corner = if (otherHeight >= minRoundHeight) radiusPx else 0f
-                    drawRoundRect(
-                        color = otherColor,
-                        topLeft = Offset(barLeft, otherTop),
-                        size = Size(barWidth, (otherBottom - otherTop).coerceAtLeast(0f)),
-                        cornerRadius = CornerRadius(corner, corner),
-                    )
-                }
+
+                drawXAxisLabels(
+                    count = count,
+                    plotLeft = plotLeft,
+                    plotRight = plotRight,
+                    plotBottom = plotBottom,
+                    canvasWidth = size.width,
+                    canvasHeight = size.height,
+                    labelColor = labelColor,
+                    xFirstLayout = xFirstLayout,
+                    xMidLayout = xMidLayout,
+                    xLastLayout = xLastLayout,
+                    gapPx = 8.dp.toPx(),
+                )
             }
 
-            drawXAxisLabels(
-                count = count,
-                plotLeft = plotLeft,
-                plotRight = plotRight,
-                plotBottom = plotBottom,
-                canvasWidth = size.width,
-                canvasHeight = size.height,
-                labelColor = labelColor,
-                xFirstLayout = xFirstLayout,
-                xMidLayout = xMidLayout,
-                xLastLayout = xLastLayout,
-                gapPx = 8.dp.toPx(),
-            )
+            selectedIndex?.takeIf { it in 0 until count }?.let { idx ->
+                val rawBar = bars[idx]
+                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                    canvasWidth = containerWidthPx.toFloat(),
+                    maxYTickWidth = maxYTickWidth,
+                    yTickGapPx = yTickGapPx,
+                    edgePadPx = edgePadPx,
+                    isRtl = isRtl,
+                )
+                val slotWidth = (plotRight - plotLeft) / count.toFloat()
+                val anchorX = plotLeft + (idx + 0.5f) * slotWidth
+                val fuelFormatted = Money.formatTomanTotal(rawBar.fuelRials.coerceAtLeast(BigInteger.ZERO), language)
+                val otherFormatted = Money.formatTomanTotal(rawBar.otherRials.coerceAtLeast(BigInteger.ZERO), language)
+                val detailLine = if (language == AppLanguage.PERSIAN) {
+                    "سوخت: \u2066$fuelFormatted\u2069 · سایر: \u2066$otherFormatted\u2069 تومان"
+                } else {
+                    "Fuel: $fuelFormatted · Other: $otherFormatted Toman"
+                }
+                ChartTooltipBubble(
+                    title = rawBar.monthLabel,
+                    detail = detailLine,
+                    anchorXPx = anchorX,
+                    containerWidthPx = containerWidthPx,
+                    testTag = "spendingChartTooltip",
+                    onDismiss = { selectedIndex = null },
+                    modifier = Modifier.align(BiasAbsoluteAlignment(-1f, -1f)),
+                )
+            }
         }
     }
 }
@@ -933,32 +1211,138 @@ fun FuelPriceTrendChart(
             )
         }
 
-        Canvas(
+        val animationsEnabled = rememberAnimationsEnabled()
+        val haptics = rememberFarmoonHaptics()
+        val revealProgress = remember(validPoints) { Animatable(if (animationsEnabled) 0f else 1f) }
+        LaunchedEffect(validPoints, animationsEnabled) {
+            if (animationsEnabled) {
+                revealProgress.snapTo(0f)
+                revealProgress.animateTo(1f, tween(durationMillis = 340, easing = FarmoonEaseOut))
+            } else {
+                revealProgress.snapTo(1f)
+            }
+        }
+        var selectedIndex by remember(validPoints) { mutableStateOf<Int?>(null) }
+        var containerWidthPx by remember { mutableIntStateOf(0) }
+        val maxYTickWidth = maxOf(
+            yTopLayout.size.width.toFloat(),
+            yMidLayout.size.width.toFloat(),
+            yBotLayout.size.width.toFloat(),
+        )
+        val yTickGapPx = with(density) { 8.dp.toPx() }
+        val edgePadPx = with(density) { 6.dp.toPx() }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(180.dp)
-                .semantics { contentDescription = summary },
+                .onSizeChanged { containerWidthPx = it.width },
         ) {
-            drawLineChartGeometry(
-                normalized = normalized,
-                isRtl = isRtl,
-                yTopLayout = yTopLayout,
-                yMidLayout = yMidLayout,
-                yBotLayout = yBotLayout,
-                xFirstLayout = xFirstLayout,
-                xMidLayout = xMidLayout,
-                xLastLayout = xLastLayout,
-                lineColor = lineColor,
-                avgColor = lineColor,
-                gridColor = gridColor,
-                labelColor = labelColor,
-                dotCenterColor = dotCenterColor,
-                linePath = linePath,
-                areaPath = areaPath,
-                lineStroke = lineStroke,
-                dashEffect = dashEffect,
-                areaBrush = areaBrush,
-            )
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .pointerInput(count, isRtl, maxYTickWidth, containerWidthPx) {
+                        detectTapGestures { offset ->
+                            val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                canvasWidth = size.width.toFloat(),
+                                maxYTickWidth = maxYTickWidth,
+                                yTickGapPx = yTickGapPx,
+                                edgePadPx = edgePadPx,
+                                isRtl = isRtl,
+                            )
+                            val hit = resolveLineChartIndex(offset.x, plotLeft, plotRight, count)
+                            selectedIndex = if (selectedIndex == hit) null else hit
+                            if (selectedIndex != null) haptics.tick()
+                        }
+                    }
+                    .pointerInput(count, isRtl, maxYTickWidth, containerWidthPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                    canvasWidth = size.width.toFloat(),
+                                    maxYTickWidth = maxYTickWidth,
+                                    yTickGapPx = yTickGapPx,
+                                    edgePadPx = edgePadPx,
+                                    isRtl = isRtl,
+                                )
+                                val hit = resolveLineChartIndex(offset.x, plotLeft, plotRight, count)
+                                if (hit != null && hit != selectedIndex) {
+                                    selectedIndex = hit
+                                    haptics.tick()
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                    canvasWidth = size.width.toFloat(),
+                                    maxYTickWidth = maxYTickWidth,
+                                    yTickGapPx = yTickGapPx,
+                                    edgePadPx = edgePadPx,
+                                    isRtl = isRtl,
+                                )
+                                val hit = resolveLineChartIndex(change.position.x, plotLeft, plotRight, count)
+                                if (hit != null && hit != selectedIndex) {
+                                    selectedIndex = hit
+                                    haptics.tick()
+                                }
+                            },
+                        )
+                    }
+                    .semantics { contentDescription = summary },
+            ) {
+                drawLineChartGeometry(
+                    normalized = normalized,
+                    isRtl = isRtl,
+                    yTopLayout = yTopLayout,
+                    yMidLayout = yMidLayout,
+                    yBotLayout = yBotLayout,
+                    xFirstLayout = xFirstLayout,
+                    xMidLayout = xMidLayout,
+                    xLastLayout = xLastLayout,
+                    lineColor = lineColor,
+                    avgColor = lineColor,
+                    gridColor = gridColor,
+                    labelColor = labelColor,
+                    dotCenterColor = dotCenterColor,
+                    linePath = linePath,
+                    areaPath = areaPath,
+                    lineStroke = lineStroke,
+                    dashEffect = dashEffect,
+                    areaBrush = areaBrush,
+                    revealProgress = revealProgress.value,
+                    selectedIndex = selectedIndex,
+                )
+            }
+
+            selectedIndex?.takeIf { it in 0 until count }?.let { idx ->
+                val point = validPoints[normalized.validIndices[idx]]
+                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                    canvasWidth = containerWidthPx.toFloat(),
+                    maxYTickWidth = maxYTickWidth,
+                    yTickGapPx = yTickGapPx,
+                    edgePadPx = edgePadPx,
+                    isRtl = isRtl,
+                )
+                val anchorX = if (count == 1) {
+                    (plotLeft + plotRight) * 0.5f
+                } else {
+                    plotLeft + idx * (plotRight - plotLeft) / (count - 1).toFloat()
+                }
+                val rateStr = Money.formatTomanInput(point.unitPriceRialsPerLiter, language)
+                val detailLine = if (language == AppLanguage.PERSIAN) {
+                    "\u2066$rateStr\u2069 تومان/لیتر"
+                } else {
+                    "$rateStr Toman/L"
+                }
+                ChartTooltipBubble(
+                    title = point.jalaliLabel,
+                    detail = detailLine,
+                    anchorXPx = anchorX,
+                    containerWidthPx = containerWidthPx,
+                    testTag = "priceChartTooltip",
+                    onDismiss = { selectedIndex = null },
+                    modifier = Modifier.align(BiasAbsoluteAlignment(-1f, -1f)),
+                )
+            }
         }
     }
 }
@@ -982,6 +1366,8 @@ private fun DrawScope.drawLineChartGeometry(
     lineStroke: Stroke,
     dashEffect: PathEffect,
     areaBrush: Brush,
+    revealProgress: Float = 1f,
+    selectedIndex: Int? = null,
 ) {
     val count = normalized.normalizedY.size
     if (count == 0) return
@@ -1036,46 +1422,78 @@ private fun DrawScope.drawLineChartGeometry(
         )
     }
 
-    if (count == 1) {
-        val cx = plotLeft + plotWidth * 0.5f
-        val cy = plotBottom - normalized.normalizedY[0] * plotHeight
-        drawCircle(color = lineColor.copy(alpha = 0.2f), radius = 7.dp.toPx(), center = Offset(cx, cy))
-        drawCircle(color = lineColor, radius = 4.dp.toPx(), center = Offset(cx, cy))
-        drawCircle(color = dotCenterColor, radius = 1.75.dp.toPx(), center = Offset(cx, cy))
-    } else {
-        linePath.reset()
-        areaPath.reset()
-        val stepX = plotWidth / (count - 1).toFloat()
-        var lastX = plotLeft
-        for (i in 0 until count) {
-            val x = plotLeft + i * stepX
-            val y = plotBottom - normalized.normalizedY[i] * plotHeight
-            if (i == 0) {
-                linePath.moveTo(x, y)
-                areaPath.moveTo(x, plotBottom)
-                areaPath.lineTo(x, y)
-            } else {
-                linePath.lineTo(x, y)
-                areaPath.lineTo(x, y)
+    val progress = revealProgress.coerceIn(0f, 1f)
+    clipRect(
+        left = plotLeft - 8.dp.toPx(),
+        top = 0f,
+        right = plotLeft + plotWidth * progress + 8.dp.toPx(),
+        bottom = size.height,
+    ) {
+        if (count == 1) {
+            val cx = plotLeft + plotWidth * 0.5f
+            val cy = plotBottom - normalized.normalizedY[0] * plotHeight
+            if (selectedIndex == 0) {
+                drawLine(
+                    color = lineColor.copy(alpha = 0.45f),
+                    start = Offset(cx, plotTop),
+                    end = Offset(cx, plotBottom),
+                    strokeWidth = 1.25.dp.toPx(),
+                    pathEffect = dashEffect,
+                )
             }
-            lastX = x
-        }
-        areaPath.lineTo(lastX, plotBottom)
-        areaPath.close()
+            drawCircle(color = lineColor.copy(alpha = 0.2f), radius = 7.dp.toPx(), center = Offset(cx, cy))
+            drawCircle(color = lineColor, radius = 4.dp.toPx(), center = Offset(cx, cy))
+            drawCircle(color = dotCenterColor, radius = 1.75.dp.toPx(), center = Offset(cx, cy))
+        } else {
+            linePath.reset()
+            areaPath.reset()
+            val stepX = plotWidth / (count - 1).toFloat()
+            var lastX = plotLeft
+            for (i in 0 until count) {
+                val x = plotLeft + i * stepX
+                val y = plotBottom - normalized.normalizedY[i] * plotHeight
+                if (i == 0) {
+                    linePath.moveTo(x, y)
+                    areaPath.moveTo(x, plotBottom)
+                    areaPath.lineTo(x, y)
+                } else {
+                    linePath.lineTo(x, y)
+                    areaPath.lineTo(x, y)
+                }
+                lastX = x
+            }
+            areaPath.lineTo(lastX, plotBottom)
+            areaPath.close()
 
-        drawPath(path = areaPath, brush = areaBrush)
-        drawPath(path = linePath, color = lineColor, style = lineStroke)
+            drawPath(path = areaPath, brush = areaBrush)
+            drawPath(path = linePath, color = lineColor, style = lineStroke)
 
-        val dense = count > 32
-        val outerRadius = if (dense) 2.dp.toPx() else 3.5.dp.toPx()
-        val innerRadius = 1.5.dp.toPx()
-        for (i in 0 until count) {
-            if (dense && i != 0 && i != count - 1 && i % 4 != 0) continue
-            val x = plotLeft + i * stepX
-            val y = plotBottom - normalized.normalizedY[i] * plotHeight
-            drawCircle(color = lineColor, radius = outerRadius, center = Offset(x, y))
-            if (!dense) {
-                drawCircle(color = dotCenterColor, radius = innerRadius, center = Offset(x, y))
+            val dense = count > 32
+            val outerRadius = if (dense) 2.dp.toPx() else 3.5.dp.toPx()
+            val innerRadius = 1.5.dp.toPx()
+            for (i in 0 until count) {
+                if (dense && i != 0 && i != count - 1 && i % 4 != 0 && i != selectedIndex) continue
+                val x = plotLeft + i * stepX
+                val y = plotBottom - normalized.normalizedY[i] * plotHeight
+                drawCircle(color = lineColor, radius = outerRadius, center = Offset(x, y))
+                if (!dense) {
+                    drawCircle(color = dotCenterColor, radius = innerRadius, center = Offset(x, y))
+                }
+            }
+
+            if (selectedIndex != null && selectedIndex in 0 until count) {
+                val sx = plotLeft + selectedIndex * stepX
+                val sy = plotBottom - normalized.normalizedY[selectedIndex] * plotHeight
+                drawLine(
+                    color = lineColor.copy(alpha = 0.45f),
+                    start = Offset(sx, plotTop),
+                    end = Offset(sx, plotBottom),
+                    strokeWidth = 1.25.dp.toPx(),
+                    pathEffect = dashEffect,
+                )
+                drawCircle(color = lineColor.copy(alpha = 0.24f), radius = 8.dp.toPx(), center = Offset(sx, sy))
+                drawCircle(color = lineColor, radius = 4.75.dp.toPx(), center = Offset(sx, sy))
+                drawCircle(color = dotCenterColor, radius = 2.dp.toPx(), center = Offset(sx, sy))
             }
         }
     }
@@ -1204,6 +1622,57 @@ private fun ChartLegendSwatch(
 }
 
 @Composable
+private fun ChartTooltipBubble(
+    title: String,
+    detail: String,
+    anchorXPx: Float,
+    containerWidthPx: Int,
+    testTag: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val edgeMarginPx = with(density) { 4.dp.roundToPx() }
+    val topOffsetPx = with(density) { 4.dp.roundToPx() }
+    var tooltipWidthPx by remember { mutableIntStateOf(0) }
+    val maxLeft = (containerWidthPx - tooltipWidthPx - edgeMarginPx).coerceAtLeast(edgeMarginPx)
+    val clampedLeftPx = if (containerWidthPx > 0) {
+        (anchorXPx - tooltipWidthPx * 0.5f).roundToInt().coerceIn(edgeMarginPx, maxLeft)
+    } else {
+        edgeMarginPx
+    }
+
+    Surface(
+        onClick = onDismiss,
+        modifier = modifier
+            .absoluteOffset { IntOffset(x = clampedLeftPx, y = topOffsetPx) }
+            .widthIn(max = 220.dp)
+            .onSizeChanged { tooltipWidthPx = it.width }
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag(testTag),
+        shape = VehicleLogShapes.small,
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shadowElevation = 4.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ChartEmptyStateCard(
     message: String,
     accessibilitySummary: String,
@@ -1218,13 +1687,20 @@ private fun ChartEmptyStateCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, semanticColors.rule),
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 160.dp)
                 .padding(16.dp),
-            contentAlignment = Alignment.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
         ) {
+            CircularIconBadge(
+                painter = painterResource(R.drawable.ic_chart),
+                backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(40.dp),
+            )
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,

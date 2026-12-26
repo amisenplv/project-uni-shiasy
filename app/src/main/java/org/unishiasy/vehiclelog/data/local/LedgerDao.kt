@@ -29,6 +29,7 @@ internal interface LedgerDao {
             entries.policyNumber,
             entries.policyDiscountPercent,
             entries.policyCoverageRials,
+            entries.receipt_photo_uri AS receiptPhotoUri,
             odometer_readings.kilometers AS linkedOdometerKm
         FROM entries
         LEFT JOIN odometer_readings ON odometer_readings.entryId = entries.id
@@ -62,7 +63,7 @@ internal interface LedgerDao {
             policyType = :policyType, policyExpiresOn = :policyExpiresOn, policyReminder = :policyReminder,
             policyInsurer = :policyInsurer, fuelUnitPriceRialsPerLiter = :fuelUnitPriceRialsPerLiter,
             policyNumber = :policyNumber, policyDiscountPercent = :policyDiscountPercent,
-            policyCoverageRials = :policyCoverageRials
+            policyCoverageRials = :policyCoverageRials, receipt_photo_uri = :receiptPhotoUri
         WHERE id = :id
     """)
     suspend fun update(
@@ -84,6 +85,7 @@ internal interface LedgerDao {
         policyNumber: String? = null,
         policyDiscountPercent: Int? = null,
         policyCoverageRials: Long? = null,
+        receiptPhotoUri: String? = null,
     ): Int
 
     @Query("DELETE FROM entries WHERE id = :id")
@@ -94,6 +96,9 @@ internal interface LedgerDao {
 
     @Query("DELETE FROM entries WHERE vehicleId = :vehicleId")
     suspend fun deleteAllForVehicle(vehicleId: String): Int
+
+    @Query("SELECT receipt_photo_uri FROM entries WHERE vehicleId = :vehicleId AND receipt_photo_uri IS NOT NULL")
+    suspend fun receiptPhotoUrisForVehicle(vehicleId: String): List<String>
 
     @Query("""
         SELECT DISTINCT TRIM(station_name) FROM entries

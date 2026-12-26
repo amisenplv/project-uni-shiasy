@@ -11,16 +11,19 @@ import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,23 +36,31 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,21 +68,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.math.BigInteger
@@ -80,6 +100,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.data.VehicleMonthlyReport
 import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
@@ -92,12 +113,24 @@ import org.unishiasy.vehiclelog.domain.JalaliMonth
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.MonthCostBreakdown
 import org.unishiasy.vehiclelog.domain.MonthlyCostComparison
+import org.unishiasy.vehiclelog.domain.TomanParseResult
 import org.unishiasy.vehiclelog.domain.VehicleStatisticsCalculator
 import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.BudgetPreferences
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
 import org.unishiasy.vehiclelog.ui.components.CircularIconBadge
+import org.unishiasy.vehiclelog.ui.components.EmptyStateCard
+import org.unishiasy.vehiclelog.ui.components.FarmoonSnackbarHost
+import org.unishiasy.vehiclelog.ui.components.rememberFarmoonHaptics
+import org.unishiasy.vehiclelog.ui.components.SkeletonBlock
+import org.unishiasy.vehiclelog.ui.components.SkeletonCard
+import org.unishiasy.vehiclelog.ui.components.categoryBadgeColors
+import org.unishiasy.vehiclelog.ui.components.categoryIconRes
+import org.unishiasy.vehiclelog.ui.theme.HeroCardShape
+import org.unishiasy.vehiclelog.ui.theme.SectionCardShape
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.FarmoonWordmark
@@ -106,6 +139,7 @@ import org.unishiasy.vehiclelog.ui.components.NoticeBanner
 import org.unishiasy.vehiclelog.ui.components.NoticeTone
 import org.unishiasy.vehiclelog.ui.components.TrendsSparkline
 import org.unishiasy.vehiclelog.ui.components.VehicleSwitcherSheet
+import org.unishiasy.vehiclelog.ui.components.TomanVisualTransformation
 import org.unishiasy.vehiclelog.ui.ledger.formatEntryDate
 import org.unishiasy.vehiclelog.ui.ledger.OdometerSheet
 import org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto
@@ -130,8 +164,14 @@ internal fun HomeScreen(
     onOpenEntry: ((VehicleEntity, String) -> Unit)? = null,
     showVehicleSavedBanner: Boolean = false,
     onDismissVehicleSaved: () -> Unit = {},
+    showEntrySavedBanner: Boolean = false,
+    onDismissEntrySaved: () -> Unit = {},
+    onQuickAddEntry: (() -> Unit)? = null,
     showStaleBackupBanner: Boolean = false,
     onDismissStaleBackup: () -> Unit = {},
+    budgetPreferences: BudgetPreferences? = null,
+    extraBottomClearance: androidx.compose.ui.unit.Dp = 0.dp,
+    onScrollInProgressChange: (Boolean) -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable (Boolean) -> Unit = {},
     onOpenCharts: (() -> Unit)? = null,
@@ -140,6 +180,10 @@ internal fun HomeScreen(
     LaunchedEffect(viewModel, today) {
         viewModel.refreshToday()
     }
+    val context = LocalContext.current
+    val budgetStore = budgetPreferences ?: remember(context) { BudgetPreferences(context) }
+    val budgetsByVehicle by budgetStore.budgetsByVehicle.collectAsStateWithLifecycle()
+    val haptics = rememberFarmoonHaptics()
     val language = LocalAppLanguage.current
     val calendarSystem = LocalCalendarSystem.current
     val month = remember(today, calendarSystem) { AppCalendar.monthOf(today, calendarSystem)?.toJalaliMonth() }
@@ -147,20 +191,60 @@ internal fun HomeScreen(
     val monthlyReportState by viewModel.monthlyReportState.collectAsStateWithLifecycle()
     val vehicles = state.vehicles.orEmpty()
     val selectedVehicle = state.selectedVehicle
+    var selectedMonthOffset by rememberSaveable(selectedVehicle?.id, calendarSystem) { mutableIntStateOf(0) }
+    var showBudgetDialog by rememberSaveable(selectedVehicle?.id) { mutableStateOf(false) }
+    val selectedVehicleBudgetRials = selectedVehicle?.id?.let { budgetsByVehicle[it] }
     val semanticColors = LocalVehicleLogSemanticColors.current
     var showVehicleSwitcher by rememberSaveable { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var activeSnackbarTag by remember { mutableStateOf<String?>(null) }
+    val vehicleSavedMessage = stringResource(R.string.vehicle_saved)
+    val entrySavedMessage = stringResource(R.string.ledger_saved)
+    val odometerFeedbackMessage = state.odometerFeedbackRes?.let { stringResource(it) }
 
     LaunchedEffect(showVehicleSavedBanner) {
         if (showVehicleSavedBanner) {
-            delay(3_500)
-            onDismissVehicleSaved()
+            activeSnackbarTag = "homeVehicleSavedBanner"
+            try {
+                snackbarHostState.showSnackbar(
+                    message = vehicleSavedMessage,
+                    duration = SnackbarDuration.Short,
+                )
+            } finally {
+                if (activeSnackbarTag == "homeVehicleSavedBanner") activeSnackbarTag = null
+                onDismissVehicleSaved()
+            }
         }
     }
 
     LaunchedEffect(state.odometerFeedbackRes) {
-        if (state.odometerFeedbackRes != null) {
-            delay(3_500)
-            viewModel.dismissOdometerFeedback()
+        val message = odometerFeedbackMessage
+        if (state.odometerFeedbackRes != null && message != null) {
+            activeSnackbarTag = "homeOdometerSavedBanner"
+            try {
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    duration = SnackbarDuration.Short,
+                )
+            } finally {
+                if (activeSnackbarTag == "homeOdometerSavedBanner") activeSnackbarTag = null
+                viewModel.dismissOdometerFeedback()
+            }
+        }
+    }
+
+    LaunchedEffect(showEntrySavedBanner) {
+        if (showEntrySavedBanner) {
+            activeSnackbarTag = "homeEntrySavedBanner"
+            try {
+                snackbarHostState.showSnackbar(
+                    message = entrySavedMessage,
+                    duration = SnackbarDuration.Short,
+                )
+            } finally {
+                if (activeSnackbarTag == "homeEntrySavedBanner") activeSnackbarTag = null
+                onDismissEntrySaved()
+            }
         }
     }
 
@@ -192,7 +276,25 @@ internal fun HomeScreen(
         )
     }
 
+    if (showBudgetDialog && selectedVehicle != null) {
+        MonthlyBudgetDialog(
+            currentBudgetRials = selectedVehicleBudgetRials,
+            onSave = { rials ->
+                budgetStore.setBudgetRials(selectedVehicle.id, rials)
+                showBudgetDialog = false
+            },
+            onClear = {
+                budgetStore.clearBudget(selectedVehicle.id)
+                showBudgetDialog = false
+            },
+            onDismiss = { showBudgetDialog = false },
+        )
+    }
+
     val scrollState = rememberScrollState()
+    LaunchedEffect(scrollState.isScrollInProgress) {
+        onScrollInProgressChange(scrollState.isScrollInProgress)
+    }
     val dueCount = dueReminders?.size ?: state.dueRemindersCount
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -259,6 +361,7 @@ internal fun HomeScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { paddingValues ->
         val layoutDirection = LocalLayoutDirection.current
+        Box(modifier = Modifier.fillMaxSize()) {
         // Let content scroll behind the floating dock while keeping the final row clear of its controls.
         Column(
             modifier = Modifier
@@ -276,7 +379,7 @@ internal fun HomeScreen(
                     start = 16.dp,
                     top = 16.dp,
                     end = 16.dp,
-                    bottom = paddingValues.calculateBottomPadding() + 16.dp +
+                    bottom = paddingValues.calculateBottomPadding() + extraBottomClearance + 16.dp +
                         if (selectedVehicle != null) LedgerFabContentClearance else 0.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -319,15 +422,32 @@ internal fun HomeScreen(
                         stringResource(R.string.ledger_kilometers, "\u2066${mileageState.data.toLocaleGroupedDigits(language)}\u2069")
                     }
                 }
-                HomeVehicleCard(
-                    vehicle = selectedVehicle,
-                    mileage = mileageText,
-                    mileageFailed = state.mileageState is HomeSectionState.Unavailable,
-                    onRetryMileage = viewModel::retryMileage,
-                    onSwitch = { showVehicleSwitcher = true },
-                    onEdit = { onEditVehicle(selectedVehicle) },
-                    onRecordMileage = viewModel::openOdometerSheet,
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (vehicles.size >= 2) {
+                        HomeVehicleCarousel(
+                            vehicles = vehicles,
+                            selectedVehicleId = selectedVehicle.id,
+                            onSelectVehicle = { vehicleId ->
+                                haptics.tick()
+                                viewModel.selectVehicle(vehicleId)
+                            },
+                            onAddVehicle = onAddVehicle,
+                        )
+                    }
+                    HomeVehicleCard(
+                        vehicle = selectedVehicle,
+                        mileage = mileageText,
+                        mileageLoading = state.mileageState is HomeSectionState.Loading,
+                        mileageFailed = state.mileageState is HomeSectionState.Unavailable,
+                        onRetryMileage = viewModel::retryMileage,
+                        onSwitch = { showVehicleSwitcher = true },
+                        onEdit = { onEditVehicle(selectedVehicle) },
+                        onRecordMileage = viewModel::openOdometerSheet,
+                    )
+                }
 
                 if (state.readingsState is HomeSectionState.Unavailable) {
                     OutlinedCard(
@@ -487,7 +607,17 @@ internal fun HomeScreen(
 
                 val reportState = monthlyReportState
                 val report = monthlyReport?.takeIf { it.first == selectedVehicle.id }?.second
-                val displayedMonth = month
+                val displayedMonth = remember(month, selectedMonthOffset, calendarSystem) {
+                    when {
+                        month == null -> null
+                        selectedMonthOffset == 0 -> month
+                        else -> shiftCalendarMonth(month, selectedMonthOffset, calendarSystem) ?: month
+                    }
+                }
+                val canGoPrevMonth = remember(month, selectedMonthOffset, calendarSystem) {
+                    month != null && shiftCalendarMonth(month, selectedMonthOffset - 1, calendarSystem) != null
+                }
+                val canGoNextMonth = selectedMonthOffset < 0
                 val currentMonthTotals = displayedMonth?.let { current ->
                     report?.months?.firstOrNull { it.month == current }?.totals
                 }
@@ -524,17 +654,6 @@ internal fun HomeScreen(
                         )
                     }
                 } else null
-                HomeMonthlyCostCard(
-                    value = costValue,
-                    month = displayedMonth?.let {
-                        AppCalendar.formatMonth(CalendarMonth(it.year, it.month), calendarSystem, language)
-                    },
-                    entrySummary = entrySummary,
-                    isError = reportFailed,
-                    onRetry = viewModel::retryMonthlyReport,
-                    onOpenReport = { onOpenDashboard(selectedVehicle, displayedMonth) },
-                )
-
                 val historyState = state.historyState
                 val historyEntries = (historyState as? HomeSectionState.Loaded)?.data.orEmpty()
                 val fallbackStats = remember(
@@ -575,23 +694,101 @@ internal fun HomeScreen(
                     )
                 }
 
-                HomeFuelSummaryCard(
-                    historyState = historyState,
-                    fuelSummary = fuelSummary,
-                    latestPriceRelativeDate = latestFuelPriceRelativeDate,
-                )
+                val effectiveComparison = remember(
+                    selectedMonthOffset,
+                    monthlyComparison,
+                    displayedMonth,
+                    report,
+                    calendarSystem,
+                ) {
+                    if (selectedMonthOffset == 0) {
+                        monthlyComparison
+                    } else if (displayedMonth != null && report != null) {
+                        buildComparisonForMonth(report, displayedMonth, calendarSystem)
+                    } else {
+                        null
+                    }
+                }
 
-                HomeCostComparisonCard(
+                HomeMonthlyCostCard(
+                    value = costValue,
+                    month = displayedMonth?.let {
+                        AppCalendar.formatMonth(CalendarMonth(it.year, it.month), calendarSystem, language)
+                    },
+                    entrySummary = entrySummary,
+                    isLoading = displayedMonth != null && !reportFailed && report == null,
+                    isError = reportFailed,
                     historyState = historyState,
-                    comparison = monthlyComparison,
+                    comparison = effectiveComparison,
                     displayedMonth = displayedMonth,
+                    currentMonthTotalRials = currentMonthTotal ?: BigInteger.ZERO,
+                    budgetRials = selectedVehicleBudgetRials,
+                    canGoPrevMonth = canGoPrevMonth,
+                    canGoNextMonth = canGoNextMonth,
+                    onPrevMonth = {
+                        haptics.tick()
+                        selectedMonthOffset -= 1
+                    },
+                    onNextMonth = {
+                        if (selectedMonthOffset < 0) {
+                            haptics.tick()
+                            selectedMonthOffset += 1
+                        }
+                    },
+                    onEditBudget = { showBudgetDialog = true },
+                    onRetry = viewModel::retryMonthlyReport,
+                    onOpenReport = { onOpenDashboard(selectedVehicle, displayedMonth) },
                 )
 
-                HomeTrendsSparklineCard(
-                    historyState = historyState,
-                    sparklineState = sparklineState,
-                    onClick = { onOpenCharts?.invoke() ?: onOpenDashboard(selectedVehicle, displayedMonth) },
-                )
+                // Responsive 2-column Bento grid for Fuel KPIs & Trends Sparkline
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val useTwoColumnBento = maxWidth >= 360.dp && LocalDensity.current.fontScale < 1.35f
+                    if (useTwoColumnBento) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            HomeFuelSummaryCard(
+                                historyState = historyState,
+                                fuelSummary = fuelSummary,
+                                latestPriceRelativeDate = latestFuelPriceRelativeDate,
+                                compactBento = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
+                            HomeTrendsSparklineCard(
+                                historyState = historyState,
+                                sparklineState = sparklineState,
+                                onClick = { onOpenCharts?.invoke() ?: onOpenDashboard(selectedVehicle, displayedMonth) },
+                                compactBento = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            HomeFuelSummaryCard(
+                                historyState = historyState,
+                                fuelSummary = fuelSummary,
+                                latestPriceRelativeDate = latestFuelPriceRelativeDate,
+                                compactBento = false,
+                            )
+                            HomeTrendsSparklineCard(
+                                historyState = historyState,
+                                sparklineState = sparklineState,
+                                onClick = { onOpenCharts?.invoke() ?: onOpenDashboard(selectedVehicle, displayedMonth) },
+                                compactBento = false,
+                            )
+                        }
+                    }
+                }
 
                 // Recent Entries Section
                 Column(
@@ -624,18 +821,47 @@ internal fun HomeScreen(
 
                     when (historyState) {
                         HomeSectionState.Loading -> {
+                            val loadingDesc = stringResource(R.string.ledger_loading_recent)
                             OutlinedCard(
-                                modifier = Modifier.fillMaxWidth().testTag("homeHistoryLoading"),
-                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("homeHistoryLoading")
+                                    .semantics {
+                                        contentDescription = loadingDesc
+                                        liveRegion = LiveRegionMode.Polite
+                                    },
+                                shape = SectionCardShape,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                             ) {
-                                Text(
-                                    stringResource(R.string.ledger_loading_recent),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(16.dp),
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    repeat(3) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            SkeletonBlock(
+                                                modifier = Modifier.size(32.dp),
+                                                height = 32.dp,
+                                                shape = CircleShape,
+                                            )
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.55f), height = 14.dp)
+                                                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.35f), height = 12.dp)
+                                            }
+                                            SkeletonBlock(modifier = Modifier.width(72.dp), height = 14.dp)
+                                        }
+                                    }
+                                }
                             }
                         }
                         is HomeSectionState.Unavailable -> {
@@ -667,19 +893,14 @@ internal fun HomeScreen(
                         is HomeSectionState.Loaded -> {
                             val recent = (state.recentHistory ?: historyState.data).take(5)
                             if (recent.isEmpty()) {
-                                OutlinedCard(
-                                    modifier = Modifier.fillMaxWidth().testTag("homeHistoryEmpty"),
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.ledger_empty),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(16.dp),
-                                    )
-                                }
+                                EmptyStateCard(
+                                    iconRes = R.drawable.ic_receipt,
+                                    message = stringResource(R.string.ledger_empty),
+                                    actionLabel = onQuickAddEntry?.let { stringResource(R.string.empty_cta_log_first_entry) },
+                                    actionTestTag = "homeEmptyAddEntry",
+                                    onAction = onQuickAddEntry,
+                                    modifier = Modifier.testTag("homeHistoryEmpty"),
+                                )
                             } else {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
@@ -705,46 +926,35 @@ internal fun HomeScreen(
                     }
                 }
             } else if (!state.listFailed) {
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (state.vehicles == null) R.string.vehicle_loading else R.string.vehicle_empty,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = showVehicleSavedBanner,
-                enter = fadeIn(tween(200, easing = FarmoonEaseOut)) + expandVertically(tween(200, easing = FarmoonEaseOut)),
-                exit = fadeOut(tween(150)) + shrinkVertically(tween(160, easing = FarmoonEaseOut)),
-            ) {
-                NoticeBanner(
-                    title = stringResource(R.string.vehicle_saved),
-                    tone = NoticeTone.Success,
-                    modifier = Modifier.testTag("homeVehicleSavedBanner"),
-                )
-            }
-
-            AnimatedVisibility(
-                visible = state.odometerFeedbackRes != null,
-                enter = fadeIn(tween(200, easing = FarmoonEaseOut)) + expandVertically(tween(200, easing = FarmoonEaseOut)),
-                exit = fadeOut(tween(150)) + shrinkVertically(tween(160, easing = FarmoonEaseOut)),
-            ) {
-                state.odometerFeedbackRes?.let { feedbackRes ->
-                    NoticeBanner(
-                        title = stringResource(feedbackRes),
-                        tone = NoticeTone.Success,
-                        modifier = Modifier.testTag("homeOdometerSavedBanner"),
-                    )
+                if (state.vehicles == null) {
+                    val vehicleLoadingDesc = stringResource(R.string.vehicle_loading)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = vehicleLoadingDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        SkeletonCard(lineCount = 2)
+                        SkeletonCard(lineCount = 3)
+                    }
+                } else {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = SectionCardShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.vehicle_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
                 }
             }
 
@@ -793,6 +1003,18 @@ internal fun HomeScreen(
                 }
             }
         }
+        FarmoonSnackbarHost(
+            hostState = snackbarHostState,
+            snackbarTestTag = activeSnackbarTag,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(
+                    start = 16.dp,
+                    end = 84.dp,
+                    bottom = paddingValues.calculateBottomPadding() + extraBottomClearance + 16.dp,
+                ),
+        )
+        }
     }
 }
 
@@ -802,11 +1024,13 @@ private fun HomeFuelSummaryCard(
     historyState: HomeSectionState<List<HistoryEntry>>,
     fuelSummary: HomeFuelSummary?,
     latestPriceRelativeDate: String?,
+    compactBento: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
     Surface(
-        modifier = Modifier.fillMaxWidth().testTag("homeConsumptionCard"),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().testTag("homeConsumptionCard"),
+        shape = SectionCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -832,11 +1056,22 @@ private fun HomeFuelSummaryCard(
             }
 
             when (historyState) {
-                HomeSectionState.Loading -> Text(
-                    stringResource(R.string.ledger_loading_recent),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                HomeSectionState.Loading -> {
+                    val loadingDesc = stringResource(R.string.ledger_loading_recent)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                contentDescription = loadingDesc
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SkeletonBlock(modifier = Modifier.fillMaxWidth(0.6f), height = 18.dp)
+                        SkeletonBlock(modifier = Modifier.fillMaxWidth(0.85f), height = 14.dp)
+                        SkeletonBlock(modifier = Modifier.fillMaxWidth(0.5f), height = 14.dp)
+                    }
+                }
                 is HomeSectionState.Unavailable -> Text(
                     stringResource(R.string.ledger_storage_failure),
                     style = MaterialTheme.typography.bodyMedium,
@@ -848,114 +1083,134 @@ private fun HomeFuelSummaryCard(
                     val deltaFromAvg = fuelSummary?.deltaFromAverageL100Km
                     val unitPrice = fuelSummary?.latestUnitPriceRialsPerLiter?.takeIf { it > 0L }
 
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val stackVertically = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.35f
-                        val overallBlock: @Composable (Modifier) -> Unit = { blockModifier ->
-                            Column(
-                                modifier = blockModifier,
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
+                    val overallBlock: @Composable (Modifier) -> Unit = { blockModifier ->
+                        Column(
+                            modifier = blockModifier,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_average_consumption),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val language = LocalAppLanguage.current
+                            val isInsufficient = avgConsumption == null
+                            Text(
+                                text = when {
+                                    isInsufficient -> stringResource(R.string.home_consumption_insufficient)
+                                    avgConsumption < 0.05 -> stringResource(R.string.home_consumption_below_display_precision)
+                                    else -> "${formatConsumptionL100Km(avgConsumption, language)} ${stringResource(R.string.trip_unit_liter)}"
+                                },
+                                style = if (isInsufficient) {
+                                    MaterialTheme.typography.bodySmall
+                                } else {
+                                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                },
+                                color = if (isInsufficient) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                            if (avgConsumption != null) {
                                 Text(
-                                    text = stringResource(R.string.home_average_consumption),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = stringResource(R.string.home_consumption_unit),
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                    val language = LocalAppLanguage.current
+                            }
+                        }
+                    }
+
+                    val latestBlock: @Composable (Modifier) -> Unit = { blockModifier ->
+                        Column(
+                            modifier = blockModifier.testTag("homeFuelLatestConsumption"),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_fuel_latest_consumption),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val language = LocalAppLanguage.current
+                            Text(
+                                text = when {
+                                    latestConsumption == null -> stringResource(R.string.home_fuel_not_recorded)
+                                    latestConsumption < 0.05 -> stringResource(R.string.home_consumption_below_display_precision)
+                                    else -> stringResource(
+                                        R.string.stats_consumption_l100_value,
+                                        "\u2066${formatConsumptionL100Km(latestConsumption, language)}\u2069",
+                                    )
+                                },
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (latestConsumption != null && deltaFromAvg != null && deltaFromAvg.isFinite()) {
+                                val isBetter = deltaFromAvg <= -0.05
+                                val isWorse = deltaFromAvg >= 0.05
+                                val pillBg = when {
+                                    isBetter -> semanticColors.successSurface
+                                    isWorse -> semanticColors.warningSurface
+                                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                }
+                                val pillFg = when {
+                                    isBetter -> semanticColors.onSuccess
+                                    isWorse -> semanticColors.onWarning
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                                val deltaText = if (!isBetter && !isWorse) {
+                                    stringResource(R.string.home_fuel_delta_equal)
+                                } else {
+                                    stringResource(
+                                        R.string.home_fuel_delta_from_avg,
+                                        formatDeltaFromAverage(deltaFromAvg, LocalAppLanguage.current),
+                                    )
+                                }
+                                Surface(
+                                    shape = VehicleLogShapes.small,
+                                    color = pillBg,
+                                ) {
                                     Text(
-                                        text = when {
-                                            avgConsumption == null -> stringResource(R.string.home_consumption_insufficient)
-                                            avgConsumption < 0.05 -> stringResource(R.string.home_consumption_below_display_precision)
-                                            else -> "${formatConsumptionL100Km(avgConsumption, language)} ${stringResource(R.string.trip_unit_liter)}"
-                                        },
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                if (avgConsumption != null) {
-                                    Text(
-                                        text = stringResource(R.string.home_consumption_unit),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = deltaText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = pillFg,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     )
                                 }
                             }
                         }
+                    }
 
-                        val latestBlock: @Composable (Modifier) -> Unit = { blockModifier ->
-                            Column(
-                                modifier = blockModifier.testTag("homeFuelLatestConsumption"),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.home_fuel_latest_consumption),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                val language = LocalAppLanguage.current
-                                Text(
-                                    text = when {
-                                        latestConsumption == null -> stringResource(R.string.home_fuel_not_recorded)
-                                        latestConsumption < 0.05 -> stringResource(R.string.home_consumption_below_display_precision)
-                                        else -> stringResource(
-                                            R.string.stats_consumption_l100_value,
-                                            "\u2066${formatConsumptionL100Km(latestConsumption, language)}\u2069",
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                if (latestConsumption != null && deltaFromAvg != null && deltaFromAvg.isFinite()) {
-                                    val isBetter = deltaFromAvg <= -0.05
-                                    val isWorse = deltaFromAvg >= 0.05
-                                    val pillBg = when {
-                                        isBetter -> semanticColors.successSurface
-                                        isWorse -> semanticColors.warningSurface
-                                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    }
-                                    val pillFg = when {
-                                        isBetter -> semanticColors.onSuccess
-                                        isWorse -> semanticColors.onWarning
-                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                    val deltaText = if (!isBetter && !isWorse) {
-                                        stringResource(R.string.home_fuel_delta_equal)
-                                    } else {
-                                        stringResource(
-                                            R.string.home_fuel_delta_from_avg,
-                                            formatDeltaFromAverage(deltaFromAvg, LocalAppLanguage.current),
-                                        )
-                                    }
-                                    Surface(
-                                        shape = VehicleLogShapes.small,
-                                        color = pillBg,
-                                    ) {
-                                        Text(
-                                            text = deltaText,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = pillFg,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                            }
+                    if (compactBento) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            overallBlock(Modifier.fillMaxWidth())
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            latestBlock(Modifier.fillMaxWidth())
                         }
-
-                        if (stackVertically) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                overallBlock(Modifier.fillMaxWidth())
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                latestBlock(Modifier.fillMaxWidth())
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                overallBlock(Modifier.weight(1f))
-                                latestBlock(Modifier.weight(1f))
+                    } else {
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val stackVertically = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.35f
+                            if (stackVertically) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    overallBlock(Modifier.fillMaxWidth())
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    latestBlock(Modifier.fillMaxWidth())
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    overallBlock(Modifier.weight(1f))
+                                    latestBlock(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -1012,117 +1267,141 @@ private fun HomeFuelSummaryCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HomeCostComparisonCard(
+private fun HomeCostComparisonFooter(
     historyState: HomeSectionState<List<HistoryEntry>>,
     comparison: MonthlyCostComparison?,
     displayedMonth: JalaliMonth?,
+    contentColor: Color,
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
-    Surface(
-        modifier = Modifier.fillMaxWidth().testTag("homeCostComparisonCard"),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .testTag("homeCostComparisonCard"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        HorizontalDivider(color = contentColor.copy(alpha = 0.16f))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_cost_comparison_title),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(end = 8.dp).semantics { heading() },
-                )
-                val deltaPct = comparison?.deltaPercent?.takeIf { it.isFinite() }
-                if (historyState is HomeSectionState.Loaded && deltaPct != null) {
-                    val isLower = deltaPct <= -0.05
-                    val isHigher = deltaPct >= 0.05
-                    val pillBg = when {
-                        isLower -> semanticColors.successSurface
-                        isHigher -> semanticColors.warningSurface
-                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    }
-                    val pillFg = when {
-                        isLower -> semanticColors.onSuccess
-                        isHigher -> semanticColors.onWarning
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    Surface(shape = VehicleLogShapes.small, color = pillBg) {
-                        Text(
-                            text = stringResource(
-                                R.string.home_cost_mom_delta,
-                                formatSignedPercent(deltaPct, LocalAppLanguage.current),
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = pillFg,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
+            Text(
+                text = stringResource(R.string.home_cost_comparison_title),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = contentColor,
+                modifier = Modifier.padding(end = 8.dp).semantics { heading() },
+            )
+            val deltaPct = comparison?.deltaPercent?.takeIf { it.isFinite() }
+            if (historyState is HomeSectionState.Loaded && deltaPct != null) {
+                val isLower = deltaPct <= -0.05
+                val isHigher = deltaPct >= 0.05
+                val pillBg = when {
+                    isLower -> semanticColors.successSurface
+                    isHigher -> semanticColors.warningSurface
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+                val pillFg = when {
+                    isLower -> semanticColors.onSuccess
+                    isHigher -> semanticColors.onWarning
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Surface(shape = VehicleLogShapes.small, color = pillBg) {
+                    Text(
+                        text = stringResource(
+                            R.string.home_cost_mom_delta,
+                            formatSignedPercent(deltaPct, LocalAppLanguage.current),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = pillFg,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
                 }
             }
+        }
 
-            when (historyState) {
-                HomeSectionState.Loading -> Text(
-                    stringResource(R.string.ledger_loading_recent),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                is HomeSectionState.Unavailable -> Text(
-                    stringResource(R.string.ledger_storage_failure),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                is HomeSectionState.Loaded -> {
-                    val currentMonth = comparison?.currentMonth
-                    val previousMonth = comparison?.previousMonth
-                    if (displayedMonth == null || currentMonth == null || previousMonth == null) {
-                        Text(
-                            stringResource(R.string.dashboard_current_unsupported),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val stackVertically = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.35f
-                            if (stackVertically) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    MonthCostComparisonColumn(
-                                        label = stringResource(R.string.home_cost_this_month),
-                                        breakdown = currentMonth,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    MonthCostComparisonColumn(
-                                        label = stringResource(R.string.home_cost_previous_month),
-                                        breakdown = previousMonth,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            } else {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    MonthCostComparisonColumn(
-                                        label = stringResource(R.string.home_cost_this_month),
-                                        breakdown = currentMonth,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    MonthCostComparisonColumn(
-                                        label = stringResource(R.string.home_cost_previous_month),
-                                        breakdown = previousMonth,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
+        when (historyState) {
+            HomeSectionState.Loading -> {
+                val loadingDesc = stringResource(R.string.ledger_loading_recent)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            contentDescription = loadingDesc
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SkeletonBlock(modifier = Modifier.fillMaxWidth(0.75f), height = 12.dp)
+                    SkeletonBlock(modifier = Modifier.fillMaxWidth(0.6f), height = 12.dp)
+                }
+            }
+            is HomeSectionState.Unavailable -> Text(
+                stringResource(R.string.ledger_storage_failure),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            is HomeSectionState.Loaded -> {
+                val currentMonth = comparison?.currentMonth
+                val previousMonth = comparison?.previousMonth
+                if (displayedMonth == null || currentMonth == null || previousMonth == null) {
+                    Text(
+                        stringResource(R.string.dashboard_current_unsupported),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = contentColor.copy(alpha = 0.8f),
+                    )
+                } else {
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val multiMillionThresholdRials = BigInteger.valueOf(100_000_000L) // 10,000,000 Toman
+                        val hasLargeAmount = currentMonth.totalRials >= multiMillionThresholdRials ||
+                            previousMonth.totalRials >= multiMillionThresholdRials
+                        val stackVertically = maxWidth < 340.dp || LocalDensity.current.fontScale >= 1.35f || hasLargeAmount
+                        if (stackVertically) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MonthCostComparisonColumn(
+                                    label = stringResource(R.string.home_cost_this_month),
+                                    breakdown = currentMonth,
+                                    contentColor = contentColor,
+                                    modifier = Modifier.fillMaxWidth().testTag("homeComparisonCurrentCol"),
+                                )
+                                HorizontalDivider(color = contentColor.copy(alpha = 0.16f))
+                                MonthCostComparisonColumn(
+                                    label = stringResource(R.string.home_cost_previous_month),
+                                    breakdown = previousMonth,
+                                    contentColor = contentColor,
+                                    modifier = Modifier.fillMaxWidth().testTag("homeComparisonPreviousCol"),
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                MonthCostComparisonColumn(
+                                    label = stringResource(R.string.home_cost_this_month),
+                                    breakdown = currentMonth,
+                                    contentColor = contentColor,
+                                    modifier = Modifier.weight(1f).testTag("homeComparisonCurrentCol"),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .fillMaxHeight()
+                                        .background(contentColor.copy(alpha = 0.16f)),
+                                )
+                                MonthCostComparisonColumn(
+                                    label = stringResource(R.string.home_cost_previous_month),
+                                    breakdown = previousMonth,
+                                    contentColor = contentColor,
+                                    modifier = Modifier.weight(1f).testTag("homeComparisonPreviousCol"),
+                                )
                             }
                         }
                     }
@@ -1136,6 +1415,7 @@ private fun HomeCostComparisonCard(
 private fun MonthCostComparisonColumn(
     label: String,
     breakdown: MonthCostBreakdown,
+    contentColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val language = LocalAppLanguage.current
@@ -1147,25 +1427,28 @@ private fun MonthCostComparisonColumn(
     )
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             text = "$label ($monthLabel)",
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = contentColor,
         )
         ComparisonAmountRow(
             label = stringResource(R.string.home_cost_fuel_label),
             amountRials = breakdown.fuelRials,
+            contentColor = contentColor,
         )
         ComparisonAmountRow(
             label = stringResource(R.string.home_cost_other_label),
             amountRials = breakdown.otherRials,
+            contentColor = contentColor,
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = contentColor.copy(alpha = 0.14f))
         ComparisonAmountRow(
             label = stringResource(R.string.home_cost_total_label),
             amountRials = breakdown.totalRials,
+            contentColor = contentColor,
             emphasize = true,
         )
     }
@@ -1176,6 +1459,7 @@ private fun MonthCostComparisonColumn(
 private fun ComparisonAmountRow(
     label: String,
     amountRials: BigInteger,
+    contentColor: Color,
     emphasize: Boolean = false,
 ) {
     FlowRow(
@@ -1190,7 +1474,7 @@ private fun ComparisonAmountRow(
             } else {
                 MaterialTheme.typography.bodySmall
             },
-            color = if (emphasize) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (emphasize) contentColor else contentColor.copy(alpha = 0.82f),
             modifier = Modifier.padding(end = 6.dp),
         )
         Text(
@@ -1200,7 +1484,7 @@ private fun ComparisonAmountRow(
             } else {
                 MaterialTheme.typography.bodySmall
             },
-            color = MaterialTheme.colorScheme.onSurface,
+            color = contentColor,
         )
     }
 }
@@ -1211,15 +1495,17 @@ private fun HomeTrendsSparklineCard(
     historyState: HomeSectionState<List<HistoryEntry>>,
     sparklineState: HomeSparklineState?,
     onClick: () -> Unit,
+    compactBento: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
     Surface(
         onClick = onClick,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag("homeTrendsSparklineCard"),
-        shape = RoundedCornerShape(16.dp),
+        shape = SectionCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -1234,7 +1520,7 @@ private fun HomeTrendsSparklineCard(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -1268,11 +1554,21 @@ private fun HomeTrendsSparklineCard(
             }
 
             when (historyState) {
-                HomeSectionState.Loading -> Text(
-                    stringResource(R.string.ledger_loading_recent),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                HomeSectionState.Loading -> {
+                    val loadingDesc = stringResource(R.string.ledger_loading_recent)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                contentDescription = loadingDesc
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SkeletonBlock(modifier = Modifier.fillMaxWidth(0.7f), height = 14.dp)
+                        SkeletonBlock(modifier = Modifier.fillMaxWidth(), height = 52.dp, shape = VehicleLogShapes.medium)
+                    }
+                }
                 is HomeSectionState.Unavailable -> Text(
                     stringResource(R.string.ledger_storage_failure),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1325,32 +1621,46 @@ private fun HomeTrendsSparklineCard(
                             }
                         }
 
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val stackVertically = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.35f
-                            if (stackVertically) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    summaryBlock(Modifier.fillMaxWidth())
-                                    TrendsSparkline(
-                                        points = points,
-                                        average = baseline,
-                                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                                    )
-                                }
-                            } else {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    summaryBlock(Modifier.weight(1f))
-                                    TrendsSparkline(
-                                        points = points,
-                                        average = baseline,
-                                        modifier = Modifier.weight(1f).height(56.dp),
-                                    )
+                        if (compactBento) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                summaryBlock(Modifier.fillMaxWidth())
+                                TrendsSparkline(
+                                    points = points,
+                                    average = baseline,
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                )
+                            }
+                        } else {
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val stackVertically = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.35f
+                                if (stackVertically) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        summaryBlock(Modifier.fillMaxWidth())
+                                        TrendsSparkline(
+                                            points = points,
+                                            average = baseline,
+                                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        summaryBlock(Modifier.weight(1f))
+                                        TrendsSparkline(
+                                            points = points,
+                                            average = baseline,
+                                            modifier = Modifier.weight(1f).height(56.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1409,43 +1719,56 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
         "parts" -> R.string.ledger_parts
         else -> R.string.ledger_other
     }
+    val (badgeBg, badgeTint) = categoryBadgeColors(entry.category)
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("homeRecent:${entry.id}"),
         color = Color.Transparent,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            CircularIconBadge(
+                painter = painterResource(categoryIconRes(entry.category)),
+                backgroundColor = badgeBg,
+                iconColor = badgeTint,
+                modifier = Modifier.size(32.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        stringResource(categoryLabelRes),
+                        modifier = Modifier.padding(end = 12.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        entry.amountRials?.let {
+                            stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, LocalAppLanguage.current))
+                        } ?: stringResource(R.string.ledger_unpriced),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 Text(
-                    stringResource(categoryLabelRes),
-                    modifier = Modifier.padding(end = 12.dp),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    entry.amountRials?.let {
-                        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, LocalAppLanguage.current))
-                    } ?: stringResource(R.string.ledger_unpriced),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    formatEntryDate(
+                        entry.occurredOn,
+                        entry.occurredAtMinute,
+                        LocalCalendarSystem.current,
+                        LocalAppLanguage.current,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                formatEntryDate(
-                    entry.occurredOn,
-                    entry.occurredAtMinute,
-                    LocalCalendarSystem.current,
-                    LocalAppLanguage.current,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -1454,6 +1777,7 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
 private fun HomeVehicleCard(
     vehicle: VehicleEntity,
     mileage: String,
+    mileageLoading: Boolean,
     mileageFailed: Boolean,
     onRetryMileage: () -> Unit,
     onSwitch: () -> Unit,
@@ -1494,21 +1818,40 @@ private fun HomeVehicleCard(
                         modifier = Modifier.size(36.dp).clip(CircleShape).testTag("homeVehiclePhoto"),
                     )
                 }
-                Column(Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    val isRtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
                     Text(
                         text = vehicle.displayLabel,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
+                            textDirection = TextDirection.Content,
                         ),
-                        textAlign = TextAlign.Start,
+                        textAlign = if (isRtl) TextAlign.Right else TextAlign.Left,
                         modifier = Modifier.fillMaxWidth().testTag("homeSelectedVehicleName"),
                     )
-                    Text(
-                        mileage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (mileageFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("homeMileageValue"),
-                    )
+                    if (mileageLoading) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .testTag("homeMileageValue")
+                                .semantics {
+                                    contentDescription = mileage
+                                    liveRegion = LiveRegionMode.Polite
+                                },
+                        ) {
+                            SkeletonBlock(modifier = Modifier.width(120.dp), height = 14.dp)
+                        }
+                    } else {
+                        Text(
+                            mileage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (mileageFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("homeMileageValue"),
+                        )
+                    }
                 }
                 Icon(
                     painterResource(R.drawable.ic_expand_more),
@@ -1547,36 +1890,132 @@ private fun HomeMonthlyCostCard(
     value: String,
     month: String?,
     entrySummary: String?,
+    isLoading: Boolean,
     isError: Boolean,
+    historyState: HomeSectionState<List<HistoryEntry>>,
+    comparison: MonthlyCostComparison?,
+    displayedMonth: JalaliMonth?,
+    currentMonthTotalRials: BigInteger = BigInteger.ZERO,
+    budgetRials: Long? = null,
+    canGoPrevMonth: Boolean = false,
+    canGoNextMonth: Boolean = false,
+    onPrevMonth: () -> Unit = {},
+    onNextMonth: () -> Unit = {},
+    onEditBudget: () -> Unit = {},
     onRetry: () -> Unit,
     onOpenReport: () -> Unit,
 ) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
     val containerColor = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    val heroDeltaPct = comparison?.deltaPercent?.takeIf { it.isFinite() }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("homeMonthlyCostCard"),
-        shape = RoundedCornerShape(20.dp),
+        shape = HeroCardShape,
         color = containerColor,
         contentColor = contentColor,
     ) {
-        Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
+        Column(Modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 8.dp)) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     stringResource(R.string.home_monthly_expense),
                     modifier = Modifier.padding(end = 8.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleSmall,
                 )
-                if (month != null) Text(month, style = MaterialTheme.typography.bodySmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (month != null) {
+                        IconButton(
+                            onClick = onPrevMonth,
+                            enabled = canGoPrevMonth,
+                            modifier = Modifier.size(48.dp).testTag("homeMonthPrev"),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_chevron_end),
+                                contentDescription = stringResource(R.string.home_month_prev),
+                                tint = contentColor.copy(alpha = if (canGoPrevMonth) 0.9f else 0.3f),
+                                modifier = Modifier.size(18.dp).rotate(180f),
+                            )
+                        }
+                        Text(
+                            text = month,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier.testTag("homeDisplayedMonthLabel"),
+                        )
+                        IconButton(
+                            onClick = onNextMonth,
+                            enabled = canGoNextMonth,
+                            modifier = Modifier.size(48.dp).testTag("homeMonthNext"),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_chevron_end),
+                                contentDescription = stringResource(R.string.home_month_next),
+                                tint = contentColor.copy(alpha = if (canGoNextMonth) 0.9f else 0.3f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
             }
-            Text(
-                value,
-                modifier = Modifier.padding(top = 4.dp).testTag("homeMonthTotal"),
-                style = if (isError) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.displayMedium,
-            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .padding(vertical = 4.dp)
+                            .testTag("homeMonthTotal")
+                            .semantics {
+                                contentDescription = value
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                    ) {
+                        SkeletonBlock(modifier = Modifier.width(180.dp), height = 28.dp)
+                    }
+                } else {
+                    Text(
+                        value,
+                        modifier = Modifier.testTag("homeMonthTotal"),
+                        style = if (isError) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.displayMedium,
+                    )
+                }
+                if (!isError && historyState is HomeSectionState.Loaded && heroDeltaPct != null) {
+                    val isLower = heroDeltaPct <= -0.05
+                    val isHigher = heroDeltaPct >= 0.05
+                    val pillBg = when {
+                        isLower -> semanticColors.successSurface
+                        isHigher -> semanticColors.warningSurface
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                    val pillFg = when {
+                        isLower -> semanticColors.onSuccess
+                        isHigher -> semanticColors.onWarning
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Surface(
+                        shape = VehicleLogShapes.small,
+                        color = pillBg,
+                        modifier = Modifier.testTag("homeMonthlyDeltaBadge"),
+                    ) {
+                        Text(
+                            text = formatSignedPercent(heroDeltaPct, LocalAppLanguage.current),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = pillFg,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
             if (entrySummary != null) {
                 Text(
                     entrySummary,
@@ -1584,9 +2023,23 @@ private fun HomeMonthlyCostCard(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+            if (!isLoading && !isError && displayedMonth != null && budgetRials != null && budgetRials > 0L) {
+                HomeMonthlyBudgetProgress(
+                    spentRials = currentMonthTotalRials,
+                    budgetRials = budgetRials,
+                    contentColor = contentColor,
+                    onClick = onEditBudget,
+                )
+            }
+            HomeCostComparisonFooter(
+                historyState = historyState,
+                comparison = comparison,
+                displayedMonth = displayedMonth,
+                contentColor = contentColor,
+            )
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 TextButton(
@@ -1601,6 +2054,14 @@ private fun HomeMonthlyCostCard(
                         tint = contentColor,
                     )
                 }
+                if (!isError) {
+                    TextButton(
+                        onClick = onEditBudget,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("homeBudgetEditAction"),
+                    ) {
+                        Text(stringResource(R.string.home_budget_set), color = contentColor)
+                    }
+                }
                 if (isError) {
                     TextButton(
                         onClick = onRetry,
@@ -1612,4 +2073,299 @@ private fun HomeMonthlyCostCard(
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HomeMonthlyBudgetProgress(
+    spentRials: BigInteger,
+    budgetRials: Long,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    val language = LocalAppLanguage.current
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val capRials = BigInteger.valueOf(budgetRials)
+    val exceeded = spentRials > capRials
+    val ratio = if (exceeded) {
+        1f
+    } else {
+        (spentRials.toDouble() / capRials.toDouble()).coerceIn(0.0, 1.0).toFloat()
+    }
+    val percentUsed = spentRials
+        .multiply(BigInteger.valueOf(100L))
+        .divide(capRials)
+        .coerceAtMost(BigInteger.valueOf(999L))
+        .toInt()
+    val pctSymbol = if (language == AppLanguage.PERSIAN) "٪" else "%"
+    val percentText = "\u2066${AppFormatters.formatDigits(percentUsed, language)}$pctSymbol\u2069"
+    val capText = stringResource(R.string.dashboard_toman, "\u2066${Money.formatTomanTotal(capRials, language)}\u2069")
+    val statusText = if (exceeded) {
+        val overText = stringResource(
+            R.string.dashboard_toman,
+            "\u2066${Money.formatTomanTotal(spentRials.subtract(capRials), language)}\u2069",
+        )
+        stringResource(R.string.home_budget_exceeded, overText, capText)
+    } else {
+        val remainingText = stringResource(
+            R.string.dashboard_toman,
+            "\u2066${Money.formatTomanTotal(capRials.subtract(spentRials), language)}\u2069",
+        )
+        stringResource(R.string.home_budget_remaining, remainingText, capText)
+    }
+    val barColor = when {
+        exceeded -> MaterialTheme.colorScheme.error
+        percentUsed >= 85 -> semanticColors.onWarning
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp)
+            .clip(VehicleLogShapes.medium)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp)
+            .testTag("homeMonthlyBudgetProgress"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (exceeded) MaterialTheme.colorScheme.error else contentColor,
+            )
+            Text(
+                text = stringResource(R.string.home_budget_used_percent, percentText),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = if (exceeded) MaterialTheme.colorScheme.error else contentColor.copy(alpha = 0.85f),
+            )
+        }
+        LinearProgressIndicator(
+            progress = { ratio },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(CircleShape),
+            color = barColor,
+            trackColor = contentColor.copy(alpha = 0.16f),
+            drawStopIndicator = {},
+        )
+    }
+}
+
+@Composable
+private fun MonthlyBudgetDialog(
+    currentBudgetRials: Long?,
+    onSave: (Long) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val language = LocalAppLanguage.current
+    val visualTransformation = remember(language) { TomanVisualTransformation(language) }
+    var text by rememberSaveable(currentBudgetRials) {
+        mutableStateOf(
+            currentBudgetRials?.takeIf { it > 0L }?.let { (it / 10L).toString() }.orEmpty(),
+        )
+    }
+    var invalidError by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("homeBudgetDialog"),
+        title = {
+            Text(
+                text = stringResource(R.string.home_budget_dialog_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        invalidError = false
+                    },
+                    label = { Text(stringResource(R.string.home_budget_input_label)) },
+                    placeholder = { Text(stringResource(R.string.home_budget_input_placeholder)) },
+                    singleLine = true,
+                    isError = invalidError,
+                    supportingText = if (invalidError) {
+                        { Text(stringResource(R.string.home_budget_input_invalid)) }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = visualTransformation,
+                    modifier = Modifier.fillMaxWidth().testTag("homeBudgetInput"),
+                )
+                if (currentBudgetRials != null && currentBudgetRials > 0L) {
+                    TextButton(
+                        onClick = onClear,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("homeBudgetClear"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_budget_clear),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    when (val parsed = Money.parseToman(text)) {
+                        is TomanParseResult.Amount -> onSave(parsed.rials)
+                        else -> invalidError = true
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("homeBudgetSave"),
+            ) {
+                Text(stringResource(R.string.ledger_save))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("homeBudgetCancel"),
+            ) {
+                Text(stringResource(R.string.date_picker_close))
+            }
+        },
+    )
+}
+
+@Composable
+private fun HomeVehicleCarousel(
+    vehicles: List<VehicleEntity>,
+    selectedVehicleId: String,
+    onSelectVehicle: (String) -> Unit,
+    onAddVehicle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .testTag("homeVehicleCarousel"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        vehicles.forEach { car ->
+            val isSelected = car.id == selectedVehicleId
+            Surface(
+                onClick = { onSelectVehicle(car.id) },
+                shape = CircleShape,
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                ),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics {
+                        selected = isSelected
+                        role = Role.Tab
+                    }
+                    .testTag("homeVehiclePill:${car.id}"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_car),
+                        contentDescription = null,
+                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = car.displayLabel,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        ),
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Surface(
+            onClick = onAddVehicle,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("homeVehicleCarouselAdd"),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "+ ${stringResource(R.string.home_vehicle_add_short)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private fun shiftCalendarMonth(
+    base: JalaliMonth,
+    offsetMonths: Int,
+    calendar: CalendarSystem,
+): JalaliMonth? {
+    val totalMonths = base.year * 12 + (base.month - 1) + offsetMonths
+    val targetYear = Math.floorDiv(totalMonths, 12)
+    val targetMonth = Math.floorMod(totalMonths, 12) + 1
+    val minYear = AppCalendar.firstSupportedYear(calendar)
+    val maxYear = AppCalendar.lastSupportedYear(calendar)
+    return if (targetYear in minYear..maxYear) JalaliMonth(targetYear, targetMonth) else null
+}
+
+private fun buildComparisonForMonth(
+    report: VehicleMonthlyReport,
+    targetMonth: JalaliMonth,
+    calendar: CalendarSystem,
+): MonthlyCostComparison {
+    val prevMonth = shiftCalendarMonth(targetMonth, -1, calendar)
+    fun breakdownFor(month: JalaliMonth): MonthCostBreakdown {
+        val m = report.months.firstOrNull { it.month == month }
+        val total = m?.totals?.totalRials ?: BigInteger.ZERO
+        val fuel = m?.categories?.get("fuel")?.totalRials ?: BigInteger.ZERO
+        val other = total.subtract(fuel).max(BigInteger.ZERO)
+        return MonthCostBreakdown(
+            month = month,
+            fuelRials = fuel,
+            otherRials = other,
+            totalRials = total,
+            entryCount = m?.totals?.entryCount ?: 0,
+            unpricedEntryCount = m?.totals?.unpricedEntryCount ?: 0,
+        )
+    }
+    val current = breakdownFor(targetMonth)
+    val previous = prevMonth?.let(::breakdownFor)
+    val deltaRials = previous?.let { current.totalRials.subtract(it.totalRials) }
+    val deltaPercent = if (previous != null && previous.totalRials > BigInteger.ZERO) {
+        (current.totalRials.subtract(previous.totalRials).toDouble() / previous.totalRials.toDouble()) * 100.0
+    } else {
+        null
+    }
+    return MonthlyCostComparison(
+        currentMonth = current,
+        previousMonth = previous,
+        deltaRials = deltaRials,
+        deltaPercent = deltaPercent,
+    )
 }

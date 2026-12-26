@@ -122,6 +122,15 @@ class VehicleLogThemeTest {
         }
     }
 
+    @Test
+    fun themeModeDefaultsToLightWhilePreservingExplicitValues() {
+        assertEquals(org.unishiasy.vehiclelog.ui.settings.ThemeMode.LIGHT, org.unishiasy.vehiclelog.ui.settings.ThemeMode.fromStorage(null))
+        assertEquals(org.unishiasy.vehiclelog.ui.settings.ThemeMode.LIGHT, org.unishiasy.vehiclelog.ui.settings.ThemeMode.fromStorage("UNKNOWN"))
+        assertEquals(org.unishiasy.vehiclelog.ui.settings.ThemeMode.LIGHT, org.unishiasy.vehiclelog.ui.settings.ThemeMode.fromStorage("LIGHT"))
+        assertEquals(org.unishiasy.vehiclelog.ui.settings.ThemeMode.DARK, org.unishiasy.vehiclelog.ui.settings.ThemeMode.fromStorage("DARK"))
+        assertEquals(org.unishiasy.vehiclelog.ui.settings.ThemeMode.SYSTEM, org.unishiasy.vehiclelog.ui.settings.ThemeMode.fromStorage("SYSTEM"))
+    }
+
     private fun assertContrast(label: String, foreground: Color, background: Color, minimum: Double = 4.5) {
         val ratio = contrastRatio(foreground, background)
         assertTrue("$label requires $minimum:1, got $ratio:1", ratio >= minimum)

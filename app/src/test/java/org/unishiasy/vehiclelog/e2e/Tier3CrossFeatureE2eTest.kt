@@ -173,8 +173,7 @@ class Tier3CrossFeatureE2eTest : E2eTestHarness() {
 
         // Log oil change with service reminder toggle enabled
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:oil_change")
+        scrollAndClickTag("ledgerCategory:oil_change")
         replaceTextTag("ledgerAmount", "900000", scrollTo = true)
         replaceTextTag("ledgerMileage", "61000", scrollTo = true)
         scrollAndClickTag("entryCreateServiceReminderToggle")
@@ -455,8 +454,7 @@ class Tier3CrossFeatureE2eTest : E2eTestHarness() {
 
         // Toggle ON then back OFF -> should NOT create reminder
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:repair")
+        scrollAndClickTag("ledgerCategory:repair")
         scrollAndClickTag("entryCreateServiceReminderToggle")
         scrollAndClickTag("entryCreateServiceReminderToggle")
         replaceTextTag("ledgerAmount", "300000", scrollTo = true)
@@ -467,8 +465,7 @@ class Tier3CrossFeatureE2eTest : E2eTestHarness() {
 
         // Toggle ON and save -> creates reminder
         openEntryFormFromFab("selectorOption:expense")
-        clickTag("ledgerCategory")
-        clickTag("ledgerCategory:oil_change")
+        scrollAndClickTag("ledgerCategory:oil_change")
         scrollAndClickTag("entryCreateServiceReminderToggle")
         replaceTextTag("ledgerAmount", "800000", scrollTo = true)
         replaceTextTag("ledgerMileage", "12500", scrollTo = true)

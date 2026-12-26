@@ -33,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,9 +64,11 @@ import org.unishiasy.vehiclelog.domain.PersianDigits
 import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
+import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.components.numericVisualTransformation
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
+import org.unishiasy.vehiclelog.ui.theme.SectionCardShape
 
 private val tripFuelRatePresets = listOf(1_500L, 5_000L, 10_000L)
 
@@ -324,52 +328,32 @@ fun TripCalculatorScreen(
     val language = LocalAppLanguage.current
     val numericTransformation = remember(language) { numericVisualTransformation(language) }
 
-    Column(
-            modifier = modifier
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("tripCalculatorScreen"),
+        topBar = {
+            LedgerTopBar(
+                title = stringResource(R.string.trip_calculator_title),
+                onBack = onBack,
+                backLabel = stringResource(R.string.dashboard_back),
+                backModifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .testTag("tripBackButton"),
+            )
+        },
+        containerColor = colors.background,
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
                 .fillMaxSize()
-                .background(colors.background)
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .imePadding()
-                .testTag("tripCalculatorScreen")
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 20.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Header Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onBack != null) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("tripBackButton"),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.dashboard_back),
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(
-                    text = stringResource(R.string.trip_calculator_title),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onSurface,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() },
-                )
-            }
 
             // Calculation Mode Selector
             Column(
@@ -666,6 +650,7 @@ fun TripCalculatorScreen(
                 )
             }
         }
+    }
 }
 
 @Composable
@@ -677,7 +662,7 @@ private fun TripResultCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = SectionCardShape,
         colors = CardDefaults.cardColors(
             containerColor = colors.surface,
         ),

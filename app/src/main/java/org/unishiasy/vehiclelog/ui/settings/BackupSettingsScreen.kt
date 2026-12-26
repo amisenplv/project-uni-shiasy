@@ -13,12 +13,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
+import org.unishiasy.vehiclelog.ui.components.rememberFarmoonHaptics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -101,6 +112,7 @@ import org.unishiasy.vehiclelog.ui.theme.resolveColorScheme
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BackupSettingsScreen(
     state: BackupSettingsState,
@@ -168,7 +180,7 @@ internal fun BackupSettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingsSectionHeader(
                     titleRes = R.string.settings_appearance,
-                    iconRes = R.drawable.ic_home,
+                    iconRes = R.drawable.ic_settings,
                     badgeColor = semanticColors.wash,
                     iconColor = MaterialTheme.colorScheme.primary,
                 )
@@ -192,22 +204,12 @@ internal fun BackupSettingsScreen(
                             ThemeMode.LIGHT to R.string.settings_appearance_light,
                             ThemeMode.DARK to R.string.settings_appearance_dark,
                         )
-                        Column(Modifier.selectableGroup()) {
-                            for ((mode, stringRes) in options) {
-                                val selected = currentThemeMode == mode
-                                ListItem(
-                                    headlineContent = { Text(stringResource(stringRes)) },
-                                    leadingContent = { RadioButton(selected = selected, onClick = null) },
-                                    modifier = Modifier
-                                        .selectable(
-                                            selected = selected,
-                                            role = Role.RadioButton,
-                                            onClick = { prefs.setThemeMode(mode) },
-                                        )
-                                        .testTag("themeMode:${mode.name}"),
-                                )
-                            }
-                        }
+                        SettingsSegmentedControl(
+                            options = options,
+                            selected = currentThemeMode,
+                            onSelect = { prefs.setThemeMode(it) },
+                            tagFor = { "themeMode:${it.name}" },
+                        )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text(
                             text = stringResource(R.string.settings_appearance_palette),
@@ -224,62 +226,79 @@ internal fun BackupSettingsScreen(
                                 }
                             }
                         }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            for ((palette, labelRes) in palettes) {
-                                val selected = currentThemePalette == palette
-                                val previewScheme = resolveColorScheme(palette, darkTheme = false, context = context)
-                                val label = stringResource(labelRes)
-                                Column(
+                        val paletteSwatchItem: @Composable (ThemePalette, Int, Modifier) -> Unit = { palette, labelRes, itemModifier ->
+                            val selected = currentThemePalette == palette
+                            val previewScheme = resolveColorScheme(palette, darkTheme = false, context = context)
+                            val label = stringResource(labelRes)
+                            Column(
+                                modifier = itemModifier
+                                    .clip(VehicleLogShapes.medium)
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.RadioButton,
+                                        onClick = { prefs.setThemePalette(palette) },
+                                    )
+                                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("themePalette:${palette.name}"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
                                     modifier = Modifier
-                                        .clip(VehicleLogShapes.medium)
+                                        .size(36.dp)
+                                        .clip(CircleShape)
                                         .border(
-                                            width = if (selected) 2.dp else 1.dp,
+                                            width = if (selected) 2.5.dp else 1.dp,
                                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                            shape = VehicleLogShapes.medium,
+                                            shape = CircleShape,
                                         )
-                                        .background(
-                                            if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                                        )
-                                        .clickable(role = Role.RadioButton) { prefs.setThemePalette(palette) }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("themePalette:${palette.name}"),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        .padding(3.dp)
+                                        .clip(CircleShape)
+                                        .background(previewScheme.primary),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(14.dp)
-                                                .clip(CircleShape)
-                                                .background(previewScheme.primary),
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(14.dp)
-                                                .clip(CircleShape)
-                                                .background(previewScheme.primaryContainer),
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(14.dp)
-                                                .clip(CircleShape)
-                                                .background(previewScheme.tertiary),
+                                    if (selected) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_check),
+                                            contentDescription = null,
+                                            tint = previewScheme.onPrimary,
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     }
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
+                                }
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.35f) {
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                for ((palette, labelRes) in palettes) {
+                                    paletteSwatchItem(palette, labelRes, Modifier)
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                for ((palette, labelRes) in palettes) {
+                                    paletteSwatchItem(palette, labelRes, Modifier.weight(1f))
                                 }
                             }
                         }
@@ -293,27 +312,17 @@ internal fun BackupSettingsScreen(
                             AppLanguage.PERSIAN to R.string.settings_language_persian,
                             AppLanguage.ENGLISH to R.string.settings_language_english,
                         )
-                        Column(Modifier.selectableGroup()) {
-                            for ((language, labelRes) in languages) {
-                                val selected = currentLanguage == language
-                                ListItem(
-                                    headlineContent = { Text(stringResource(labelRes)) },
-                                    leadingContent = { RadioButton(selected = selected, onClick = null) },
-                                    modifier = Modifier
-                                        .selectable(
-                                            selected = selected,
-                                            role = Role.RadioButton,
-                                            onClick = {
-                                                if (currentLanguage != language) {
-                                                    prefs.setAppLanguage(language)
-                                                    context.findActivity()?.recreate()
-                                                }
-                                            },
-                                        )
-                                        .testTag("appLanguage:${language.name}"),
-                                )
-                            }
-                        }
+                        SettingsSegmentedControl(
+                            options = languages,
+                            selected = currentLanguage,
+                            onSelect = { language ->
+                                if (currentLanguage != language) {
+                                    prefs.setAppLanguage(language)
+                                    context.findActivity()?.recreate()
+                                }
+                            },
+                            tagFor = { "appLanguage:${it.name}" },
+                        )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text(
                             text = stringResource(R.string.settings_appearance_calendar),
@@ -324,22 +333,12 @@ internal fun BackupSettingsScreen(
                             CalendarSystem.JALALI to R.string.settings_calendar_jalali,
                             CalendarSystem.GREGORIAN to R.string.settings_calendar_gregorian,
                         )
-                        Column(Modifier.selectableGroup()) {
-                            for ((calendar, labelRes) in calendars) {
-                                val selected = currentCalendar == calendar
-                                ListItem(
-                                    headlineContent = { Text(stringResource(labelRes)) },
-                                    leadingContent = { RadioButton(selected = selected, onClick = null) },
-                                    modifier = Modifier
-                                        .selectable(
-                                            selected = selected,
-                                            role = Role.RadioButton,
-                                            onClick = { prefs.setCalendarSystem(calendar) },
-                                        )
-                                        .testTag("calendarSystem:${calendar.name}"),
-                                )
-                            }
-                        }
+                        SettingsSegmentedControl(
+                            options = calendars,
+                            selected = currentCalendar,
+                            onSelect = { prefs.setCalendarSystem(it) },
+                            tagFor = { "calendarSystem:${it.name}" },
+                        )
                     }
                 }
             }
@@ -620,6 +619,25 @@ internal fun BackupSettingsScreen(
                             modifier = Modifier.testTag("backupLastExportDisclaimer"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val currentCadence by backupMeta.reminderCadence.collectAsState()
+                        Text(
+                            text = stringResource(R.string.backup_cadence_label),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val cadences = listOf(
+                            BackupReminderCadence.OFF to R.string.backup_cadence_off,
+                            BackupReminderCadence.WEEKLY to R.string.backup_cadence_weekly,
+                            BackupReminderCadence.BIWEEKLY to R.string.backup_cadence_biweekly,
+                            BackupReminderCadence.MONTHLY to R.string.backup_cadence_monthly,
+                        )
+                        SettingsSegmentedControl(
+                            options = cadences,
+                            selected = currentCadence,
+                            onSelect = { backupMeta.setReminderCadence(it) },
+                            tagFor = { "backupCadence:${it.name}" },
                         )
                         Text(
                             text = stringResource(R.string.backup_photo_exclusion_disclosure),
@@ -1118,4 +1136,120 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@Composable
+private fun <T> SettingsSegmentedControl(
+    options: List<Pair<T, Int>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    tagFor: (T) -> String,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberFarmoonHaptics()
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val useTwoColumnGrid = options.size >= 4 && (maxWidth < 320.dp || LocalDensity.current.fontScale >= 1.35f)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = if (useTwoColumnGrid) RoundedCornerShape(18.dp) else RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            if (useTwoColumnGrid) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup()
+                        .padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    options.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            rowItems.forEach { (value, labelRes) ->
+                                SettingsSegmentItem(
+                                    label = stringResource(labelRes),
+                                    isSelected = value == selected,
+                                    onClick = {
+                                        haptics.tick()
+                                        onSelect(value)
+                                    },
+                                    tag = tagFor(value),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    options.forEach { (value, labelRes) ->
+                        SettingsSegmentItem(
+                            label = stringResource(labelRes),
+                            isSelected = value == selected,
+                            onClick = {
+                                haptics.tick()
+                                onSelect(value)
+                            },
+                            tag = tagFor(value),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSegmentItem(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier,
+) {
+    val bg by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(durationMillis = 160, easing = FarmoonEaseOut),
+        label = "settingsSegmentBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 160, easing = FarmoonEaseOut),
+        label = "settingsSegmentFg",
+    )
+    Box(
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(bg)
+            .selectable(
+                selected = isSelected,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .padding(horizontal = 8.dp, vertical = 10.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

@@ -22,6 +22,7 @@ data class EntryInput(
     val policyNumber: String? = null,
     val policyDiscountPercent: Int? = null,
     val policyCoverageRials: Long? = null,
+    val receiptPhotoUri: String? = null,
 )
 
 internal fun policyReminderId(entryId: UUID): UUID =

@@ -1,12 +1,24 @@
 package org.unishiasy.vehiclelog.ui.components
 
+import android.animation.ValueAnimator
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -63,6 +75,9 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -76,6 +91,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -97,7 +113,9 @@ import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.ui.theme.ButtonShape
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
+import org.unishiasy.vehiclelog.ui.theme.SectionCardShape
 import org.unishiasy.vehiclelog.ui.theme.SheetShape
+import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 import org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.vehicle.toLocaleYear
@@ -705,12 +723,15 @@ internal fun LedgerFilterChip(
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
     shape: Shape = FilterChipDefaults.shape,
     colors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
+    borderColorOverride: Color? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val border = when {
         !enabled -> BorderStroke(1.dp, scheme.onSurface.copy(alpha = 0.12f))
+        borderColorOverride != null -> BorderStroke(if (selected) 2.dp else 1.dp, borderColorOverride)
         selected -> BorderStroke(2.dp, scheme.primary)
         else -> BorderStroke(1.dp, scheme.outline)
     }
@@ -720,6 +741,7 @@ internal fun LedgerFilterChip(
         label = label,
         modifier = modifier,
         enabled = enabled,
+        leadingIcon = leadingIcon,
         shape = shape,
         colors = colors,
         border = border,
@@ -1023,6 +1045,239 @@ fun VehicleSwitcherSheet(
             }
 
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** Returns true when system animator duration scale allows motion. */
+@Composable
+internal fun rememberAnimationsEnabled(): Boolean =
+    remember { ValueAnimator.areAnimatorsEnabled() }
+
+/** Lightweight semantic haptic feedback wrapper using Compose BOM HapticFeedbackType constants. */
+internal class FarmoonHaptics(private val feedback: HapticFeedback) {
+    fun tick() {
+        feedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+    }
+
+    fun toggle(checked: Boolean) {
+        feedback.performHapticFeedback(
+            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+        )
+    }
+
+    fun confirm() {
+        feedback.performHapticFeedback(HapticFeedbackType.Confirm)
+    }
+}
+
+@Composable
+internal fun rememberFarmoonHaptics(): FarmoonHaptics {
+    val feedback = LocalHapticFeedback.current
+    return remember(feedback) { FarmoonHaptics(feedback) }
+}
+
+/** Maps an entry category key to its vector drawable icon resource. */
+@DrawableRes
+internal fun categoryIconRes(categoryKey: String): Int = when (categoryKey) {
+    "fuel" -> R.drawable.ic_fuel
+    "oil_change" -> R.drawable.ic_drop
+    "repair", "parts" -> R.drawable.ic_tool
+    "insurance" -> R.drawable.ic_bell
+    else -> R.drawable.ic_file
+}
+
+/**
+ * Resolves a theme-aware tinted wash background and icon tint for a category badge
+ * using [LocalVehicleLogSemanticColors.chartColor].
+ */
+@Composable
+internal fun categoryBadgeColors(categoryKey: String): Pair<Color, Color> {
+    val semantic = LocalVehicleLogSemanticColors.current
+    val base = semantic.chartColor(categoryKey)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val washAlpha = if (isDark) 0.20f else 0.14f
+    return base.copy(alpha = washAlpha) to base
+}
+
+/**
+ * Theme-aware skeleton placeholder block.
+ *
+ * Uses a bounded 3-cycle pulse when system animations are enabled and stays static
+ * when reduced-motion / disabled animators are active, guaranteeing Compose
+ * `waitForIdle()` always settles cleanly in tests.
+ */
+@Composable
+internal fun SkeletonBlock(
+    modifier: Modifier = Modifier,
+    height: Dp = 16.dp,
+    shape: Shape = VehicleLogShapes.small,
+) {
+    val animationsEnabled = rememberAnimationsEnabled()
+    val alpha = remember { Animatable(if (animationsEnabled) 0.45f else 0.65f) }
+    LaunchedEffect(animationsEnabled) {
+        if (animationsEnabled) {
+            alpha.animateTo(
+                targetValue = 0.85f,
+                animationSpec = repeatable(
+                    iterations = 3,
+                    animation = tween(durationMillis = 650, easing = FarmoonEaseOut),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+            )
+            alpha.snapTo(0.65f)
+        }
+    }
+    Box(
+        modifier = modifier
+            .height(height)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha.value)),
+    )
+}
+
+/** Card-shaped skeleton container matching Farmoon's [SectionCardShape] surface cards. */
+@Composable
+internal fun SkeletonCard(
+    modifier: Modifier = Modifier,
+    lineCount: Int = 2,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = SectionCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SkeletonBlock(modifier = Modifier.fillMaxWidth(0.45f), height = 16.dp)
+            if (lineCount >= 2) {
+                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.85f), height = 14.dp)
+            }
+            if (lineCount >= 3) {
+                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.65f), height = 14.dp)
+            }
+        }
+    }
+}
+
+/** Actionable empty state card with muted icon badge, guidance copy, and optional primary CTA. */
+@Composable
+internal fun EmptyStateCard(
+    @DrawableRes iconRes: Int,
+    message: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    actionLabel: String? = null,
+    actionTestTag: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = SectionCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CircularIconBadge(
+                painter = painterResource(iconRes),
+                backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(48.dp),
+            )
+            if (!title.isNullOrBlank()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            if (!actionLabel.isNullOrBlank() && onAction != null) {
+                Button(
+                    onClick = onAction,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .then(if (actionTestTag != null) Modifier.testTag(actionTestTag) else Modifier),
+                    shape = ButtonShape,
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Farmoon themed Material 3 SnackbarHost with polite TalkBack live-region announcements
+ * and semantic container tokens (`inverseSurface` / `errorContainer`).
+ */
+@Composable
+internal fun FarmoonSnackbarHost(
+    hostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
+    snackbarTestTag: String? = null,
+    isError: Boolean = false,
+) {
+    val containerColor = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.inverseSurface
+    }
+    val contentColor = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.inverseOnSurface
+    }
+    SnackbarHost(
+        hostState = hostState,
+        modifier = modifier,
+    ) { data ->
+        if (data.visuals.actionLabel == null && !data.visuals.withDismissAction) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(6.dp, VehicleLogShapes.medium)
+                    .background(containerColor, VehicleLogShapes.medium)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .then(if (snackbarTestTag != null) Modifier.testTag(snackbarTestTag) else Modifier),
+            ) {
+                Text(
+                    text = data.visuals.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = contentColor,
+                )
+            }
+        } else {
+            Snackbar(
+                snackbarData = data,
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .then(if (snackbarTestTag != null) Modifier.testTag(snackbarTestTag) else Modifier),
+                shape = VehicleLogShapes.medium,
+                containerColor = containerColor,
+                contentColor = contentColor,
+            )
         }
     }
 }

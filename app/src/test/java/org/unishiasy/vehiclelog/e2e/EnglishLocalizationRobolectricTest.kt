@@ -38,7 +38,7 @@ import org.unishiasy.vehiclelog.ui.ledger.MonthlyDashboardState
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 import org.unishiasy.vehiclelog.ui.theme.InterFontFamily
-import org.unishiasy.vehiclelog.ui.theme.VazirmatnFontFamily
+import org.unishiasy.vehiclelog.ui.theme.EstedadFontFamily
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.theme.vehicleLogTypography
 import org.unishiasy.vehiclelog.ui.tools.TripCalculatorScreen
@@ -85,7 +85,8 @@ class EnglishLocalizationRobolectricTest {
         assertEquals(LayoutDirection.Ltr, observedDirection)
         assertEquals(InterFontFamily, vehicleLogTypography(AppLanguage.ENGLISH).bodyMedium.fontFamily)
         assertEquals("tnum", vehicleLogTypography(AppLanguage.ENGLISH).bodyMedium.fontFeatureSettings)
-        assertEquals(VazirmatnFontFamily, vehicleLogTypography(AppLanguage.PERSIAN).bodyMedium.fontFamily)
+        assertEquals(EstedadFontFamily, vehicleLogTypography(AppLanguage.PERSIAN).bodyMedium.fontFamily)
+        // Persian Estedad intentionally leaves `tnum` disabled so U+066C/U+066B separators stay compact.
         assertEquals(null, vehicleLogTypography(AppLanguage.PERSIAN).bodyMedium.fontFeatureSettings)
         compose.onNodeWithTag("tripTotalFuel").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("tripTotalCost").performScrollTo().assertIsDisplayed()

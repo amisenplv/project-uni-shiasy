@@ -14,10 +14,36 @@ enum class BackupFreshness {
     ClockInconsistent,
 }
 
+enum class BackupReminderCadence(val days: Long?) {
+    OFF(null),
+    WEEKLY(7L),
+    BIWEEKLY(14L),
+    MONTHLY(30L);
+
+    companion object {
+        fun fromStorage(name: String?): BackupReminderCadence = when (name?.uppercase()) {
+            "OFF" -> OFF
+            "WEEKLY" -> WEEKLY
+            "MONTHLY" -> MONTHLY
+            else -> BIWEEKLY
+        }
+    }
+}
+
 class BackupPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("vehicle_log_backup_meta", Context.MODE_PRIVATE)
     private val _lastExportEpochMillis = MutableStateFlow(readLastExport())
     val lastExportEpochMillis: StateFlow<Long?> = _lastExportEpochMillis.asStateFlow()
+
+    private val _reminderCadence = MutableStateFlow(
+        BackupReminderCadence.fromStorage(prefs.getString(KEY_REMINDER_CADENCE, BackupReminderCadence.BIWEEKLY.name)),
+    )
+    val reminderCadence: StateFlow<BackupReminderCadence> = _reminderCadence.asStateFlow()
+
+    fun setReminderCadence(cadence: BackupReminderCadence) {
+        prefs.edit { putString(KEY_REMINDER_CADENCE, cadence.name) }
+        _reminderCadence.value = cadence
+    }
 
     fun recordExport(epochMillis: Long = System.currentTimeMillis()) {
         val safeMillis = epochMillis.coerceAtLeast(0L)
@@ -49,8 +75,11 @@ class BackupPreferences(context: Context) {
 
     fun isBackupStale(
         nowMillis: Long = System.currentTimeMillis(),
-        staleDays: Long = DEFAULT_STALE_DAYS,
-    ): Boolean = freshness(nowMillis, staleDays) != BackupFreshness.Fresh
+        staleDays: Long? = null,
+    ): Boolean {
+        val effectiveDays = staleDays ?: _reminderCadence.value.days ?: return false
+        return freshness(nowMillis, effectiveDays) != BackupFreshness.Fresh
+    }
 
     private fun readLastExport(): Long? =
         if (prefs.contains(KEY_LAST_EXPORT_EPOCH_MILLIS)) {
@@ -61,6 +90,7 @@ class BackupPreferences(context: Context) {
 
     companion object {
         private const val KEY_LAST_EXPORT_EPOCH_MILLIS = "last_export_epoch_millis"
+        private const val KEY_REMINDER_CADENCE = "backup_reminder_cadence"
         private const val MILLIS_PER_DAY = 86_400_000L
         const val DEFAULT_STALE_DAYS = 14L
         const val CLOCK_SKEW_TOLERANCE_MILLIS = 60_000L

@@ -1,12 +1,18 @@
 package org.unishiasy.vehiclelog.ui.ledger
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
+import org.unishiasy.vehiclelog.ui.components.SkeletonCard
+import org.unishiasy.vehiclelog.ui.components.categoryBadgeColors
+import org.unishiasy.vehiclelog.ui.components.categoryIconRes
+import org.unishiasy.vehiclelog.ui.components.rememberFarmoonHaptics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +23,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +32,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledTonalButton
+import org.unishiasy.vehiclelog.domain.MonthlySpendingBar
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -117,6 +127,7 @@ internal fun MonthlyDashboardScreen(
     modifier: Modifier = Modifier,
     onSelectTab: (DashboardTab) -> Unit = {},
     onSelectTimeframe: (StatisticsTimeframe) -> Unit = {},
+    onOpenExport: (() -> Unit)? = null,
 ) {
     val report = state.report
     val statistics = state.statistics
@@ -136,6 +147,31 @@ internal fun MonthlyDashboardScreen(
                 backModifier = Modifier
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("dashboardBackButton"),
+                actions = {
+                    if (onOpenExport != null) {
+                        FilledTonalButton(
+                            onClick = onOpenExport,
+                            shape = VehicleLogShapes.medium,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .heightIn(min = 48.dp)
+                                .testTag("dashboardOpenExport"),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_export),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.dashboard_export_pdf_short),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -193,10 +229,7 @@ internal fun MonthlyDashboardScreen(
                     }
 
                     report == null && statistics == null -> item(key = "dashboard_loading") {
-                        Text(
-                            text = stringResource(R.string.dashboard_loading),
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
+                        DashboardLoadingPlaceholder()
                     }
 
                     activeTab == DashboardTab.COSTS -> {
@@ -318,12 +351,8 @@ internal fun MonthlyDashboardScreen(
                                 val fraction = if (totalMonthRials > BigInteger.ZERO) {
                                     (totals.totalRials.toFloat() / totalMonthRials.toFloat()).coerceIn(0f, 1f)
                                 } else 0f
-                                val iconRes = when (key) {
-                                    "fuel" -> R.drawable.ic_fuel
-                                    "oil_change" -> R.drawable.ic_drop
-                                    "repair", "parts" -> R.drawable.ic_tool
-                                    else -> R.drawable.ic_file
-                                }
+                                val iconRes = categoryIconRes(key)
+                                val (badgeBg, badgeTint) = categoryBadgeColors(key)
 
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
@@ -350,14 +379,14 @@ internal fun MonthlyDashboardScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .size(32.dp)
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .background(semanticColors.wash),
+                                                        .clip(CircleShape)
+                                                        .background(badgeBg),
                                                     contentAlignment = Alignment.Center,
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(iconRes),
                                                         contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint = badgeTint,
                                                         modifier = Modifier.size(16.dp),
                                                     )
                                                 }
@@ -446,10 +475,7 @@ internal fun MonthlyDashboardScreen(
                     activeTab == DashboardTab.FILL_UPS -> {
                         if (statistics == null) {
                             item(key = "fillups_loading") {
-                                Text(
-                                    text = stringResource(R.string.dashboard_loading),
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                )
+                                DashboardLoadingPlaceholder()
                             }
                         } else {
                             val fillUpStats = statistics.fillUpStats
@@ -471,10 +497,7 @@ internal fun MonthlyDashboardScreen(
                     activeTab == DashboardTab.DISTANCE -> {
                         if (statistics == null) {
                             item(key = "distance_loading") {
-                                Text(
-                                    text = stringResource(R.string.dashboard_loading),
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                )
+                                DashboardLoadingPlaceholder()
                             }
                         } else {
                             val distanceStats = statistics.distanceStats
@@ -521,10 +544,7 @@ internal fun MonthlyDashboardScreen(
 
                         if (statistics == null) {
                             item(key = "charts_loading") {
-                                Text(
-                                    text = stringResource(R.string.dashboard_loading),
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                )
+                                DashboardLoadingPlaceholder()
                             }
                         } else {
                             val chartData = state.activeCharts ?: statistics.chartData(state.selectedTimeframe)
@@ -557,6 +577,7 @@ internal fun MonthlyDashboardScreen(
                                 }
                             }
                             item(key = "charts_spending") {
+                                var showSpendingTable by rememberSaveable { mutableStateOf(false) }
                                 OutlinedCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -571,15 +592,30 @@ internal fun MonthlyDashboardScreen(
                                             .padding(14.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Text(
-                                            text = stringResource(R.string.stats_chart_spending_title),
-                                            modifier = Modifier.semantics { heading() },
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        MonthlySpendingStackedBarChart(
-                                            bars = chartData.monthlySpendingBars,
-                                        )
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            itemVerticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.stats_chart_spending_title),
+                                                modifier = Modifier.semantics { heading() },
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            SpendingViewToggle(
+                                                showTable = showSpendingTable,
+                                                onToggle = { showSpendingTable = it },
+                                            )
+                                        }
+                                        if (showSpendingTable) {
+                                            MonthlySpendingTable(bars = chartData.monthlySpendingBars)
+                                        } else {
+                                            MonthlySpendingStackedBarChart(
+                                                bars = chartData.monthlySpendingBars,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -620,62 +656,285 @@ internal fun MonthlyDashboardScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SpendingViewToggle(
+    showTable: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    val haptics = rememberFarmoonHaptics()
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                false to (R.string.dashboard_view_chart to "spendingViewChart"),
+                true to (R.string.dashboard_view_table to "spendingViewTable"),
+            ).forEach { (isTable, labelAndTag) ->
+                val (labelRes, tag) = labelAndTag
+                val active = showTable == isTable
+                Surface(
+                    selected = active,
+                    onClick = {
+                        haptics.tick()
+                        onToggle(isTable)
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag(tag),
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthlySpendingTable(bars: List<MonthlySpendingBar>) {
+    val language = LocalAppLanguage.current
+    val nonZeroBars = remember(bars) {
+        bars.filter { it.fuelRials > BigInteger.ZERO || it.otherRials > BigInteger.ZERO }
+    }
+    if (nonZeroBars.isEmpty()) {
+        Text(
+            text = stringResource(R.string.dashboard_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 12.dp).testTag("spendingTableEmpty"),
+        )
+        return
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("spendingTable"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.dashboard_table_month),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1.2f),
+            )
+            Text(
+                text = stringResource(R.string.home_cost_fuel_label),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.home_cost_other_label),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.home_cost_total_label),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        nonZeroBars.asReversed().forEachIndexed { idx, bar ->
+            if (idx > 0) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            }
+            val total = bar.fuelRials.coerceAtLeast(BigInteger.ZERO) + bar.otherRials.coerceAtLeast(BigInteger.ZERO)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = bar.monthLabel,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1.2f),
+                )
+                Text(
+                    text = Money.formatTomanTotal(bar.fuelRials.coerceAtLeast(BigInteger.ZERO), language),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = Money.formatTomanTotal(bar.otherRials.coerceAtLeast(BigInteger.ZERO), language),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = Money.formatTomanTotal(total, language),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardLoadingPlaceholder() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dashboardLoadingSkeleton"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.dashboard_loading),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        SkeletonCard(lineCount = 3)
+        SkeletonCard(lineCount = 2)
+        SkeletonCard(lineCount = 2)
+    }
+}
+
 @Composable
 private fun DashboardTabBar(
     selectedTab: DashboardTab,
     onSelectTab: (DashboardTab) -> Unit,
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
+    val haptics = rememberFarmoonHaptics()
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            FlowRow(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                for (tab in DASHBOARD_TAB_ORDER) {
-                    val isSelected = tab == selectedTab
-                    Surface(
-                        selected = isSelected,
-                        onClick = { onSelectTab(tab) },
-                        shape = VehicleLogShapes.medium,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                        contentColor = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else semanticColors.rule,
-                        ),
-                        modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .semantics { role = Role.Tab }
-                            .testTag("dashboardTab:${tab.name}"),
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
+                val useTwoByTwoGrid = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.35f
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboardTabBar"),
+                    shape = if (useTwoByTwoGrid) RoundedCornerShape(20.dp) else RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    if (useTwoByTwoGrid) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(
-                                text = tabLabel(tab),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                            )
+                            DASHBOARD_TAB_ORDER.chunked(2).forEach { rowTabs ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    rowTabs.forEach { tab ->
+                                        DashboardSegmentPill(
+                                            tab = tab,
+                                            isSelected = tab == selectedTab,
+                                            onClick = {
+                                                haptics.tick()
+                                                onSelectTab(tab)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            DASHBOARD_TAB_ORDER.forEach { tab ->
+                                DashboardSegmentPill(
+                                    tab = tab,
+                                    isSelected = tab == selectedTab,
+                                    onClick = {
+                                        haptics.tick()
+                                        onSelectTab(tab)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
             }
             HorizontalDivider(color = semanticColors.rule)
+        }
+    }
+}
+
+@Composable
+private fun DashboardSegmentPill(
+    tab: DashboardTab,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+        label = "dashboardTabPillBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+        label = "dashboardTabPillFg",
+    )
+    Surface(
+        selected = isSelected,
+        onClick = onClick,
+        shape = RoundedCornerShape(24.dp),
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics { role = Role.Tab }
+            .testTag("dashboardTab:${tab.name}"),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = tabLabel(tab),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

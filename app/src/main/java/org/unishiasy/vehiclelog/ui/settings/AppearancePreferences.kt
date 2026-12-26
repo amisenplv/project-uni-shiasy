@@ -13,9 +13,9 @@ enum class ThemeMode {
 
     companion object {
         fun fromStorage(name: String?): ThemeMode = when (name?.uppercase()) {
-            "LIGHT" -> LIGHT
+            "SYSTEM" -> SYSTEM
             "DARK" -> DARK
-            else -> SYSTEM
+            else -> LIGHT
         }
     }
 }
@@ -64,7 +64,7 @@ class AppearancePreferences(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val lock = Any()
     private val _themeMode = MutableStateFlow(
-        ThemeMode.fromStorage(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name))
+        ThemeMode.fromStorage(prefs.getString(KEY_THEME_MODE, ThemeMode.LIGHT.name))
     )
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 

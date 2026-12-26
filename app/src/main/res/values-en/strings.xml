@@ -104,7 +104,7 @@
     <string name="ledger_optional_station_name">Station name</string>
     <string name="ledger_station_name_hint">e.g. Azadi Station</string>
     <string name="ledger_rate_per_liter">%1$s Toman/L</string>
-    <string name="ledger_fuel_rate_breakdown">%1$s L → %2$s Toman/L</string>
+    <string name="ledger_fuel_rate_breakdown">%1$s L · %2$s Toman/L</string>
     <string name="history_month_summary">%1$s Toman</string>
     <string name="dashboard_title">Monthly Report</string>
     <string name="dashboard_back">Back</string>
@@ -548,4 +548,43 @@
     <string name="settings_github_button">Developer GitHub</string>
     <string name="settings_github_copied">GitHub URL copied.</string>
     <string name="settings_github_no_app">No browser found to open the link; URL copied.</string>
+
+    <!-- Actionable Empty State CTAs -->
+    <string name="empty_cta_log_first_entry">Log first entry</string>
+    <string name="empty_cta_add_first_reminder">Add first reminder</string>
+
+    <!-- Backup Reminder Cadence, Welcome Privacy & Dashboard View Toggle -->
+    <string name="backup_cadence_label">Backup reminder</string>
+    <string name="backup_cadence_off">Off</string>
+    <string name="backup_cadence_weekly">Weekly</string>
+    <string name="backup_cadence_biweekly">Biweekly</string>
+    <string name="backup_cadence_monthly">Monthly</string>
+    <string name="welcome_local_privacy_note">Your data stays on this device. No account required.</string>
+    <string name="dashboard_export_pdf_short">PDF</string>
+    <string name="dashboard_view_chart">Chart</string>
+    <string name="dashboard_view_table">Table</string>
+    <string name="dashboard_table_month">Month</string>
+
+    <!-- Home Monthly Budget Cap, Month Switcher & Multi-Vehicle Carousel -->
+    <string name="home_budget_set">Monthly cap</string>
+    <string name="home_budget_dialog_title">Monthly expense cap</string>
+    <string name="home_budget_input_label">Monthly cap (Toman)</string>
+    <string name="home_budget_input_placeholder">e.g. 5,000,000</string>
+    <string name="home_budget_input_invalid">Enter a valid amount greater than 0.</string>
+    <string name="home_budget_clear">Remove cap</string>
+    <string name="home_budget_remaining">%1$s left of %2$s</string>
+    <string name="home_budget_exceeded">%1$s over %2$s cap</string>
+    <string name="home_budget_used_percent">%1$s used</string>
+    <string name="home_month_prev">Previous month</string>
+    <string name="home_month_next">Next month</string>
+    <string name="home_vehicle_add_short">Add</string>
+
+    <!-- Local Receipt Photo Attachment -->
+    <string name="ledger_receipt_photo_label">Receipt photo (optional)</string>
+    <string name="ledger_receipt_photo_add">Add receipt photo</string>
+    <string name="ledger_receipt_photo_replace">Replace receipt photo</string>
+    <string name="ledger_receipt_photo_remove">Remove receipt photo</string>
+    <string name="ledger_receipt_photo_local_note">Receipt photos stay on this device only and are not included in JSON backups.</string>
+    <string name="detail_receipt_photo_label">Receipt photo</string>
+    <string name="detail_receipt_photo_tap_expand">Tap to view full screen</string>
 </resources>

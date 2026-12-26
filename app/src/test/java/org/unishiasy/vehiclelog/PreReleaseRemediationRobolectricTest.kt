@@ -76,7 +76,8 @@ import org.unishiasy.vehiclelog.ui.settings.BackupSettingsViewModel
 import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.theme.LocalCalendarSystem
-import org.unishiasy.vehiclelog.ui.theme.VazirmatnFontFamily
+import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.ui.theme.EstedadFontFamily
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.tools.ReportsExportScreen
 import org.unishiasy.vehiclelog.ui.tools.ReportsExportUiState
@@ -490,15 +491,38 @@ class PreReleaseRemediationRobolectricTest {
     }
 
     @Test
-    fun vazirmatnFontFamilyConfiguresVariableWeightSettings() {
-        val fonts = (VazirmatnFontFamily as FontListFontFamily).fonts
+    fun estedadFontFamilyMapsDistinctStaticWeightsAndPdfRendersCleanly() {
+        val fonts = (EstedadFontFamily as FontListFontFamily).fonts
         assertEquals(4, fonts.size)
-        for (font in fonts) {
-            val resFont = font as ResourceFont
+        val expected = listOf(
+            androidx.compose.ui.text.font.FontWeight.Normal to R.font.estedad_regular,
+            androidx.compose.ui.text.font.FontWeight.Medium to R.font.estedad_medium,
+            androidx.compose.ui.text.font.FontWeight.SemiBold to R.font.estedad_semibold,
+            androidx.compose.ui.text.font.FontWeight.Bold to R.font.estedad_bold,
+        )
+        for ((index, pair) in expected.withIndex()) {
+            val resFont = fonts[index] as ResourceFont
+            assertEquals(pair.first, resFont.weight)
+            assertEquals(pair.second, resFont.resId)
             assertTrue(
-                "Expected wght variation axis for ${resFont.weight}",
-                resFont.variationSettings.settings.any { it.axisName == "wght" },
+                "Expected static TTF without wght variation axis for ${resFont.weight}",
+                resFont.variationSettings.settings.isEmpty(),
             )
         }
+        val renderer = VehiclePdfReportRenderer(context)
+        val regular = context.resources.getFont(R.font.estedad_regular)
+        val bold = context.resources.getFont(R.font.estedad_bold)
+        assertTrue("Expected distinct Regular and Bold Estedad typefaces", regular != bold)
+        val vehicle = VehicleEntity("v1", "car", "پژو ۲۰۶ تیپ ۵", null, 1398, "solar_hijri", null, null)
+        val report = VehicleReportBuilder.buildSellerHistoryReport(
+            vehicle = vehicle,
+            entries = emptyList(),
+            readings = emptyList(),
+            today = LocalDate.of(2026, 4, 20),
+            calendarSystem = CalendarSystem.JALALI,
+            language = AppLanguage.PERSIAN,
+        )
+        val pages = renderer.buildSellerPages(report, AppLanguage.PERSIAN, CalendarSystem.JALALI)
+        assertTrue("Expected rendered PDF pages with Estedad", pages.isNotEmpty())
     }
 }

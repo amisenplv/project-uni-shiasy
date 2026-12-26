@@ -323,8 +323,7 @@ class LedgerEntryUiTest {
         assertEquals(1230L, edited.reading?.kilometers)
 
         openRecent(id)
-        compose.onNodeWithTag("ledgerCategory").performScrollTo().performClick()
-        compose.onNodeWithTag("ledgerCategory:oil_change").performClick()
+        compose.onNodeWithTag("ledgerCategory:oil_change").performScrollTo().performClick()
         click(R.string.ledger_remove_mileage)
         save()
         assertNull(savedEntry().reading)

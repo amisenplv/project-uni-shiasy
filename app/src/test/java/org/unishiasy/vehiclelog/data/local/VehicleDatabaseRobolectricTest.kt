@@ -1027,9 +1027,70 @@ class VehicleDatabaseRobolectricTest {
 
     private fun openLatest(name: String) = Room.databaseBuilder(context, VehicleDatabase::class.java, name)
         .allowMainThreadQueries()
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
         .addCallback(reminderConstraints)
         .build()
+
+    @Test
+    fun migratesPopulatedV9ToV10AndSupportsReceiptPhotoLifecycle() = runBlocking {
+        val dbName = "v9-to-v10-${UUID.randomUUID()}.db"
+        try {
+            createFixtureFromSchema(dbName, version = 9)
+            context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { raw ->
+                raw.execSQL(
+                    "INSERT INTO vehicles (id, kind, displayLabel, catalogKey, productionYear, productionYearCalendar, tankCapacityMl, photoUri) " +
+                        "VALUES ('v-9', 'car', 'پژو ۲۰۷', NULL, NULL, NULL, NULL, NULL)",
+                )
+                raw.execSQL(
+                    "INSERT INTO entries (id, vehicleId, category, occurredOn, createdAtEpochMillis, notes, amountRials, fuelVolumeMl, station_name, is_full_tank, occurredAtMinute, policyType, policyExpiresOn, policyReminder, policyInsurer, fuelUnitPriceRialsPerLiter, policyNumber, policyDiscountPercent, policyCoverageRials) " +
+                        "VALUES ('e-9', 'v-9', 'repair', '2026-10-01', 1000, 'لنت ترمز', 12000000, NULL, NULL, 0, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL)",
+                )
+            }
+            val db = openLatest(dbName)
+            try {
+                val migrated = db.ledgerDao().findById("e-9")
+                assertEquals("repair", migrated?.category)
+                assertEquals(12_000_000L, migrated?.amountRials)
+                assertEquals(null, migrated?.receiptPhotoUri)
+
+                val obsoletePhotos = mutableListOf<String>()
+                val repo = LedgerRepository(db, onManagedPhotoObsolete = { obsoletePhotos.add(it) })
+                val photo1 = "app-photo://11111111-1111-1111-1111-111111111111.jpg"
+                val photo2 = "app-photo://22222222-2222-2222-2222-222222222222.jpg"
+                val entryId = UUID.randomUUID()
+                assertEquals(
+                    EntrySaveResult.Saved,
+                    repo.create(
+                        entryId,
+                        2_000L,
+                        EntryInput("v-9", "oil_change", "2026-10-02", 5_000_000L, receiptPhotoUri = photo1),
+                    ),
+                )
+                assertEquals(photo1, db.ledgerDao().findById(entryId.toString())?.receiptPhotoUri)
+                assertEquals(
+                    photo1,
+                    db.ledgerDao().observeHistoryForVehicle("v-9").first().first { it.id == entryId.toString() }.receiptPhotoUri,
+                )
+
+                assertEquals(
+                    EntrySaveResult.Saved,
+                    repo.update(
+                        entryId,
+                        EntryInput("v-9", "oil_change", "2026-10-02", 5_000_000L, receiptPhotoUri = photo2),
+                    ),
+                )
+                assertEquals(listOf(photo1), obsoletePhotos)
+                assertEquals(photo2, db.ledgerDao().findById(entryId.toString())?.receiptPhotoUri)
+
+                assertEquals(EntrySaveResult.Saved, repo.deleteEntry("v-9", entryId))
+                assertEquals(listOf(photo1, photo2), obsoletePhotos)
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(dbName)
+        }
+    }
 
     private fun createFixtureFromSchema(name: String, version: Int) {
         val schemaPath = "${VehicleDatabase::class.java.name}/$version.json"

@@ -75,6 +75,8 @@ internal class LedgerViewModel(
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle))
     val state = mutableState.asStateFlow()
+    private val mutableHomeEntrySaved = MutableStateFlow(false)
+    val homeEntrySaved: StateFlow<Boolean> = mutableHomeEntrySaved.asStateFlow()
     private val todayTrigger = MutableStateFlow(todayDate())
     private var observation: Job? = null
     private var dashboardObservation: Job? = null
@@ -112,10 +114,41 @@ internal class LedgerViewModel(
         }
     }
 
-    fun openVehicle(vehicle: VehicleEntity) {
+    fun openVehicle(vehicle: VehicleEntity, initialEntries: List<HistoryEntry>? = null) {
         if (state.value.vehicle != null) return
-        setState(LedgerUiState(vehicle = vehicle))
+        setState(LedgerUiState(vehicle = vehicle, entries = initialEntries))
         observe(vehicle.id)
+    }
+
+    fun setDraftReceiptPhoto(photoUri: String?) {
+        val current = state.value
+        val draft = current.draft ?: return
+        if (current.saving) return
+        updateState {
+            it.copy(
+                draft = draft.copy(receiptPhotoUri = photoUri),
+                draftChanged = true,
+            )
+        }
+    }
+
+    fun importDraftReceiptPhoto(importer: suspend () -> String?) {
+        val current = state.value
+        val draftId = current.draft?.id ?: return
+        if (current.saving) return
+        viewModelScope.launch {
+            val imported = importer() ?: return@launch
+            updateState { latest ->
+                if (latest.draft?.id != draftId || latest.saving) {
+                    latest
+                } else {
+                    latest.copy(
+                        draft = latest.draft.copy(receiptPhotoUri = imported),
+                        draftChanged = true,
+                    )
+                }
+            }
+        }
     }
 
     fun openQuickAdd(vehicle: VehicleEntity, initialCategory: EntryCategory? = EntryCategory.Fuel) {
@@ -702,6 +735,7 @@ internal class LedgerViewModel(
                         dashboardGeneration++
                         dashboardObservation?.cancel()
                         setState(LedgerUiState())
+                        mutableHomeEntrySaved.value = true
                     } else {
                         updateState {
                             it.copy(
@@ -718,6 +752,14 @@ internal class LedgerViewModel(
                 }
             }
         }
+    }
+
+    fun consumeHomeEntrySaved() {
+        mutableHomeEntrySaved.value = false
+    }
+
+    fun consumeTransientResult() {
+        updateState { if (it.draft == null && it.result != null) it.copy(result = null, lastActionWasDelete = false) else it }
     }
 
     private fun setState(next: LedgerUiState) {

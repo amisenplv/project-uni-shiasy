@@ -12,12 +12,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
+import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -40,7 +40,6 @@ import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.reminders.ReminderNotifications
 import org.unishiasy.vehiclelog.reminders.NotificationChannels
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReminderNotificationOptions(notifications: ReminderNotifications, reconcile: () -> Unit) {
     val context = LocalContext.current
@@ -78,8 +77,8 @@ internal fun ReminderNotificationOptions(notifications: ReminderNotifications, r
                     modifier = Modifier.testTag("settingsTestNotificationFeedback"),
                 )
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(
@@ -101,7 +100,8 @@ internal fun ReminderNotificationOptions(notifications: ReminderNotifications, r
                             }
                         }
                     },
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = VehicleLogShapes.medium,
                     enabled = !saving,
                 ) {
                     Text(stringResource(if (enabled) R.string.reminder_notification_disable else R.string.reminder_notification_enable))
@@ -117,7 +117,8 @@ internal fun ReminderNotificationOptions(notifications: ReminderNotifications, r
                         }
                         testFeedbackError = !sent
                     },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("settingsTestNotification"),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settingsTestNotification"),
+                    shape = VehicleLogShapes.medium,
                     enabled = !saving,
                 ) {
                     Text(stringResource(R.string.reminder_notification_test_button))
@@ -138,7 +139,7 @@ internal fun ReminderNotificationOptions(notifications: ReminderNotifications, r
                             .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationChannels.DATE_CHANNEL),
                     )
                 },
-                modifier = Modifier.heightIn(min = 48.dp).testTag("settingsSystemNotifications"),
+                modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp).testTag("settingsSystemNotifications"),
             ) {
                 Text(
                     stringResource(
@@ -165,7 +166,7 @@ internal fun ReminderNotificationOptions(notifications: ReminderNotifications, r
                         // Safe no-op if device lacks a settings activity handler.
                     }
                 },
-                modifier = Modifier.heightIn(min = 48.dp).testTag("settingsBatteryAppSettings"),
+                modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp).testTag("settingsBatteryAppSettings"),
             ) {
                 Text(stringResource(R.string.reminder_battery_app_settings))
             }

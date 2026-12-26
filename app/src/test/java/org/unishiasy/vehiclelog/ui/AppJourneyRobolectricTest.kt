@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.SemanticsMatcher
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -390,8 +392,8 @@ class AppJourneyRobolectricTest {
         val typeChoices = compose.onNodeWithTag("policyTypeChoices")
         assertTrue(amount.getUnclippedBoundsInRoot().bottom <= insurer.getUnclippedBoundsInRoot().top)
         assertTrue(insurer.getUnclippedBoundsInRoot().bottom <= typeChoices.getUnclippedBoundsInRoot().top)
-        compose.onNodeWithTag("ledgerDateToday").assertDoesNotExist()
-        compose.onNodeWithTag("ledgerDateYesterday").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerDateToday").assertExists()
+        compose.onNodeWithTag("ledgerDateYesterday").assertExists()
         compose.onNodeWithTag("ledgerTime").assertDoesNotExist()
         compose.onNodeWithTag("ledgerTimePickerOpen").assertDoesNotExist()
         compose.onNodeWithTag("ledgerMileage").assertDoesNotExist()
@@ -610,7 +612,6 @@ class AppJourneyRobolectricTest {
         compose.waitForIdle()
         compose.onNodeWithTag("remindersScreen").performScrollToNode(hasTestTag("reminder:$reminderId"))
         compose.onNodeWithText(context.getString(R.string.reminder_status_canceled)).assertIsDisplayed()
-        compose.onNodeWithTag("remindersScreen").performScrollToNode(hasText(context.getString(R.string.reminder_canceled)))
         compose.onNodeWithText(context.getString(R.string.reminder_canceled)).assertIsDisplayed()
     }
 
@@ -709,25 +710,26 @@ class AppJourneyRobolectricTest {
         compose.onNodeWithTag("entryFab").performClick()
         compose.onNodeWithTag("selectorOption:expense").performClick()
         awaitTag("ledgerCategory")
-        val category = compose.onNodeWithTag("ledgerCategory").assertTextContains("انتخاب دسته‌بندی")
+        val category = compose.onNodeWithTag("ledgerCategory").assertIsDisplayed()
         val mileage = compose.onNodeWithTag("ledgerMileage")
         val amount = compose.onNodeWithTag("ledgerAmount")
         assertTrue(category.getUnclippedBoundsInRoot().bottom <= amount.getUnclippedBoundsInRoot().top)
         assertTrue(amount.getUnclippedBoundsInRoot().bottom <= mileage.getUnclippedBoundsInRoot().top)
-        compose.onNodeWithTag("ledgerDateToday").assertDoesNotExist()
-        compose.onNodeWithTag("ledgerDateYesterday").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerDateToday").assertExists()
+        compose.onNodeWithTag("ledgerDateYesterday").assertExists()
         compose.onNodeWithTag("ledgerStationName").assertDoesNotExist()
         compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
         compose.onNodeWithTag("ledgerSave").performClick()
         compose.onNodeWithText(context.getString(R.string.ledger_category_invalid)).assertIsDisplayed()
         assertEquals(null, ledgerVm.state.value.draft?.category)
 
-        category.performScrollTo().performClick()
-        val categoryPositions = listOf("oil_change", "repair", "wash", "parts", "other").map { key ->
-            compose.onNodeWithTag("ledgerCategory:$key").getUnclippedBoundsInRoot().top
+        listOf("oil_change", "repair", "wash", "parts", "other").forEach { key ->
+            compose.onNodeWithTag("ledgerCategory:$key")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp)
         }
-        assertTrue(categoryPositions.zipWithNext().all { (before, after) -> before < after })
-        compose.onNodeWithTag("ledgerCategory:oil_change").performClick()
+        compose.onNodeWithTag("ledgerCategory:oil_change").performScrollTo().performClick()
         amount.assertTextContains("مبلغ (تومان)")
         amount.performScrollTo().performTextReplacement("۸۵۰٬۰۰۰")
         mileage.performScrollTo().performTextReplacement("۵۶۰۰۰")

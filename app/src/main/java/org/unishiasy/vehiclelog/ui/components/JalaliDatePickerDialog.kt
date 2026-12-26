@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.domain.AppCalendar
@@ -197,6 +200,16 @@ internal fun PickerWheel(
     val resolvedFormat: (Int) -> String = format ?: { AppFormatters.formatDigits(it, language) }
     val selectedIndex = state.centerIndex(rowPixels, values.count())
     val scope = rememberCoroutineScope()
+    val haptics = rememberFarmoonHaptics()
+    LaunchedEffect(state, rowPixels, values.count()) {
+        snapshotFlow {
+            if (state.isScrollInProgress) state.centerIndex(rowPixels, values.count()) else null
+        }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { haptics.tick() }
+    }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelMedium)
         Box(Modifier.fillMaxWidth().height(rowHeight * 3), contentAlignment = Alignment.Center) {

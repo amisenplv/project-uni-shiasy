@@ -3,14 +3,18 @@ package org.unishiasy.vehiclelog.ui.components
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -20,13 +24,18 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import java.math.BigInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -393,6 +402,151 @@ class LedgerChartsRobolectricTest {
         compose.onNodeWithTag("denseConsumptionChart").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("denseSpendingChart").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("densePriceChart").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun hitTestHelpersResolveBoundaryAndInteriorIndicesDeterministically() {
+        assertNull(resolveLineChartIndex(50f, 0f, 100f, 0))
+        assertEquals(0, resolveLineChartIndex(50f, 0f, 100f, 1))
+        assertEquals(0, resolveLineChartIndex(-10f, 10f, 110f, 3))
+        assertEquals(1, resolveLineChartIndex(60f, 10f, 110f, 3))
+        assertEquals(2, resolveLineChartIndex(150f, 10f, 110f, 3))
+
+        assertNull(resolveBarChartIndex(50f, 0f, 100f, 0))
+        assertEquals(0, resolveBarChartIndex(15f, 10f, 110f, 4))
+        assertEquals(3, resolveBarChartIndex(105f, 10f, 110f, 4))
+    }
+
+    @Test
+    fun tappingChartsShowsTooltipAndRetappingDismissesWithoutEmDashes() {
+        val consumption = listOf(
+            ConsumptionChartPoint("2026-04-01", "۱۴۰۵/۰۱/۱۲", 8.2, 500, 41.0),
+            ConsumptionChartPoint("2026-04-10", "۱۴۰۵/۰۱/۲۱", 6.8, 500, 34.0),
+            ConsumptionChartPoint("2026-04-20", "۱۴۰۵/۰۱/۳۱", 7.4, 500, 37.0),
+        )
+        val bars = listOf(
+            MonthlySpendingBar(JalaliMonth(1405, 1), "فروردین ۱۴۰۵", BigInteger.valueOf(1_500_000L), BigInteger.valueOf(3_500_000L)),
+            MonthlySpendingBar(JalaliMonth(1405, 2), "اردیبهشت ۱۴۰۵", BigInteger.valueOf(2_200_000L), BigInteger.valueOf(800_000L)),
+        )
+        val prices = listOf(
+            FuelPricePoint("2026-04-01", "۱۴۰۵/۰۱/۱۲", 30_000L),
+            FuelPricePoint("2026-04-10", "۱۴۰۵/۰۱/۲۱", 50_000L),
+        )
+
+        setRtlContent(widthDp = 360) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ConsumptionTrendChart(points = consumption, averageL100Km = 7.5, modifier = Modifier.testTag("tapCons"))
+                MonthlySpendingStackedBarChart(bars = bars, modifier = Modifier.testTag("tapSpend"))
+                FuelPriceTrendChart(points = prices, modifier = Modifier.testTag("tapPrice"))
+            }
+        }
+
+        // Consumption chart tap -> tooltip appears -> re-tap same spot -> dismisses
+        compose.onNodeWithTag("tapCons").performScrollTo().performTouchInput { click(center) }
+        compose.onNodeWithTag("consumptionChartTooltip").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("—", substring = true).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("tapCons").performTouchInput { click(center) }
+        compose.onNodeWithTag("consumptionChartTooltip").assertDoesNotExist()
+
+        // Spending stacked bar chart tap -> tooltip appears -> re-tap dismisses
+        compose.onNodeWithTag("tapSpend").performScrollTo().performTouchInput { click(center) }
+        compose.onNodeWithTag("spendingChartTooltip").assertIsDisplayed()
+        compose.onNodeWithTag("tapSpend").performTouchInput { click(center) }
+        compose.onNodeWithTag("spendingChartTooltip").assertDoesNotExist()
+
+        // Fuel price chart tap -> tooltip appears -> re-tap dismisses
+        compose.onNodeWithTag("tapPrice").performScrollTo().performTouchInput { click(center) }
+        compose.onNodeWithTag("priceChartTooltip").assertIsDisplayed()
+        compose.onNodeWithTag("tapPrice").performTouchInput { click(center) }
+        compose.onNodeWithTag("priceChartTooltip").assertDoesNotExist()
+    }
+
+    @Test
+    fun edgePointTooltipClampsInsideChartBoundsInRtlAndLtrAt320dp150FontScale() {
+        val consumption = listOf(
+            ConsumptionChartPoint("2026-04-01", "1405/01/12", 8.2, 500, 41.0),
+            ConsumptionChartPoint("2026-04-10", "1405/01/21", 6.8, 500, 34.0),
+            ConsumptionChartPoint("2026-04-20", "1405/01/31", 7.4, 500, 37.0),
+        )
+
+        for (lang in listOf(AppLanguage.PERSIAN, AppLanguage.ENGLISH)) {
+            val dir = if (lang == AppLanguage.PERSIAN) LayoutDirection.Rtl else LayoutDirection.Ltr
+            compose.activity.runOnUiThread {
+                compose.activity.setContent {
+                    VehicleLogTheme(appLanguage = lang) {
+                        val baseDensity = LocalDensity.current
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides dir,
+                            LocalDensity provides Density(baseDensity.density, fontScale = 1.5f),
+                        ) {
+                            Box(modifier = Modifier.width(320.dp)) {
+                                ConsumptionTrendChart(
+                                    points = consumption,
+                                    averageL100Km = 7.5,
+                                    modifier = Modifier.testTag("clampedChart"),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            compose.waitForIdle()
+
+            val chartNode = compose.onNodeWithTag("clampedChart")
+            val chartBounds = chartNode.getUnclippedBoundsInRoot()
+
+            // Tap far left edge
+            chartNode.performTouchInput { click(Offset(2f, centerY)) }
+            val leftTooltip = compose.onNodeWithTag("consumptionChartTooltip").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(
+                "Left-edge tooltip ($leftTooltip) escaped chart bounds ($chartBounds) in $lang",
+                leftTooltip.left >= chartBounds.left && leftTooltip.right <= chartBounds.right,
+            )
+
+            // Tap far right edge
+            chartNode.performTouchInput { click(Offset(right - 2f, centerY)) }
+            val rightTooltip = compose.onNodeWithTag("consumptionChartTooltip").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(
+                "Right-edge tooltip ($rightTooltip) escaped chart bounds ($chartBounds) in $lang",
+                rightTooltip.left >= chartBounds.left && rightTooltip.right <= chartBounds.right,
+            )
+        }
+    }
+
+    @Test
+    fun verticalSwipeOnInteractiveChartScrollsParentLazyColumnWithoutHijack() {
+        val consumption = listOf(
+            ConsumptionChartPoint("2026-04-01", "۱۴۰۵/۰۱/۱۲", 8.2, 500, 41.0),
+            ConsumptionChartPoint("2026-04-10", "۱۴۰۵/۰۱/۲۱", 6.8, 500, 34.0),
+        )
+        compose.activity.runOnUiThread {
+            compose.activity.setContent {
+                VehicleLogTheme {
+                    LazyColumn(modifier = Modifier.fillMaxSize().testTag("chartParentList")) {
+                        item(key = "chart") {
+                            ConsumptionTrendChart(
+                                points = consumption,
+                                averageL100Km = 7.5,
+                                modifier = Modifier.testTag("scrollableChart"),
+                            )
+                        }
+                        items(20) { index ->
+                            Text("Row $index", modifier = Modifier.height(56.dp).testTag("listRow:$index"))
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val beforeTop = compose.onNodeWithTag("scrollableChart").getUnclippedBoundsInRoot().top
+        compose.onNodeWithTag("scrollableChart").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val afterNodes = compose.onAllNodesWithText("Row 0").fetchSemanticsNodes()
+        val scrolled = if (afterNodes.isEmpty()) true else {
+            compose.onNodeWithTag("scrollableChart").getUnclippedBoundsInRoot().top < beforeTop
+        }
+        assertTrue("Vertical swipe on chart should scroll parent LazyColumn", scrolled)
     }
 
     private fun hasContentDescriptionSubstring(needle: String): SemanticsMatcher =

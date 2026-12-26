@@ -2,7 +2,7 @@
 <resources>
     <!-- Tools Hub Entry -->
     <string name="tools_reports_export_title">خروجی گزارش‌ها (PDF و CSV)</string>
-    <string name="tools_reports_export_desc">گزارش فروش، خلاصه سالانه شمسی و فایل اکسل</string>
+    <string name="tools_reports_export_desc">گزارش فروش، خلاصه سالانه و فایل اکسل</string>
 
     <!-- Reports & Export Screen -->
     <string name="export_screen_title">خروجی گزارش‌ها</string>

@@ -213,8 +213,8 @@ class LedgerScreenRobolectricTest {
         // Check amount inside card
         compose.onNodeWithTag("ledgerRecent:$entryId").assertIsDisplayed().assertTextContains("۱۲۰٬۰۰۰ تومان")
 
-        // Check rate calculation (contains "لیتر ←" and "تومان/لیتر")
-        compose.onNode(hasText("لیتر ←", substring = true) and hasText("تومان/لیتر", substring = true))
+        // Check rate calculation (contains "لیتر ·" and "تومان/لیتر")
+        compose.onNode(hasText("لیتر ·", substring = true) and hasText("تومان/لیتر", substring = true))
             .assertIsDisplayed()
 
         // Check station name inside card

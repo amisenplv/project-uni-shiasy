@@ -565,9 +565,22 @@ abstract class E2eTestHarness {
     }
 
     protected fun scrollAndClickTag(tag: String, useUnmergedTree: Boolean = false) {
-        waitForTag(tag, useUnmergedTree = useUnmergedTree).performScrollTo()
-        compose.waitForIdle()
-        ensureClearsBottomOverlays(tag, useUnmergedTree = useUnmergedTree)
+        val node = waitForTag(tag, useUnmergedTree = useUnmergedTree)
+        val semanticsNode = node.fetchSemanticsNode()
+        var parent = semanticsNode.parent
+        var hasScrollableAncestor = false
+        while (parent != null) {
+            if (SemanticsActions.ScrollBy in parent.config) {
+                hasScrollableAncestor = true
+                break
+            }
+            parent = parent.parent
+        }
+        if (hasScrollableAncestor) {
+            node.performScrollTo()
+            compose.waitForIdle()
+            ensureClearsBottomOverlays(tag, useUnmergedTree = useUnmergedTree)
+        }
         waitForTag(tag, useUnmergedTree = useUnmergedTree).performClick()
         compose.waitForIdle()
         ShadowLooper.idleMainLooper()

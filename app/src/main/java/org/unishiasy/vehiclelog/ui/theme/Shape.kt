@@ -14,7 +14,12 @@ val VehicleLogShapes = Shapes(
 )
 
 val ButtonShape = androidx.compose.foundation.shape.CircleShape
+val PillShape = androidx.compose.foundation.shape.CircleShape
 val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+val HeroCardShape = RoundedCornerShape(20.dp)
+val SectionCardShape = VehicleLogShapes.large
+val InputShape = VehicleLogShapes.medium
+val BadgeShape = VehicleLogShapes.small
 val NoticeShape = VehicleLogShapes.medium
 val ControlShape = VehicleLogShapes.small
 val CardShape = VehicleLogShapes.medium

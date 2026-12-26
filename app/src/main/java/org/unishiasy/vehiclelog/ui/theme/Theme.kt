@@ -18,7 +18,7 @@ val LocalCalendarSystem = staticCompositionLocalOf { CalendarSystem.JALALI }
 
 @Composable
 fun VehicleLogTheme(
-    themeMode: ThemeMode = ThemeMode.DARK,
+    themeMode: ThemeMode = ThemeMode.LIGHT,
     themePalette: ThemePalette = ThemePalette.GRAPHITE_MINT,
     appLanguage: AppLanguage = AppLanguage.PERSIAN,
     calendarSystem: CalendarSystem = CalendarSystem.JALALI,

@@ -172,4 +172,29 @@ class BackupSettingsThresholdsRobolectricTest {
         assertTrue("Km field height >= 48dp", kmBounds.bottom - kmBounds.top >= 48.dp)
         assertTrue("Reset button height >= 48dp", resetBounds.bottom - resetBounds.top >= 48.dp)
     }
+
+    @Test
+    fun segmentedAppearanceControlsAndBackupCadencePersistAndMeet48dpTargets() {
+        mountSettings(darkTheme = false)
+
+        val darkModeNode = compose.onNodeWithTag("themeMode:DARK").performScrollTo()
+        val darkBounds = darkModeNode.getUnclippedBoundsInRoot()
+        assertTrue("Theme mode segment height >= 48dp", darkBounds.bottom - darkBounds.top >= 48.dp)
+        darkModeNode.performClick()
+
+        val paletteNode = compose.onNodeWithTag("themePalette:NAVY_SLATE").performScrollTo()
+        val paletteBounds = paletteNode.getUnclippedBoundsInRoot()
+        assertTrue("Palette swatch height >= 48dp", paletteBounds.bottom - paletteBounds.top >= 48.dp)
+        paletteNode.performClick()
+
+        val cadenceNode = compose.onNodeWithTag("backupCadence:MONTHLY").performScrollTo()
+        val cadenceBounds = cadenceNode.getUnclippedBoundsInRoot()
+        assertTrue("Backup cadence segment height >= 48dp", cadenceBounds.bottom - cadenceBounds.top >= 48.dp)
+        cadenceNode.performClick()
+
+        compose.waitForIdle()
+        assertEquals(ThemeMode.DARK, AppearancePreferences(context).themeMode.value)
+        assertEquals(ThemePalette.NAVY_SLATE, AppearancePreferences(context).themePalette.value)
+        assertEquals(BackupReminderCadence.MONTHLY, BackupPreferences(context).reminderCadence.value)
+    }
 }

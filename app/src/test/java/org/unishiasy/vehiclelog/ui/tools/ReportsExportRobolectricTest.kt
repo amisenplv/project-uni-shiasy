@@ -618,7 +618,7 @@ class ReportsExportRobolectricTest {
             val labelBounds = compose.onNodeWithText("سال انتخابی: ۱۴۰۵", useUnmergedTree = true)
                 .assertIsDisplayed()
                 .getUnclippedBoundsInRoot()
-            val arrowBounds = compose.onNodeWithText("▼", useUnmergedTree = true)
+            val arrowBounds = compose.onNodeWithTag("exportAnnualYearChevron", useUnmergedTree = true)
                 .assertIsDisplayed()
                 .getUnclippedBoundsInRoot()
             assertFalse(

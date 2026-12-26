@@ -105,7 +105,7 @@
     <string name="ledger_optional_station_name">نام جایگاه</string>
     <string name="ledger_station_name_hint">نمونه: جایگاه آزادی</string>
     <string name="ledger_rate_per_liter">%1$s تومان/لیتر</string>
-    <string name="ledger_fuel_rate_breakdown">%1$s لیتر ← %2$s تومان/لیتر</string>
+    <string name="ledger_fuel_rate_breakdown">%1$s لیتر · %2$s تومان/لیتر</string>
     <string name="history_month_summary">%1$s تومان</string>
     <string name="dashboard_title">گزارش ماهانه</string>
     <string name="dashboard_back">بازگشت</string>
@@ -507,11 +507,11 @@
     <string name="reminder_notification_action_done">انجام شد</string>
     <string name="reminder_notification_action_snooze">یادآوری فردا</string>
     <string name="reminder_notification_group_summary_title">%1$s یادآور فعال در فرمون</string>
-    <string name="reminder_notification_test_button">ارسال نوتیفیکیشن آزمایشی</string>
+    <string name="reminder_notification_test_button">ارسال اعلان آزمایشی</string>
     <string name="reminder_notification_test_title">اعلان آزمایشی فرمون</string>
-    <string name="reminder_notification_test_body">نوتیفیکیشن‌های فرمون به‌درستی فعال هستند و یادآورهای سرویس و بیمه را به شما خبر می‌دهند.</string>
-    <string name="reminder_notification_test_sent">نوتیفیکیشن آزمایشی ارسال شد.</string>
-    <string name="reminder_notification_test_blocked">امکان ارسال نوتیفیکیشن وجود ندارد. لطفاً مجوز اعلان را در تنظیمات اندروید بررسی کنید.</string>
+    <string name="reminder_notification_test_body">اعلان‌های فرمون به‌درستی فعال هستند و یادآورهای سرویس و بیمه را به شما خبر می‌دهند.</string>
+    <string name="reminder_notification_test_sent">اعلان آزمایشی ارسال شد.</string>
+    <string name="reminder_notification_test_blocked">امکان ارسال اعلان وجود ندارد. لطفاً مجوز اعلان را در تنظیمات اندروید بررسی کنید.</string>
     <string name="reminder_notification_system_settings">تنظیمات اعلان در اندروید</string>
 
     <!-- Delete Vehicle & Wipe Local Data -->
@@ -549,4 +549,43 @@
     <string name="settings_github_button">صفحهٔ گیت‌هاب توسعه‌دهنده</string>
     <string name="settings_github_copied">نشانی گیت‌هاب کپی شد.</string>
     <string name="settings_github_no_app">مرورگری برای باز کردن پیوند پیدا نشد؛ نشانی کپی شد.</string>
+
+    <!-- Actionable Empty State CTAs -->
+    <string name="empty_cta_log_first_entry">ثبت اولین هزینه یا سوخت‌گیری</string>
+    <string name="empty_cta_add_first_reminder">ثبت اولین یادآور</string>
+
+    <!-- Backup Reminder Cadence, Welcome Privacy & Dashboard View Toggle -->
+    <string name="backup_cadence_label">یادآوری پشتیبان‌گیری</string>
+    <string name="backup_cadence_off">خاموش</string>
+    <string name="backup_cadence_weekly">هفتگی</string>
+    <string name="backup_cadence_biweekly">دوهفته‌ای</string>
+    <string name="backup_cadence_monthly">ماهانه</string>
+    <string name="welcome_local_privacy_note">داده‌ها فقط روی همین گوشی می‌ماند؛ بدون نیاز به حساب کاربری.</string>
+    <string name="dashboard_export_pdf_short">PDF</string>
+    <string name="dashboard_view_chart">نمودار</string>
+    <string name="dashboard_view_table">جدول</string>
+    <string name="dashboard_table_month">ماه</string>
+
+    <!-- Home Monthly Budget Cap, Month Switcher & Multi-Vehicle Carousel -->
+    <string name="home_budget_set">سقف ماهانه</string>
+    <string name="home_budget_dialog_title">سقف هزینهٔ ماهانه</string>
+    <string name="home_budget_input_label">سقف ماهانه (تومان)</string>
+    <string name="home_budget_input_placeholder">مثلاً ۵٬۰۰۰٬۰۰۰</string>
+    <string name="home_budget_input_invalid">مبلغ معتبر بیشتر از صفر وارد کنید.</string>
+    <string name="home_budget_clear">حذف سقف</string>
+    <string name="home_budget_remaining">%1$s باقی‌مانده از %2$s</string>
+    <string name="home_budget_exceeded">%1$s بیشتر از سقف %2$s</string>
+    <string name="home_budget_used_percent">%1$s مصرف‌شده</string>
+    <string name="home_month_prev">ماه قبل</string>
+    <string name="home_month_next">ماه بعد</string>
+    <string name="home_vehicle_add_short">افزودن</string>
+
+    <!-- Local Receipt Photo Attachment -->
+    <string name="ledger_receipt_photo_label">عکس رسید (اختیاری)</string>
+    <string name="ledger_receipt_photo_add">افزودن عکس رسید</string>
+    <string name="ledger_receipt_photo_replace">تغییر عکس رسید</string>
+    <string name="ledger_receipt_photo_remove">حذف عکس رسید</string>
+    <string name="ledger_receipt_photo_local_note">عکس رسید فقط روی همین گوشی ذخیره می‌شود و در فایل بکاپ JSON قرار نمی‌گیرد.</string>
+    <string name="detail_receipt_photo_label">عکس رسید</string>
+    <string name="detail_receipt_photo_tap_expand">برای بزرگ‌نمایی لمس کنید</string>
 </resources>

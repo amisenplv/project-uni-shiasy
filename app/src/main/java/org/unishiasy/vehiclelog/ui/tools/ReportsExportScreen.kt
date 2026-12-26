@@ -5,7 +5,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.graphicsLayer
+import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -376,10 +380,19 @@ internal fun ReportsExportScreen(
                                             )
                                         }
                                         Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = "▼",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.onSurfaceVariant,
+                                        val chevronRotation by animateFloatAsState(
+                                            targetValue = if (yearMenuExpanded) 180f else 0f,
+                                            animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                                            label = "exportYearChevronRotation",
+                                        )
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_expand_more),
+                                            contentDescription = null,
+                                            tint = colors.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .graphicsLayer { rotationZ = chevronRotation }
+                                                .testTag("exportAnnualYearChevron"),
                                         )
                                     }
                                 }
