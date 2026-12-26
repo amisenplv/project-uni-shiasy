@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,9 +47,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +61,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -635,6 +640,7 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VehicleCatalogPicker(
     catalog: VehicleCatalog,
@@ -648,82 +654,176 @@ private fun VehicleCatalogPicker(
         catalog.search(query, selectedManufacturer)
     }
     val language = LocalAppLanguage.current
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
         onDismissRequest = onClose,
-        confirmButton = {
-            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.vehicle_catalog_close))
-            }
-        },
-        title = { Text(stringResource(R.string.vehicle_catalog_select)) },
-        text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.vehicle_catalog_search)) },
-                    modifier = Modifier.fillMaxWidth().testTag("vehicleCatalogQuery"),
-                    shape = VehicleLogShapes.medium,
-                    singleLine = true,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.vehicle_catalog_select),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
                 )
-                if (manufacturers.size > 1) {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth().testTag("vehicleCatalogBrands"),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        item(key = "__all__") {
-                            FilterChip(
-                                selected = selectedManufacturer == null,
-                                onClick = { selectedManufacturer = null },
-                                label = { Text(stringResource(R.string.vehicle_catalog_all_brands)) },
-                            )
-                        }
-                        items(manufacturers, key = { it }) { brand ->
-                            FilterChip(
-                                selected = selectedManufacturer == brand,
-                                onClick = {
-                                    selectedManufacturer = if (selectedManufacturer == brand) null else brand
-                                },
-                                label = { Text(brand) },
+                TextButton(
+                    onClick = onClose,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.vehicle_catalog_close))
+                }
+            }
+
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(stringResource(R.string.vehicle_catalog_search)) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close),
+                                contentDescription = stringResource(R.string.vehicle_catalog_clear_search),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
+                } else {
+                    null
+                },
+                modifier = Modifier.fillMaxWidth().testTag("vehicleCatalogQuery"),
+                shape = VehicleLogShapes.medium,
+                singleLine = true,
+            )
+
+            if (manufacturers.size > 1) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().testTag("vehicleCatalogBrands"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    item(key = "__all__") {
+                        FilterChip(
+                            selected = selectedManufacturer == null,
+                            onClick = { selectedManufacturer = null },
+                            label = { Text(stringResource(R.string.vehicle_catalog_all_brands)) },
+                        )
+                    }
+                    items(manufacturers, key = { it }) { brand ->
+                        FilterChip(
+                            selected = selectedManufacturer == brand,
+                            onClick = {
+                                selectedManufacturer = if (selectedManufacturer == brand) null else brand
+                            },
+                            label = { Text(brand) },
+                        )
+                    }
                 }
-                if (results.isEmpty()) {
+            }
+
+            if (results.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp, horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        stringResource(R.string.vehicle_catalog_no_matches),
+                        text = stringResource(R.string.vehicle_catalog_no_matches),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        items(results, key = { it.key }) { entry ->
-                            TextButton(
-                                onClick = { onSelect(entry) },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                }
+            } else {
+                Text(
+                    text = stringResource(
+                        R.string.vehicle_catalog_results_count,
+                        AppFormatters.formatDigits(results.size.toString(), language),
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(results, key = { it.key }) { entry ->
+                        Surface(
+                            onClick = { onSelect(entry) },
+                            shape = VehicleLogShapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            ),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(entry.displayLabel, modifier = Modifier.fillMaxWidth())
-                                    entry.tankCapacityLiters?.let { liters ->
-                                        val plain = java.math.BigDecimal.valueOf(liters)
-                                            .stripTrailingZeros().toPlainString()
-                                        val formatted = if (language == AppLanguage.PERSIAN) {
-                                            AppFormatters.formatDigits(plain.replace('.', '٫'), language)
-                                        } else {
-                                            plain
+                                Text(
+                                    text = entry.displayLabel,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                entry.tankCapacityLiters?.let { liters ->
+                                    val plain = java.math.BigDecimal.valueOf(liters)
+                                        .stripTrailingZeros().toPlainString()
+                                    val formatted = if (language == AppLanguage.PERSIAN) {
+                                        AppFormatters.formatDigits(plain.replace('.', '٫'), language)
+                                    } else {
+                                        plain
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_fuel),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.vehicle_tank_capacity_summary, formatted),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            )
                                         }
-                                        Text(
-                                            text = stringResource(R.string.vehicle_tank_capacity_summary, formatted),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
                                     }
                                 }
                             }
@@ -731,8 +831,8 @@ private fun VehicleCatalogPicker(
                     }
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 private const val lastVehicleModelYear = 9999
