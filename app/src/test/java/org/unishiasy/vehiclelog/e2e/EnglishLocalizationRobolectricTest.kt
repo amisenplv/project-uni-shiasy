@@ -105,7 +105,7 @@ class EnglishLocalizationRobolectricTest {
             fuelPrice = FuelPrice.Standard,
         ).withFuelAutoCalculation(EntryField.Volume, AppLanguage.ENGLISH)
 
-        assertEquals("100,000", draft.amount)
+        assertEquals("60,000", draft.amount)
         assertTrue(draft.amount.none { it in '۰'..'۹' || it == '٬' })
 
         val derived = EntryDraft(

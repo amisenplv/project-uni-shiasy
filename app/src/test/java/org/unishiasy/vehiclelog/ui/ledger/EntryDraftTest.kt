@@ -100,7 +100,7 @@ class EntryDraftTest {
     fun calculatesPresetsAndCustomPriceInRialsAndRejectsInvalidTotals() {
         val draft = EntryDraft.create(vehicleId, clock).copy(volume = "۲٫۵")
         assertEquals(37_500L, draft.copy(fuelPrice = FuelPrice.Quota).fuelAmountRials())
-        assertEquals(125_000L, draft.copy(fuelPrice = FuelPrice.Standard).fuelAmountRials())
+        assertEquals(75_000L, draft.copy(fuelPrice = FuelPrice.Standard).fuelAmountRials())
         assertEquals(250_000L, draft.copy(fuelPrice = FuelPrice.Higher).fuelAmountRials())
 
         val custom = draft.copy(fuelPrice = FuelPrice.Custom, customFuelPrice = "۱٫۵", volume = "۰٫۳")
@@ -168,15 +168,14 @@ class EntryDraftTest {
         val withRateAndAmt = base
             .copy(fuelPrice = FuelPrice.Standard).withFuelAutoCalculation(EntryField.UnitPrice)
             .copy(amount = "150000").withFuelAutoCalculation(EntryField.Amount)
-        assertEquals("۳۰", withRateAndAmt.volume)
+        assertEquals("۵۰", withRateAndAmt.volume)
         assertEquals(EntryField.Volume, withRateAndAmt.autoFilledFuelField)
 
         // 3. Volume + Amount -> auto-fills UnitPrice (preset match or Custom)
         val withVolAndAmt = base
             .copy(volume = "40").withFuelAutoCalculation(EntryField.Volume)
             .copy(amount = "120000").withFuelAutoCalculation(EntryField.Amount)
-        assertEquals(FuelPrice.Custom, withVolAndAmt.fuelPrice)
-        assertEquals("۳٬۰۰۰", withVolAndAmt.customFuelPrice)
+        assertEquals(FuelPrice.Standard, withVolAndAmt.fuelPrice)
         assertEquals(EntryField.UnitPrice, withVolAndAmt.autoFilledFuelField)
     }
 

@@ -320,7 +320,7 @@
     <string name="trip_consumption_label">مصرف سوخت (لیتر در ۱۰۰ کیلومتر)</string>
     <string name="trip_consumption_hint">مثال: ۸٫۰</string>
     <string name="trip_rate_label">قیمت هر لیتر بنزین (تومان)</string>
-    <string name="trip_rate_hint">مثال: ۵۰۰۰</string>
+    <string name="trip_rate_hint">مثال: ۳۰۰۰</string>
     <string name="trip_rate_presets_label">نرخ‌های متداول (تومان)</string>
     <string name="trip_budget_label">بودجه سوخت (تومان)</string>
     <string name="trip_budget_hint">مثال: ۳۰۰۰۰۰</string>
@@ -457,7 +457,7 @@
     <string name="ledger_placeholder_amount">مثلاً ۹۰۰٬۰۰۰</string>
     <string name="ledger_placeholder_fuel_amount">خودکار از لیتر × نرخ</string>
     <string name="ledger_placeholder_volume">مثلاً ۴۰</string>
-    <string name="ledger_placeholder_fuel_rate">مثلاً ۵٬۰۰۰</string>
+    <string name="ledger_placeholder_fuel_rate">مثلاً ۳٬۰۰۰</string>
     <string name="ledger_placeholder_mileage">مثلاً ۷۵٬۳۰۰</string>
     <string name="ledger_placeholder_station">مثلاً پمپ بنزین نیایش</string>
     <string name="ledger_placeholder_insurer">مثلاً بیمه ایران</string>

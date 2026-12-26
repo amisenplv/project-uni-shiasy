@@ -319,7 +319,7 @@
     <string name="trip_consumption_label">Fuel economy (L/100 km)</string>
     <string name="trip_consumption_hint">e.g. 8.0</string>
     <string name="trip_rate_label">Fuel price per liter (Toman)</string>
-    <string name="trip_rate_hint">e.g. 5000</string>
+    <string name="trip_rate_hint">e.g. 3000</string>
     <string name="trip_rate_presets_label">Common rates (Toman)</string>
     <string name="trip_budget_label">Fuel budget (Toman)</string>
     <string name="trip_budget_hint">e.g. 300000</string>
@@ -456,7 +456,7 @@
     <string name="ledger_placeholder_amount">e.g. 900,000</string>
     <string name="ledger_placeholder_fuel_amount">Auto from liters × rate</string>
     <string name="ledger_placeholder_volume">e.g. 40</string>
-    <string name="ledger_placeholder_fuel_rate">e.g. 5,000</string>
+    <string name="ledger_placeholder_fuel_rate">e.g. 3,000</string>
     <string name="ledger_placeholder_mileage">e.g. 75,300</string>
     <string name="ledger_placeholder_station">e.g. Azadi Fuel Station</string>
     <string name="ledger_placeholder_insurer">e.g. Iran Insurance</string>

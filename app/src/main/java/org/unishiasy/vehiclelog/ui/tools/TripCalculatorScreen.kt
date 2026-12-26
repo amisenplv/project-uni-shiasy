@@ -70,7 +70,7 @@ import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.theme.SectionCardShape
 
-private val tripFuelRatePresets = listOf(1_500L, 5_000L, 10_000L)
+private val tripFuelRatePresets = listOf(1_500L, 3_000L, 10_000L)
 
 enum class TripCalculatorMode {
     TRIP_COST,

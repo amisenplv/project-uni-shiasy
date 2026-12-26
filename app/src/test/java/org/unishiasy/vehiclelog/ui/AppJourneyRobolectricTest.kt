@@ -699,7 +699,7 @@ class AppJourneyRobolectricTest {
         compose.onNodeWithTag("selectorOption:fuel").performClick()
         awaitTag("ledgerVolume")
         compose.onNodeWithTag("ledgerVolume").performScrollTo().performTextReplacement("۳۰")
-        compose.onNodeWithTag("fuelPrice:5000").performScrollTo().performClick()
+        compose.onNodeWithTag("fuelPrice:3000").performScrollTo().performClick()
         compose.onNodeWithTag("ledgerTimePickerOpen").performScrollTo().performClick()
         compose.onNodeWithTag("timePickerHourWheel").performScrollToIndex(14)
         compose.onNodeWithTag("timePickerMinuteWheel").performScrollToIndex(30)
@@ -751,7 +751,7 @@ class AppJourneyRobolectricTest {
         val fuel = entries.getValue("fuel")
         val oil = entries.getValue("oil_change")
         assertEquals(30_000L, fuel.fuelVolumeMl)
-        assertEquals(1_500_000L, fuel.amountRials)
+        assertEquals(900_000L, fuel.amountRials)
         assertEquals(14 * 60 + 30, fuel.occurredAtMinute)
         assertEquals(null, fuel.linkedOdometerKm)
         assertEquals(null, fuel.stationName)
@@ -769,7 +769,7 @@ class AppJourneyRobolectricTest {
             .assertTextContains(checkNotNull(JalaliDates.formatGregorian(oil.occurredOn)), substring = true)
             .assertTextContains("۵۶٬۰۰۰", substring = true)
 
-        val total = "۱٬۰۰۰٬۰۰۰ تومان"
+        val total = "۹۴۰٬۰۰۰ تومان"
         compose.activity.runOnUiThread { ledgerVm.back() }
         awaitTag("homeMonthTotal")
         compose.waitUntil(5_000) {
@@ -781,7 +781,7 @@ class AppJourneyRobolectricTest {
         compose.onNodeWithTag("dashboardVehicle").assertTextContains(vehicle.displayLabel)
         compose.onNodeWithTag("dashboardMonth").assertTextContains("فروردین ۱۴۰۵")
         compose.onNodeWithTag("dashboardTotal").assertTextContains(total)
-        for ((category, subtotal) in listOf("fuel" to "۱۵۰٬۰۰۰ تومان", "oil_change" to "۸۵۰٬۰۰۰ تومان")) {
+        for ((category, subtotal) in listOf("fuel" to "۹۰٬۰۰۰ تومان", "oil_change" to "۸۵۰٬۰۰۰ تومان")) {
             val tag = "dashboardCategory:$category"
             compose.onNodeWithTag("monthlyDashboard").performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).assertTextContains(subtotal)
@@ -892,7 +892,7 @@ class AppJourneyRobolectricTest {
             compose.onNodeWithTag("reminderSave").performScrollTo().performClick()
         }
 
-        val total = "۱٬۰۰۰٬۰۰۰ تومان"
+        val total = "۹۴۰٬۰۰۰ تومان"
         val futureTitle = "سرویس دوره‌ای بعدی"
         val dueTitle = "تعویض فیلتر"
         val extraId = UUID.randomUUID()
@@ -923,7 +923,7 @@ class AppJourneyRobolectricTest {
             compose.onNodeWithTag("selectorOption:fuel").performClick()
             awaitTag("ledgerVolume")
             compose.onNodeWithTag("ledgerVolume").performScrollTo().performTextReplacement("۳۰")
-            compose.onNodeWithTag("fuelPrice:5000").performScrollTo().performClick()
+            compose.onNodeWithTag("fuelPrice:3000").performScrollTo().performClick()
             compose.onNodeWithTag("ledgerSave").assertIsDisplayed().performClick()
             awaitState("two saved ledger entries returned to home") {
                 ledgerVm.state.value.vehicle == null &&

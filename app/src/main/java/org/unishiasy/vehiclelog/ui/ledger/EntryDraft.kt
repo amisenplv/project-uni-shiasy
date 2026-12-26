@@ -38,7 +38,7 @@ internal enum class EntryCategory(val key: String, @field:StringRes val label: I
 
 internal enum class FuelPrice(val rialsPerLiter: Long?) {
     Quota(15_000),
-    Standard(50_000),
+    Standard(30_000),
     Higher(100_000),
     Custom(null),
 }
