@@ -852,7 +852,7 @@ fun EntrySelectorSheet(
             )
             SelectorOptionRow(
                 title = stringResource(R.string.ledger_register_insurance),
-                iconRes = R.drawable.ic_bell,
+                iconRes = R.drawable.ic_insurance,
                 detail = stringResource(R.string.ledger_policy_options),
                 enabled = !selecting,
                 onClick = { select(onSelectInsurance) },
@@ -1083,7 +1083,7 @@ internal fun categoryIconRes(categoryKey: String): Int = when (categoryKey) {
     "fuel" -> R.drawable.ic_fuel
     "oil_change" -> R.drawable.ic_drop
     "repair", "parts" -> R.drawable.ic_tool
-    "insurance" -> R.drawable.ic_bell
+    "insurance" -> R.drawable.ic_insurance
     else -> R.drawable.ic_file
 }
 

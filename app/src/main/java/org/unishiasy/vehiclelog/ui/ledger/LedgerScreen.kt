@@ -1320,7 +1320,7 @@ private fun EntryFormScreen(
 
     val screenIconRes = when (draft.category) {
         EntryCategory.Fuel -> R.drawable.ic_fuel
-        EntryCategory.Insurance -> R.drawable.ic_bell
+        EntryCategory.Insurance -> R.drawable.ic_insurance
         else -> R.drawable.ic_wallet
     }
 
