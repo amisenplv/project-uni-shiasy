@@ -1,43 +1,43 @@
 package org.unishiasy.vehiclelog.ui.tools
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,15 +45,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -63,12 +65,16 @@ import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.PersianDigits
 import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.domain.withLocaleDigits
-import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
+import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
+import org.unishiasy.vehiclelog.ui.components.TomanVisualTransformation
 import org.unishiasy.vehiclelog.ui.components.numericVisualTransformation
+import org.unishiasy.vehiclelog.ui.components.rememberFarmoonHaptics
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.theme.HeroCardShape
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
 import org.unishiasy.vehiclelog.ui.theme.SectionCardShape
+import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
 private val tripFuelRatePresets = listOf(1_500L, 3_000L, 10_000L)
 
@@ -98,13 +104,19 @@ data class TripCalculatorState(
     val distanceSource: ReachableDistanceSource = ReachableDistanceSource.BUDGET,
     val budgetToman: String = "",
     val fuelUsedLiters: String = "",
+    val isRoundTrip: Boolean = false,
 ) {
+    private val distanceMultiplier: Double
+        get() = if (isRoundTrip && (mode == TripCalculatorMode.TRIP_COST || mode == TripCalculatorMode.REQUIRED_FUEL)) 2.0 else 1.0
+
     /**
      * Computed total fuel required in Liters based on distance and consumption.
      * Null if distance or consumption is missing, non-positive, or unparseable.
      */
     val totalFuelLiters: Double?
         get() = calculateFuel(distanceKm, consumptionL100Km)
+            ?.times(distanceMultiplier)
+            ?.takeIf { it.isFinite() && it < MAX_DISPLAYABLE_VALUE }
 
     /**
      * Computed total estimated fuel cost in Toman.
@@ -112,6 +124,14 @@ data class TripCalculatorState(
      */
     val totalCostToman: Long?
         get() = calculateCost(totalFuelLiters, ratePerLiterToman)
+
+    val tripCostPerKmToman: Double?
+        get() {
+            val dist = parsePositiveInput(distanceKm) ?: return null
+            val cost = totalCostToman ?: return null
+            val effectiveDist = dist * distanceMultiplier
+            return (cost.toDouble() / effectiveDist).takeIf { it.isFinite() && it >= 0.0 && it < MAX_DISPLAYABLE_VALUE }
+        }
 
     val reachableDistanceKm: Double?
         get() = when (distanceSource) {
@@ -270,8 +290,9 @@ fun TripCalculatorScreen(
     }
     var budget by rememberSaveable { mutableStateOf("") }
     var fuelUsed by rememberSaveable { mutableStateOf("") }
+    var isRoundTrip by rememberSaveable { mutableStateOf(false) }
 
-    val state = remember(distance, rate, consumption, mode, distanceSource, budget, fuelUsed) {
+    val state = remember(distance, rate, consumption, mode, distanceSource, budget, fuelUsed, isRoundTrip) {
         TripCalculatorState(
             distanceKm = distance,
             ratePerLiterToman = rate,
@@ -280,6 +301,7 @@ fun TripCalculatorScreen(
             distanceSource = distanceSource,
             budgetToman = budget,
             fuelUsedLiters = fuelUsed,
+            isRoundTrip = isRoundTrip,
         )
     }
 
@@ -295,12 +317,14 @@ fun TripCalculatorScreen(
             consumption = ""
             budget = ""
             fuelUsed = ""
+            isRoundTrip = false
         },
         onBack = onBack,
         onModeChange = { mode = it },
         onDistanceSourceChange = { distanceSource = it },
         onBudgetChange = { budget = it },
         onFuelUsedChange = { fuelUsed = it },
+        onRoundTripChange = { isRoundTrip = it },
     )
 }
 
@@ -323,10 +347,19 @@ fun TripCalculatorScreen(
     onDistanceSourceChange: (ReachableDistanceSource) -> Unit = {},
     onBudgetChange: (String) -> Unit = {},
     onFuelUsedChange: (String) -> Unit = {},
+    onRoundTripChange: (Boolean) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val language = LocalAppLanguage.current
+    val haptics = rememberFarmoonHaptics()
     val numericTransformation = remember(language) { numericVisualTransformation(language) }
+    val tomanTransformation = remember(language) { TomanVisualTransformation(language) }
+    val hasAnyInput = state.distanceKm.isNotBlank() ||
+        state.ratePerLiterToman.isNotBlank() ||
+        state.consumptionL100Km.isNotBlank() ||
+        state.budgetToman.isNotBlank() ||
+        state.fuelUsedLiters.isNotBlank() ||
+        state.isRoundTrip
 
     Scaffold(
         modifier = modifier
@@ -340,7 +373,32 @@ fun TripCalculatorScreen(
                 backModifier = Modifier
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("tripBackButton"),
-            )
+            ) {
+                TextButton(
+                    onClick = {
+                        haptics.tick()
+                        if (onReset != null) {
+                            onReset()
+                        } else {
+                            onDistanceChange("")
+                            onRateChange("")
+                            onConsumptionChange("")
+                            onBudgetChange("")
+                            onFuelUsedChange("")
+                            onRoundTripChange(false)
+                        }
+                    },
+                    modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("tripResetButton"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.trip_reset_short),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (hasAnyInput) colors.primary else colors.onSurfaceVariant,
+                    )
+                }
+            }
         },
         containerColor = colors.background,
     ) { innerPadding ->
@@ -351,122 +409,123 @@ fun TripCalculatorScreen(
                 .consumeWindowInsets(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // 2x2 Equal-Width Icon Mode Selector
+            TripModeGridSelector(
+                selectedMode = state.mode,
+                onSelectMode = { mode ->
+                    haptics.tick()
+                    onModeChange(mode)
+                },
+            )
 
-            // Calculation Mode Selector
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.trip_mode_section_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val modes = listOf(
-                        TripCalculatorMode.TRIP_COST to R.string.trip_mode_trip_cost,
-                        TripCalculatorMode.REACHABLE_DISTANCE to R.string.trip_mode_reachable_distance,
-                        TripCalculatorMode.FUEL_CONSUMPTION to R.string.trip_mode_fuel_consumption,
-                        TripCalculatorMode.REQUIRED_FUEL to R.string.trip_mode_required_fuel,
-                    )
-                    for ((itemMode, labelRes) in modes) {
-                        LedgerFilterChip(
-                            selected = state.mode == itemMode,
-                            onClick = { onModeChange(itemMode) },
-                            label = { Text(stringResource(labelRes)) },
-                            modifier = Modifier
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .testTag("tripMode:${itemMode.name}"),
-                        )
-                    }
-                }
-            }
-
-            // Results Summary Card (single focal point)
+            // Hero Results Summary Card (primary focal point)
             TripResultCard(state = state)
 
             // Input Fields Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = colors.surface,
-                ),
+                shape = SectionCardShape,
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
                 border = BorderStroke(1.dp, colors.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (state.mode == TripCalculatorMode.REACHABLE_DISTANCE) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.trip_distance_source_label),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onSurfaceVariant,
-                            )
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                LedgerFilterChip(
-                                    selected = state.distanceSource == ReachableDistanceSource.BUDGET,
-                                    onClick = { onDistanceSourceChange(ReachableDistanceSource.BUDGET) },
-                                    label = { Text(stringResource(R.string.trip_distance_source_budget)) },
-                                    modifier = Modifier
-                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("tripDistanceSource:BUDGET"),
-                                )
-                                LedgerFilterChip(
-                                    selected = state.distanceSource == ReachableDistanceSource.LITERS,
-                                    onClick = { onDistanceSourceChange(ReachableDistanceSource.LITERS) },
-                                    label = { Text(stringResource(R.string.trip_distance_source_liters)) },
-                                    modifier = Modifier
-                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("tripDistanceSource:LITERS"),
-                                )
-                            }
-                        }
+                    // Round-trip Capsule Toggle (One-way | Round-trip x2) for Trip Cost & Required Fuel
+                    if (state.mode == TripCalculatorMode.TRIP_COST || state.mode == TripCalculatorMode.REQUIRED_FUEL) {
+                        TripCapsuleToggle(
+                            firstLabel = stringResource(R.string.trip_one_way),
+                            secondLabel = stringResource(R.string.trip_round_trip),
+                            secondSelected = state.isRoundTrip,
+                            onSelectFirst = {
+                                haptics.tick()
+                                onRoundTripChange(false)
+                            },
+                            onSelectSecond = {
+                                haptics.tick()
+                                onRoundTripChange(true)
+                            },
+                            firstTag = "tripOneWayOption",
+                            secondTag = "tripRoundTripOption",
+                            containerTag = "tripRoundTripToggle",
+                        )
                     }
 
-                    if (state.mode != TripCalculatorMode.REACHABLE_DISTANCE) {
-                        OutlinedTextField(
-                            value = state.distanceKm,
-                            onValueChange = onDistanceChange,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .testTag("tripDistanceInput"),
-                            label = { Text(stringResource(R.string.trip_distance_label)) },
-                            placeholder = { Text(stringResource(R.string.trip_distance_hint)) },
-                            trailingIcon = {
-                                Text(
-                                    text = stringResource(R.string.trip_unit_km),
-                                    color = colors.onSurfaceVariant,
-                                    modifier = Modifier.padding(end = 12.dp),
-                                )
+                    // Reachable Distance Source Capsule Toggle (Budget | Liters)
+                    if (state.mode == TripCalculatorMode.REACHABLE_DISTANCE) {
+                        TripCapsuleToggle(
+                            firstLabel = stringResource(R.string.trip_distance_source_budget),
+                            secondLabel = stringResource(R.string.trip_distance_source_liters),
+                            secondSelected = state.distanceSource == ReachableDistanceSource.LITERS,
+                            onSelectFirst = {
+                                haptics.tick()
+                                onDistanceSourceChange(ReachableDistanceSource.BUDGET)
                             },
-                            isError = state.isDistanceInvalid,
-                            supportingText = if (state.isDistanceInvalid) {
-                                { Text(stringResource(R.string.trip_distance_invalid)) }
-                            } else null,
-                            singleLine = true,
-                            visualTransformation = numericTransformation,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            colors = outlinedFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            onSelectSecond = {
+                                haptics.tick()
+                                onDistanceSourceChange(ReachableDistanceSource.LITERS)
+                            },
+                            firstTag = "tripDistanceSource:BUDGET",
+                            secondTag = "tripDistanceSource:LITERS",
+                            containerTag = "tripDistanceSourceToggle",
                         )
+                    }
+
+                    // Responsive Side-by-Side for Distance + Consumption when both are visible
+                    val showDistance = state.mode != TripCalculatorMode.REACHABLE_DISTANCE
+                    val showConsumption = state.mode != TripCalculatorMode.FUEL_CONSUMPTION
+                    if (showDistance && showConsumption) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val sideBySide = maxWidth >= 340.dp && LocalDensity.current.fontScale < 1.35f
+                            if (sideBySide) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    TripDistanceField(
+                                        state = state,
+                                        onDistanceChange = onDistanceChange,
+                                        numericTransformation = numericTransformation,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TripConsumptionField(
+                                        state = state,
+                                        onConsumptionChange = onConsumptionChange,
+                                        numericTransformation = numericTransformation,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    TripDistanceField(
+                                        state = state,
+                                        onDistanceChange = onDistanceChange,
+                                        numericTransformation = numericTransformation,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    TripConsumptionField(
+                                        state = state,
+                                        onConsumptionChange = onConsumptionChange,
+                                        numericTransformation = numericTransformation,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        if (showDistance) {
+                            TripDistanceField(
+                                state = state,
+                                onDistanceChange = onDistanceChange,
+                                numericTransformation = numericTransformation,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
                     if (state.mode == TripCalculatorMode.REACHABLE_DISTANCE &&
@@ -493,10 +552,10 @@ fun TripCalculatorScreen(
                                 { Text(stringResource(R.string.trip_budget_invalid)) }
                             } else null,
                             singleLine = true,
-                            visualTransformation = numericTransformation,
+                            visualTransformation = tomanTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = outlinedFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = VehicleLogShapes.medium,
                         )
                     }
 
@@ -528,36 +587,16 @@ fun TripCalculatorScreen(
                             visualTransformation = numericTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             colors = outlinedFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = VehicleLogShapes.medium,
                         )
                     }
 
-                    if (state.mode != TripCalculatorMode.FUEL_CONSUMPTION) {
-                        OutlinedTextField(
-                            value = state.consumptionL100Km,
-                            onValueChange = onConsumptionChange,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .testTag("tripConsumptionInput"),
-                            label = { Text(stringResource(R.string.trip_consumption_label)) },
-                            placeholder = { Text(stringResource(R.string.trip_consumption_hint)) },
-                            trailingIcon = {
-                                Text(
-                                    text = stringResource(R.string.trip_unit_l_per_100km_short),
-                                    color = colors.onSurfaceVariant,
-                                    modifier = Modifier.padding(end = 12.dp),
-                                )
-                            },
-                            isError = state.isConsumptionInvalid,
-                            supportingText = if (state.isConsumptionInvalid) {
-                                { Text(stringResource(R.string.trip_consumption_invalid)) }
-                            } else null,
-                            singleLine = true,
-                            visualTransformation = numericTransformation,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            colors = outlinedFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                    if (!showDistance && showConsumption) {
+                        TripConsumptionField(
+                            state = state,
+                            onConsumptionChange = onConsumptionChange,
+                            numericTransformation = numericTransformation,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
 
@@ -587,10 +626,10 @@ fun TripCalculatorScreen(
                                 { Text(stringResource(R.string.trip_rate_invalid)) }
                             } else null,
                             singleLine = true,
-                            visualTransformation = numericTransformation,
+                            visualTransformation = tomanTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = outlinedFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = VehicleLogShapes.medium,
                         )
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -600,57 +639,280 @@ fun TripCalculatorScreen(
                                 color = colors.onSurfaceVariant,
                             )
                             val currentRate = TripCalculatorState.parseInput(state.ratePerLiterToman)
-                            FlowRow(
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 for (rate in tripFuelRatePresets) {
-                                    LedgerFilterChip(
-                                        selected = currentRate == rate.toDouble(),
-                                        onClick = { onRateChange(rate.toString()) },
-                                        label = { Text(rate.toLocaleGroupedDigits(language)) },
+                                    val isSelected = currentRate == rate.toDouble()
+                                    Surface(
+                                        onClick = {
+                                            haptics.tick()
+                                            onRateChange(rate.toString())
+                                        },
+                                        selected = isSelected,
+                                        shape = VehicleLogShapes.medium,
+                                        color = if (isSelected) colors.primaryContainer else colors.surfaceContainerLow,
+                                        border = BorderStroke(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) colors.primary else colors.outlineVariant,
+                                        ),
                                         modifier = Modifier
-                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
                                             .testTag("ratePreset:$rate"),
-                                    )
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = rate.toLocaleGroupedDigits(language),
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                ),
+                                                color = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            // Reset Button
-            OutlinedButton(
-                onClick = {
-                    if (onReset != null) {
-                        onReset()
-                    } else {
-                        onDistanceChange("")
-                        onRateChange("")
-                        onConsumptionChange("")
-                        onBudgetChange("")
-                        onFuelUsedChange("")
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("tripResetButton"),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, colors.outlineVariant),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = colors.onSurfaceVariant,
-                ),
+@Composable
+private fun TripModeGridSelector(
+    selectedMode: TripCalculatorMode,
+    onSelectMode: (TripCalculatorMode) -> Unit,
+) {
+    val modes = listOf(
+        Triple(TripCalculatorMode.TRIP_COST, R.string.trip_mode_trip_cost, R.drawable.ic_wallet),
+        Triple(TripCalculatorMode.REACHABLE_DISTANCE, R.string.trip_mode_reachable_distance, R.drawable.ic_car),
+        Triple(TripCalculatorMode.FUEL_CONSUMPTION, R.string.trip_mode_fuel_consumption, R.drawable.ic_chart),
+        Triple(TripCalculatorMode.REQUIRED_FUEL, R.string.trip_mode_required_fuel, R.drawable.ic_fuel),
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        modes.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.trip_reset),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                rowItems.forEach { (itemMode, labelRes, iconRes) ->
+                    val isSelected = selectedMode == itemMode
+                    val bgColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                        label = "tripModeBg",
+                    )
+                    val fgColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                        label = "tripModeFg",
+                    )
+                    Surface(
+                        selected = isSelected,
+                        onClick = { onSelectMode(itemMode) },
+                        shape = VehicleLogShapes.medium,
+                        color = bgColor,
+                        contentColor = fgColor,
+                        border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .semantics { role = Role.Tab }
+                            .testTag("tripMode:${itemMode.name}"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painter = painterResource(iconRes),
+                                contentDescription = null,
+                                tint = fgColor,
+                                modifier = Modifier.size(17.dp),
+                            )
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = fgColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TripCapsuleToggle(
+    firstLabel: String,
+    secondLabel: String,
+    secondSelected: Boolean,
+    onSelectFirst: () -> Unit,
+    onSelectSecond: () -> Unit,
+    firstTag: String,
+    secondTag: String,
+    containerTag: String,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(containerTag),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                Triple(firstLabel, !secondSelected, onSelectFirst to firstTag),
+                Triple(secondLabel, secondSelected, onSelectSecond to secondTag),
+            ).forEach { (label, isSelected, actionAndTag) ->
+                val bg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                    label = "tripCapsuleBg",
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                    label = "tripCapsuleFg",
+                )
+                Surface(
+                    selected = isSelected,
+                    onClick = actionAndTag.first,
+                    shape = RoundedCornerShape(24.dp),
+                    color = bg,
+                    contentColor = fg,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .semantics { role = Role.Tab }
+                        .testTag(actionAndTag.second),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripDistanceField(
+    state: TripCalculatorState,
+    onDistanceChange: (String) -> Unit,
+    numericTransformation: androidx.compose.ui.text.input.VisualTransformation,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedTextField(
+        value = state.distanceKm,
+        onValueChange = onDistanceChange,
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .testTag("tripDistanceInput"),
+        label = { Text(stringResource(R.string.trip_distance_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        placeholder = { Text(stringResource(R.string.trip_distance_hint)) },
+        trailingIcon = {
+            Text(
+                text = stringResource(R.string.trip_unit_km),
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(end = 10.dp),
+            )
+        },
+        isError = state.isDistanceInvalid,
+        supportingText = if (state.isDistanceInvalid) {
+            { Text(stringResource(R.string.trip_distance_invalid)) }
+        } else null,
+        singleLine = true,
+        visualTransformation = numericTransformation,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        colors = outlinedFieldColors(),
+        shape = VehicleLogShapes.medium,
+    )
+}
+
+@Composable
+private fun TripConsumptionField(
+    state: TripCalculatorState,
+    onConsumptionChange: (String) -> Unit,
+    numericTransformation: androidx.compose.ui.text.input.VisualTransformation,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedTextField(
+        value = state.consumptionL100Km,
+        onValueChange = onConsumptionChange,
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .testTag("tripConsumptionInput"),
+        label = { Text(stringResource(R.string.trip_consumption_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        placeholder = { Text(stringResource(R.string.trip_consumption_hint)) },
+        trailingIcon = {
+            Text(
+                text = stringResource(R.string.trip_unit_l_per_100km_short),
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(end = 10.dp),
+            )
+        },
+        isError = state.isConsumptionInvalid,
+        supportingText = if (state.isConsumptionInvalid) {
+            { Text(stringResource(R.string.trip_consumption_invalid)) }
+        } else null,
+        singleLine = true,
+        visualTransformation = numericTransformation,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        colors = outlinedFieldColors(),
+        shape = VehicleLogShapes.medium,
+    )
 }
 
 @Composable
@@ -659,48 +921,69 @@ private fun TripResultCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val contentColor = colors.onPrimaryContainer
 
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = SectionCardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = colors.surface,
-        ),
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+        shape = HeroCardShape,
+        color = colors.primaryContainer,
+        contentColor = contentColor,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (state.mode) {
-                TripCalculatorMode.TRIP_COST -> TripCostResults(state)
-                TripCalculatorMode.REACHABLE_DISTANCE -> ReachableDistanceResults(state)
-                TripCalculatorMode.FUEL_CONSUMPTION -> FuelConsumptionResults(state)
-                TripCalculatorMode.REQUIRED_FUEL -> RequiredFuelResults(state)
+                TripCalculatorMode.TRIP_COST -> TripCostResults(state, contentColor)
+                TripCalculatorMode.REACHABLE_DISTANCE -> ReachableDistanceResults(state, contentColor)
+                TripCalculatorMode.FUEL_CONSUMPTION -> FuelConsumptionResults(state, contentColor)
+                TripCalculatorMode.REQUIRED_FUEL -> RequiredFuelResults(state, contentColor)
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TripCostResults(state: TripCalculatorState) {
+private fun TripCostResults(state: TripCalculatorState, contentColor: Color) {
     val colors = MaterialTheme.colorScheme
     val totalFuelLiters = state.totalFuelLiters
     val totalCostToman = state.totalCostToman
+    val tripCostPerKm = state.tripCostPerKmToman
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.trip_total_cost_label),
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.trip_total_cost_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor.copy(alpha = 0.8f),
+            )
+            if (state.isRoundTrip) {
+                Surface(
+                    shape = CircleShape,
+                    color = contentColor.copy(alpha = 0.14f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.trip_round_trip_badge),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = contentColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
 
         val (costText, costColor, costStyle) = when {
             totalCostToman != null -> Triple(
                 "${totalCostToman.toLocaleGroupedDigits(LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_toman)}",
-                colors.onSurface,
-                MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                contentColor,
+                MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
             )
             state.isRateInvalid -> Triple(
                 stringResource(R.string.trip_rate_invalid),
@@ -709,12 +992,12 @@ private fun TripCostResults(state: TripCalculatorState) {
             )
             totalFuelLiters != null && state.ratePerLiterToman.isBlank() -> Triple(
                 stringResource(R.string.trip_cost_rate_required),
-                colors.onSurfaceVariant,
+                contentColor.copy(alpha = 0.78f),
                 MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
             )
             else -> Triple(
                 stringResource(R.string.trip_cost_prompt),
-                colors.onSurfaceVariant,
+                contentColor.copy(alpha = 0.75f),
                 MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
             )
         }
@@ -727,16 +1010,46 @@ private fun TripCostResults(state: TripCalculatorState) {
         )
     }
 
-    HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
-
-    RequiredFuelRow(
-        state = state,
-        totalFuelLiters = totalFuelLiters,
-    )
+    Surface(
+        shape = VehicleLogShapes.medium,
+        color = contentColor.copy(alpha = 0.08f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            RequiredFuelRow(
+                state = state,
+                totalFuelLiters = totalFuelLiters,
+                contentColor = contentColor,
+            )
+            if (tripCostPerKm != null) {
+                HorizontalDivider(color = contentColor.copy(alpha = 0.14f))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.trip_cost_per_km_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = contentColor.copy(alpha = 0.8f),
+                    )
+                    Text(
+                        text = "${formatGroupedDecimal(tripCostPerKm, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_toman_per_km)}",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = contentColor,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun ReachableDistanceResults(state: TripCalculatorState) {
+private fun ReachableDistanceResults(state: TripCalculatorState, contentColor: Color) {
     val colors = MaterialTheme.colorScheme
     val distanceKm = state.reachableDistanceKm
     val isBudgetSource = state.distanceSource == ReachableDistanceSource.BUDGET
@@ -745,15 +1058,15 @@ private fun ReachableDistanceResults(state: TripCalculatorState) {
         Text(
             text = stringResource(R.string.trip_reachable_distance_label),
             style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
+            color = contentColor.copy(alpha = 0.8f),
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
 
         val (distanceText, distanceColor, distanceStyle) = when {
             distanceKm != null -> Triple(
                 "${formatGroupedDecimal(distanceKm, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_km)}",
-                colors.onSurface,
-                MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                contentColor,
+                MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
             )
             isBudgetSource && state.isBudgetInvalid -> Triple(
                 stringResource(R.string.trip_budget_invalid),
@@ -783,7 +1096,7 @@ private fun ReachableDistanceResults(state: TripCalculatorState) {
                         R.string.trip_reachable_liters_prompt
                     }
                 ),
-                colors.onSurfaceVariant,
+                contentColor.copy(alpha = 0.75f),
                 MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
             )
         }
@@ -798,19 +1111,25 @@ private fun ReachableDistanceResults(state: TripCalculatorState) {
 
     val affordableLiters = state.affordableFuelLitersFromBudget
     if (isBudgetSource && affordableLiters != null) {
-        HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
-        val language = LocalAppLanguage.current
-        Text(
-            text = stringResource(R.string.trip_reachable_liters_summary, formatGroupedDecimal(affordableLiters, language)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-        )
+        Surface(
+            shape = VehicleLogShapes.medium,
+            color = contentColor.copy(alpha = 0.08f),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            val language = LocalAppLanguage.current
+            Text(
+                text = stringResource(R.string.trip_reachable_liters_summary, formatGroupedDecimal(affordableLiters, language)),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = contentColor,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FuelConsumptionResults(state: TripCalculatorState) {
+private fun FuelConsumptionResults(state: TripCalculatorState, contentColor: Color) {
     val colors = MaterialTheme.colorScheme
     val calculatedConsumption = state.calculatedConsumptionL100Km
     val costPerKm = state.costPerKmToman
@@ -819,15 +1138,15 @@ private fun FuelConsumptionResults(state: TripCalculatorState) {
         Text(
             text = stringResource(R.string.trip_calculated_consumption_label),
             style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
+            color = contentColor.copy(alpha = 0.8f),
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
 
         val (consText, consColor, consStyle) = when {
             calculatedConsumption != null -> Triple(
                 "${formatGroupedDecimal(calculatedConsumption, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_l_per_100km)}",
-                colors.onSurface,
-                MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                contentColor,
+                MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
             )
             state.isDistanceInvalid -> Triple(
                 stringResource(R.string.trip_distance_invalid),
@@ -841,7 +1160,7 @@ private fun FuelConsumptionResults(state: TripCalculatorState) {
             )
             else -> Triple(
                 stringResource(R.string.trip_consumption_prompt),
-                colors.onSurfaceVariant,
+                contentColor.copy(alpha = 0.75f),
                 MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
             )
         }
@@ -854,65 +1173,90 @@ private fun FuelConsumptionResults(state: TripCalculatorState) {
         )
     }
 
-    HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
-
-    FlowRow(
+    Surface(
+        shape = VehicleLogShapes.medium,
+        color = contentColor.copy(alpha = 0.08f),
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.trip_cost_per_km_label),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(end = 8.dp),
-        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.trip_cost_per_km_label),
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = 0.8f),
+                modifier = Modifier.padding(end = 8.dp),
+            )
 
-        val (costPerKmText, costPerKmColor, costPerKmStyle) = when {
-            costPerKm != null -> Triple(
-                "${formatGroupedDecimal(costPerKm, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_toman_per_km)}",
-                colors.onSurface,
-                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            )
-            state.isRateInvalid -> Triple(
-                stringResource(R.string.trip_rate_invalid),
-                colors.error,
-                MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            )
-            else -> Triple(
-                stringResource(R.string.trip_cost_per_km_prompt),
-                colors.onSurfaceVariant,
-                MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            val (costPerKmText, costPerKmColor, costPerKmStyle) = when {
+                costPerKm != null -> Triple(
+                    "${formatGroupedDecimal(costPerKm, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_toman_per_km)}",
+                    contentColor,
+                    MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                )
+                state.isRateInvalid -> Triple(
+                    stringResource(R.string.trip_rate_invalid),
+                    colors.error,
+                    MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                )
+                else -> Triple(
+                    stringResource(R.string.trip_cost_per_km_prompt),
+                    contentColor.copy(alpha = 0.75f),
+                    MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                )
+            }
+
+            Text(
+                text = costPerKmText,
+                style = costPerKmStyle,
+                color = costPerKmColor,
+                modifier = Modifier.testTag("tripCostPerKm"),
             )
         }
-
-        Text(
-            text = costPerKmText,
-            style = costPerKmStyle,
-            color = costPerKmColor,
-            modifier = Modifier.testTag("tripCostPerKm"),
-        )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RequiredFuelResults(state: TripCalculatorState) {
-    val colors = MaterialTheme.colorScheme
+private fun RequiredFuelResults(state: TripCalculatorState, contentColor: Color) {
     val totalFuelLiters = state.totalFuelLiters
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.trip_total_fuel_label),
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.trip_total_fuel_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor.copy(alpha = 0.8f),
+            )
+            if (state.isRoundTrip) {
+                Surface(
+                    shape = CircleShape,
+                    color = contentColor.copy(alpha = 0.14f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.trip_round_trip_badge),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = contentColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
 
         val (fuelText, fuelColor, fuelStyle) = fuelDisplayTriple(
             state = state,
             totalFuelLiters = totalFuelLiters,
             primary = true,
+            contentColor = contentColor,
         )
 
         Text(
@@ -929,8 +1273,8 @@ private fun RequiredFuelResults(state: TripCalculatorState) {
 private fun RequiredFuelRow(
     state: TripCalculatorState,
     totalFuelLiters: Double?,
+    contentColor: Color,
 ) {
-    val colors = MaterialTheme.colorScheme
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -939,8 +1283,8 @@ private fun RequiredFuelRow(
     ) {
         Text(
             text = stringResource(R.string.trip_total_fuel_label),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            color = contentColor.copy(alpha = 0.8f),
             modifier = Modifier.padding(end = 8.dp),
         )
 
@@ -948,6 +1292,7 @@ private fun RequiredFuelRow(
             state = state,
             totalFuelLiters = totalFuelLiters,
             primary = false,
+            contentColor = contentColor,
         )
 
         Text(
@@ -964,16 +1309,17 @@ private fun fuelDisplayTriple(
     state: TripCalculatorState,
     totalFuelLiters: Double?,
     primary: Boolean,
-): Triple<String, androidx.compose.ui.graphics.Color, androidx.compose.ui.text.TextStyle> {
+    contentColor: Color,
+): Triple<String, Color, androidx.compose.ui.text.TextStyle> {
     val colors = MaterialTheme.colorScheme
     return when {
         totalFuelLiters != null -> Triple(
             "${formatGroupedDecimal(totalFuelLiters, LocalAppLanguage.current)} ${stringResource(R.string.trip_unit_liter)}",
-            colors.onSurface,
+            contentColor,
             if (primary) {
-                MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold)
             } else {
-                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
             },
         )
         state.isDistanceInvalid -> Triple(
@@ -988,8 +1334,8 @@ private fun fuelDisplayTriple(
         )
         else -> Triple(
             stringResource(R.string.trip_fuel_prompt),
-            colors.onSurfaceVariant,
-            MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            contentColor.copy(alpha = 0.75f),
+            MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
         )
     }
 }

@@ -1,6 +1,7 @@
 package org.unishiasy.vehiclelog.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -41,13 +42,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +61,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +92,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -130,6 +136,7 @@ import org.unishiasy.vehiclelog.ui.components.SkeletonCard
 import org.unishiasy.vehiclelog.ui.components.categoryBadgeColors
 import org.unishiasy.vehiclelog.ui.components.categoryIconRes
 import org.unishiasy.vehiclelog.ui.theme.HeroCardShape
+import org.unishiasy.vehiclelog.ui.theme.SheetShape
 import org.unishiasy.vehiclelog.ui.theme.SectionCardShape
 import org.unishiasy.vehiclelog.ui.components.LedgerFabContentClearance
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
@@ -141,6 +148,7 @@ import org.unishiasy.vehiclelog.ui.components.TrendsSparkline
 import org.unishiasy.vehiclelog.ui.components.VehicleSwitcherSheet
 import org.unishiasy.vehiclelog.ui.components.TomanVisualTransformation
 import org.unishiasy.vehiclelog.ui.ledger.formatEntryDate
+import org.unishiasy.vehiclelog.ui.ledger.formatEntryDisplayTitle
 import org.unishiasy.vehiclelog.ui.ledger.OdometerSheet
 import org.unishiasy.vehiclelog.ui.vehicle.rememberVehiclePhoto
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
@@ -1311,6 +1319,13 @@ private fun HomeCostComparisonFooter(
     isCurrentMonth: Boolean,
     contentColor: Color,
 ) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 200, easing = FarmoonEaseOut),
+        label = "homeComparisonChevronRotation",
+    )
+    val stateDesc = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1319,94 +1334,125 @@ private fun HomeCostComparisonFooter(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         HorizontalDivider(color = contentColor.copy(alpha = 0.16f))
-        Text(
-            text = stringResource(R.string.home_cost_comparison_title),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = contentColor,
-            modifier = Modifier.semantics { heading() },
-        )
-
-        when (historyState) {
-            HomeSectionState.Loading -> {
-                val loadingDesc = stringResource(R.string.ledger_loading_recent)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics {
-                            contentDescription = loadingDesc
-                            liveRegion = LiveRegionMode.Polite
-                        },
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    SkeletonBlock(modifier = Modifier.fillMaxWidth(0.75f), height = 12.dp)
-                    SkeletonBlock(modifier = Modifier.fillMaxWidth(0.6f), height = 12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(VehicleLogShapes.small)
+                .semantics(mergeDescendants = true) {
+                    stateDescription = stateDesc
                 }
-            }
-            is HomeSectionState.Unavailable -> Text(
-                stringResource(R.string.ledger_storage_failure),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                .clickable(
+                    role = Role.Button,
+                    onClick = { expanded = !expanded },
+                )
+                .testTag("homeCostComparisonToggle"),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.home_cost_comparison_title),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = contentColor,
+                modifier = Modifier.semantics { heading() },
             )
-            is HomeSectionState.Loaded -> {
-                val currentMonth = comparison?.currentMonth
-                val previousMonth = comparison?.previousMonth
-                if (displayedMonth == null || currentMonth == null || previousMonth == null) {
-                    Text(
-                        stringResource(R.string.dashboard_current_unsupported),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = contentColor.copy(alpha = 0.8f),
-                    )
-                } else {
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val multiMillionThresholdRials = BigInteger.valueOf(100_000_000L) // 10,000,000 Toman
-                        val hasLargeAmount = currentMonth.totalRials >= multiMillionThresholdRials ||
-                            previousMonth.totalRials >= multiMillionThresholdRials
-                        val stackVertically = maxWidth < 340.dp || LocalDensity.current.fontScale >= 1.35f || hasLargeAmount
-                        val currentColLabel = if (isCurrentMonth) stringResource(R.string.home_cost_this_month) else ""
-                        if (stackVertically) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                MonthCostComparisonColumn(
-                                    label = currentColLabel,
-                                    breakdown = currentMonth,
-                                    contentColor = contentColor,
-                                    modifier = Modifier.fillMaxWidth().testTag("homeComparisonCurrentCol"),
-                                )
-                                HorizontalDivider(color = contentColor.copy(alpha = 0.16f))
-                                MonthCostComparisonColumn(
-                                    label = stringResource(R.string.home_cost_previous_month),
-                                    breakdown = previousMonth,
-                                    contentColor = contentColor,
-                                    modifier = Modifier.fillMaxWidth().testTag("homeComparisonPreviousCol"),
-                                )
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                MonthCostComparisonColumn(
-                                    label = currentColLabel,
-                                    breakdown = currentMonth,
-                                    contentColor = contentColor,
-                                    modifier = Modifier.weight(1f).testTag("homeComparisonCurrentCol"),
-                                )
-                                Box(
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more),
+                contentDescription = null,
+                tint = contentColor.copy(alpha = 0.85f),
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(chevronRotation),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(200, easing = FarmoonEaseOut)) + fadeIn(tween(180, easing = FarmoonEaseOut)),
+            exit = shrinkVertically(tween(180, easing = FarmoonEaseOut)) + fadeOut(tween(140)),
+        ) {
+            when (historyState) {
+                HomeSectionState.Loading -> {
+                    val loadingDesc = stringResource(R.string.ledger_loading_recent)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                contentDescription = loadingDesc
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        SkeletonBlock(modifier = Modifier.fillMaxWidth(0.75f), height = 12.dp)
+                        SkeletonBlock(modifier = Modifier.fillMaxWidth(0.6f), height = 12.dp)
+                    }
+                }
+                is HomeSectionState.Unavailable -> Text(
+                    stringResource(R.string.ledger_storage_failure),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                is HomeSectionState.Loaded -> {
+                    val currentMonth = comparison?.currentMonth
+                    val previousMonth = comparison?.previousMonth
+                    if (displayedMonth == null || currentMonth == null || previousMonth == null) {
+                        Text(
+                            stringResource(R.string.dashboard_current_unsupported),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = contentColor.copy(alpha = 0.8f),
+                        )
+                    } else {
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val multiMillionThresholdRials = BigInteger.valueOf(100_000_000L) // 10,000,000 Toman
+                            val hasLargeAmount = currentMonth.totalRials >= multiMillionThresholdRials ||
+                                previousMonth.totalRials >= multiMillionThresholdRials
+                            val stackVertically = maxWidth < 340.dp || LocalDensity.current.fontScale >= 1.35f || hasLargeAmount
+                            val currentColLabel = if (isCurrentMonth) stringResource(R.string.home_cost_this_month) else ""
+                            if (stackVertically) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    MonthCostComparisonColumn(
+                                        label = currentColLabel,
+                                        breakdown = currentMonth,
+                                        contentColor = contentColor,
+                                        modifier = Modifier.fillMaxWidth().testTag("homeComparisonCurrentCol"),
+                                    )
+                                    HorizontalDivider(color = contentColor.copy(alpha = 0.16f))
+                                    MonthCostComparisonColumn(
+                                        label = stringResource(R.string.home_cost_previous_month),
+                                        breakdown = previousMonth,
+                                        contentColor = contentColor,
+                                        modifier = Modifier.fillMaxWidth().testTag("homeComparisonPreviousCol"),
+                                    )
+                                }
+                            } else {
+                                Row(
                                     modifier = Modifier
-                                        .width(1.dp)
-                                        .fillMaxHeight()
-                                        .background(contentColor.copy(alpha = 0.16f)),
-                                )
-                                MonthCostComparisonColumn(
-                                    label = stringResource(R.string.home_cost_previous_month),
-                                    breakdown = previousMonth,
-                                    contentColor = contentColor,
-                                    modifier = Modifier.weight(1f).testTag("homeComparisonPreviousCol"),
-                                )
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    MonthCostComparisonColumn(
+                                        label = currentColLabel,
+                                        breakdown = currentMonth,
+                                        contentColor = contentColor,
+                                        modifier = Modifier.weight(1f).testTag("homeComparisonCurrentCol"),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .width(1.dp)
+                                            .fillMaxHeight()
+                                            .background(contentColor.copy(alpha = 0.16f)),
+                                    )
+                                    MonthCostComparisonColumn(
+                                        label = stringResource(R.string.home_cost_previous_month),
+                                        breakdown = previousMonth,
+                                        contentColor = contentColor,
+                                        modifier = Modifier.weight(1f).testTag("homeComparisonPreviousCol"),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1751,7 +1797,7 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        stringResource(categoryLabelRes),
+                        formatEntryDisplayTitle(entry.category, entry.notes, stringResource(categoryLabelRes)),
                         modifier = Modifier.padding(end = 12.dp),
                         style = MaterialTheme.typography.titleSmall,
                     )
@@ -2033,13 +2079,57 @@ private fun HomeMonthlyCostCard(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (!isLoading && !isError && displayedMonth != null && budgetRials != null && budgetRials > 0L) {
-                HomeMonthlyBudgetProgress(
-                    spentRials = currentMonthTotalRials,
-                    budgetRials = budgetRials,
-                    contentColor = contentColor,
-                    onClick = onEditBudget,
-                )
+            if (!isLoading && !isError && displayedMonth != null) {
+                if (budgetRials != null && budgetRials > 0L) {
+                    HomeMonthlyBudgetProgress(
+                        spentRials = currentMonthTotalRials,
+                        budgetRials = budgetRials,
+                        contentColor = contentColor,
+                        onClick = onEditBudget,
+                    )
+                } else {
+                    Surface(
+                        onClick = onEditBudget,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp)
+                            .heightIn(min = 48.dp)
+                            .testTag("homeBudgetEditAction"),
+                        shape = VehicleLogShapes.medium,
+                        color = contentColor.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.14f)),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_plus),
+                                contentDescription = null,
+                                tint = contentColor,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.home_budget_invite_title),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = contentColor,
+                                )
+                                Text(
+                                    text = stringResource(R.string.home_budget_invite_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = contentColor.copy(alpha = 0.78f),
+                                )
+                            }
+                        }
+                    }
+                }
             }
             HomeCostComparisonFooter(
                 historyState = historyState,
@@ -2064,14 +2154,6 @@ private fun HomeMonthlyCostCard(
                         modifier = Modifier.size(16.dp),
                         tint = contentColor,
                     )
-                }
-                if (!isError) {
-                    TextButton(
-                        onClick = onEditBudget,
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("homeBudgetEditAction"),
-                    ) {
-                        Text(stringResource(R.string.home_budget_set), color = contentColor)
-                    }
                 }
                 if (isError) {
                     TextButton(
@@ -2109,21 +2191,22 @@ private fun HomeMonthlyBudgetProgress(
         .coerceAtMost(BigInteger.valueOf(999L))
         .toInt()
     val pctSymbol = if (language == AppLanguage.PERSIAN) "٪" else "%"
-    val percentText = "\u2066${AppFormatters.formatDigits(percentUsed, language)}$pctSymbol\u2069"
-    val capText = stringResource(R.string.dashboard_toman, "\u2066${Money.formatTomanTotal(capRials, language)}\u2069")
+    val percentText = "${AppFormatters.formatDigits(percentUsed, language)}$pctSymbol"
+    val capText = stringResource(R.string.dashboard_toman, Money.formatTomanTotal(capRials, language))
     val statusText = if (exceeded) {
         val overText = stringResource(
             R.string.dashboard_toman,
-            "\u2066${Money.formatTomanTotal(spentRials.subtract(capRials), language)}\u2069",
+            Money.formatTomanTotal(spentRials.subtract(capRials), language),
         )
         stringResource(R.string.home_budget_exceeded, overText, capText)
     } else {
         val remainingText = stringResource(
             R.string.dashboard_toman,
-            "\u2066${Money.formatTomanTotal(capRials.subtract(spentRials), language)}\u2069",
+            Money.formatTomanTotal(capRials.subtract(spentRials), language),
         )
         stringResource(R.string.home_budget_remaining, remainingText, capText)
     }
+    val budgetTextDirection = if (language == AppLanguage.PERSIAN) TextDirection.Rtl else TextDirection.Ltr
     val barColor = when {
         exceeded -> MaterialTheme.colorScheme.error
         percentUsed >= 85 -> semanticColors.onWarning
@@ -2145,17 +2228,35 @@ private fun HomeMonthlyBudgetProgress(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(2.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = statusText,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    textDirection = budgetTextDirection,
+                ),
                 color = if (exceeded) MaterialTheme.colorScheme.error else contentColor,
             )
-            Text(
-                text = stringResource(R.string.home_budget_used_percent, percentText),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (exceeded) MaterialTheme.colorScheme.error else contentColor.copy(alpha = 0.85f),
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_budget_used_percent, percentText),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        textDirection = budgetTextDirection,
+                    ),
+                    color = if (exceeded) MaterialTheme.colorScheme.error else contentColor.copy(alpha = 0.85f),
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_edit),
+                    contentDescription = stringResource(R.string.home_budget_dialog_title),
+                    tint = contentColor.copy(alpha = 0.7f),
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
         LinearProgressIndicator(
             progress = { ratio },
@@ -2170,6 +2271,7 @@ private fun HomeMonthlyBudgetProgress(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun MonthlyBudgetDialog(
     currentBudgetRials: Long?,
@@ -2178,6 +2280,7 @@ private fun MonthlyBudgetDialog(
     onDismiss: () -> Unit,
 ) {
     val language = LocalAppLanguage.current
+    val haptics = rememberFarmoonHaptics()
     val visualTransformation = remember(language) { TomanVisualTransformation(language) }
     var text by rememberSaveable(currentBudgetRials) {
         mutableStateOf(
@@ -2185,70 +2288,172 @@ private fun MonthlyBudgetDialog(
         )
     }
     var invalidError by remember { mutableStateOf(false) }
+    val presetMillions = remember { listOf(3L, 5L, 10L, 20L) }
+    val parsedCurrentToman = (Money.parseToman(text) as? TomanParseResult.Amount)?.rials?.div(10L)
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = SheetShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.testTag("homeBudgetDialog"),
-        title = {
-            Text(
-                text = stringResource(R.string.home_budget_dialog_title),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = {
-                        text = it
-                        invalidError = false
-                    },
-                    label = { Text(stringResource(R.string.home_budget_input_label)) },
-                    placeholder = { Text(stringResource(R.string.home_budget_input_placeholder)) },
-                    singleLine = true,
-                    isError = invalidError,
-                    supportingText = if (invalidError) {
-                        { Text(stringResource(R.string.home_budget_input_invalid)) }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    visualTransformation = visualTransformation,
-                    modifier = Modifier.fillMaxWidth().testTag("homeBudgetInput"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_budget_dialog_title),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (currentBudgetRials != null && currentBudgetRials > 0L) {
-                    TextButton(
-                        onClick = onClear,
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("homeBudgetClear"),
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(48.dp).testTag("homeBudgetCancel"),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.date_picker_close),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.home_budget_dialog_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Text(
+                text = stringResource(R.string.home_budget_presets_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                presetMillions.forEach { million ->
+                    val presetToman = million * 1_000_000L
+                    val isSelected = parsedCurrentToman == presetToman
+                    Surface(
+                        onClick = {
+                            haptics.tick()
+                            text = presetToman.toString()
+                            invalidError = false
+                        },
+                        shape = VehicleLogShapes.medium,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .testTag("homeBudgetPreset:$million"),
                     ) {
-                        Text(
-                            text = stringResource(R.string.home_budget_clear),
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.home_budget_preset_million,
+                                    AppFormatters.formatDigits(million.toInt(), language),
+                                ),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
+
+            OutlinedTextField(
+                value = text,
+                onValueChange = {
+                    text = it
+                    invalidError = false
+                },
+                label = { Text(stringResource(R.string.home_budget_input_label)) },
+                placeholder = { Text(stringResource(R.string.home_budget_input_placeholder)) },
+                singleLine = true,
+                isError = invalidError,
+                supportingText = if (invalidError) {
+                    { Text(stringResource(R.string.home_budget_input_invalid)) }
+                } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                visualTransformation = visualTransformation,
+                shape = VehicleLogShapes.medium,
+                modifier = Modifier.fillMaxWidth().testTag("homeBudgetInput"),
+            )
+
             Button(
                 onClick = {
                     when (val parsed = Money.parseToman(text)) {
-                        is TomanParseResult.Amount -> onSave(parsed.rials)
+                        is TomanParseResult.Amount -> {
+                            haptics.confirm()
+                            onSave(parsed.rials)
+                        }
                         else -> invalidError = true
                     }
                 },
-                modifier = Modifier.heightIn(min = 48.dp).testTag("homeBudgetSave"),
+                shape = VehicleLogShapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .testTag("homeBudgetSave"),
             ) {
-                Text(stringResource(R.string.ledger_save))
+                Text(stringResource(R.string.home_budget_save_action))
             }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("homeBudgetCancel"),
-            ) {
-                Text(stringResource(R.string.date_picker_close))
+
+            if (currentBudgetRials != null && currentBudgetRials > 0L) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.tick()
+                        onClear()
+                    },
+                    shape = VehicleLogShapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("homeBudgetClear"),
+                ) {
+                    Text(stringResource(R.string.home_budget_clear))
+                }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable

@@ -103,7 +103,7 @@
     <string name="ledger_liters">%1$s L</string>
     <string name="ledger_kilometers">%1$s km</string>
     <string name="ledger_full_tank">Full tank</string>
-    <string name="ledger_full_tank_desc">Calculate fuel economy from full-tank fill-ups</string>
+    <string name="ledger_full_tank_desc">Turn on when filling the tank completely so accurate fuel economy (L/100 km) can be calculated</string>
     <string name="ledger_station_name">Station name</string>
     <string name="ledger_optional_station_name">Station name</string>
     <string name="ledger_station_name_hint">e.g. Azadi Station</string>
@@ -346,6 +346,10 @@
     <string name="trip_unit_l_per_100km_short">L/100km</string>
     <string name="trip_unit_toman_per_km">Toman/km</string>
     <string name="trip_reset">Reset values</string>
+    <string name="trip_reset_short">Reset</string>
+    <string name="trip_one_way">One-way</string>
+    <string name="trip_round_trip">Round-trip (×2)</string>
+    <string name="trip_round_trip_badge">Round-trip ×2</string>
     <string name="trip_cost_prompt">Enter trip details</string>
     <string name="trip_fuel_prompt">Needs distance &amp; economy</string>
     <string name="trip_cost_rate_required">Enter fuel rate</string>
@@ -415,7 +419,7 @@
     <string name="vehicle_photo_replace">Change vehicle photo</string>
     <string name="vehicle_photo_remove">Remove vehicle photo</string>
     <string name="vehicle_photo_error">Could not save photo. Try another image.</string>
-    <string name="vehicle_choose_model">Choose model</string>
+    <string name="vehicle_choose_model">Select model year</string>
     <string name="ledger_register_insurance">Log insurance</string>
     <string name="ledger_policy_options">Policy type</string>
     <string name="ledger_policy_third_party">Third-party</string>
@@ -476,6 +480,15 @@
     <string name="ledger_mileage_higher_than_later">Entered odometer is higher than a later reading (%1$s km on %2$s). Odometer must follow date order.</string>
     <string name="entry_service_reminder_title_wash">Next car wash</string>
     <string name="entry_service_reminder_title_other">Next expense reminder</string>
+    <string name="ledger_custom_title_label">Expense title</string>
+    <string name="ledger_placeholder_custom_title">e.g. Highway toll, parking, or fine</string>
+    <string name="entry_service_reminder_custom_option">Custom</string>
+    <string name="entry_service_reminder_custom_date_option">Pick date</string>
+    <string name="entry_service_reminder_custom_km_label">Distance to next service (km)</string>
+    <string name="entry_service_reminder_custom_km_placeholder">e.g. 7,000</string>
+    <string name="entry_service_reminder_custom_km_invalid">Enter a custom kilometer interval greater than 0.</string>
+    <string name="entry_service_reminder_custom_date_label">Reminder due date</string>
+    <string name="entry_service_reminder_custom_date_invalid">Pick a valid due date on or after the entry date.</string>
     <string name="ledger_policy_number">Policy number / unique ID</string>
     <string name="ledger_policy_optional_number">Policy number / unique ID</string>
     <string name="ledger_placeholder_policy_number">e.g. 140512345678</string>
@@ -574,7 +587,13 @@
 
     <!-- Home Monthly Budget Cap, Month Switcher & Multi-Vehicle Carousel -->
     <string name="home_budget_set">Monthly cap</string>
+    <string name="home_budget_invite_title">Set monthly budget cap</string>
+    <string name="home_budget_invite_subtitle">Track monthly spend with a progress bar</string>
     <string name="home_budget_dialog_title">Monthly expense cap</string>
+    <string name="home_budget_dialog_description">Set a monthly spending limit for this vehicle to see a progress bar and remaining budget on the Home screen.</string>
+    <string name="home_budget_presets_label">Quick presets (Toman)</string>
+    <string name="home_budget_preset_million">%1$sM</string>
+    <string name="home_budget_save_action">Save cap</string>
     <string name="home_budget_input_label">Monthly cap (Toman)</string>
     <string name="home_budget_input_placeholder">e.g. 5,000,000</string>
     <string name="home_budget_input_invalid">Enter a valid amount greater than 0.</string>

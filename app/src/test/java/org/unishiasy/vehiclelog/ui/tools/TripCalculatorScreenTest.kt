@@ -178,7 +178,7 @@ class TripCalculatorScreenTest {
         compose.onNodeWithTag("tripTotalCost").assertTextContains("نرخ سوخت نامعتبر است", substring = true)
 
         // 6. Reset: asserts inputs cleared and summary cards return to prompt state
-        compose.onNodeWithTag("tripResetButton").performScrollTo().performClick()
+        compose.onNodeWithTag("tripResetButton").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithTag("tripTotalFuel").assertTextContains("نیازمند مسافت و مصرف", substring = true)
@@ -267,15 +267,15 @@ class TripCalculatorScreenTest {
         compose.waitForIdle()
         compose.onNodeWithTag("tripDistanceInput").assertTextContains("۱۰۰")
 
-        // Apply preset 1500, verify tripRateInput displays ۱۵۰۰
+        // Apply preset 1500, verify tripRateInput displays ۱٬۵۰۰
         compose.onNodeWithTag("ratePreset:1500").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("tripRateInput").assertTextContains("۱۵۰۰")
+        compose.onNodeWithTag("tripRateInput").assertTextContains("۱٬۵۰۰")
 
-        // Apply preset 3000, verify tripRateInput displays ۳۰۰۰
+        // Apply preset 3000, verify tripRateInput displays ۳٬۰۰۰
         compose.onNodeWithTag("ratePreset:3000").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("tripRateInput").assertTextContains("۳۰۰۰")
+        compose.onNodeWithTag("tripRateInput").assertTextContains("۳٬۰۰۰")
 
         // Verify estimated cost displays ۲۲٬۵۰۰ تومان and fuel displays ۷٫۵ لیتر
         compose.onNodeWithTag("tripTotalCost").assertTextContains("۲۲٬۵۰۰", substring = true)
@@ -376,7 +376,7 @@ class TripCalculatorScreenTest {
         compose.waitForIdle()
         compose.onNodeWithTag("tripTotalCost").assertTextContains("۸۰٬۰۰۰", substring = true)
 
-        compose.onNodeWithTag("tripResetButton").performScrollTo().performClick()
+        compose.onNodeWithTag("tripResetButton").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("tripTotalCost").assertTextContains("اطلاعات سفر را وارد کنید", substring = true)
     }
@@ -453,14 +453,14 @@ class TripCalculatorScreenTest {
         }
 
         compose.onNodeWithTag("tripConsumptionInput").assertTextContains("۷٫۵")
-        compose.onNodeWithTag("tripRateInput").assertTextContains("۵۰۰۰")
+        compose.onNodeWithTag("tripRateInput").assertTextContains("۵٬۰۰۰")
 
         compose.onNodeWithTag("tripDistanceInput").performTextReplacement("200")
         compose.waitForIdle()
         compose.onNodeWithTag("tripTotalFuel").assertTextContains("۱۵", substring = true)
         compose.onNodeWithTag("tripTotalCost").assertTextContains("۷۵٬۰۰۰", substring = true)
 
-        compose.onNodeWithTag("tripResetButton").performScrollTo().performClick()
+        compose.onNodeWithTag("tripResetButton").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("tripTotalCost").assertTextContains("اطلاعات سفر را وارد کنید", substring = true)
     }
@@ -487,7 +487,7 @@ class TripCalculatorScreenTest {
             compose.onNodeWithTag("tripMode:FUEL_CONSUMPTION").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             compose.onNodeWithTag("tripMode:REQUIRED_FUEL").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             compose.onNodeWithTag("ratePreset:3000").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
-            compose.onNodeWithTag("tripResetButton").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+            compose.onNodeWithTag("tripResetButton").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         }
     }
 

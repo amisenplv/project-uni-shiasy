@@ -104,7 +104,7 @@
     <string name="ledger_liters">%1$s لیتر</string>
     <string name="ledger_kilometers">%1$s کیلومتر</string>
     <string name="ledger_full_tank">باک پر</string>
-    <string name="ledger_full_tank_desc">محاسبهٔ مصرف سوخت بر اساس باک پر</string>
+    <string name="ledger_full_tank_desc">اگر باک را تا لب پر کردید روشن کنید تا مصرف سوخت دقیق (لیتر در ۱۰۰ کیلومتر) محاسبه شود</string>
     <string name="ledger_station_name">نام جایگاه</string>
     <string name="ledger_optional_station_name">نام جایگاه</string>
     <string name="ledger_station_name_hint">نمونه: جایگاه آزادی</string>
@@ -347,6 +347,10 @@
     <string name="trip_unit_l_per_100km_short">لیتر/۱۰۰</string>
     <string name="trip_unit_toman_per_km">تومان/کیلومتر</string>
     <string name="trip_reset">پاک کردن مقادیر</string>
+    <string name="trip_reset_short">پاک کردن</string>
+    <string name="trip_one_way">یک‌طرفه</string>
+    <string name="trip_round_trip">رفت و برگشت (×۲)</string>
+    <string name="trip_round_trip_badge">رفت و برگشت ×۲</string>
     <string name="trip_cost_prompt">اطلاعات سفر را وارد کنید</string>
     <string name="trip_fuel_prompt">نیازمند مسافت و مصرف</string>
     <string name="trip_cost_rate_required">نرخ سوخت را وارد کنید</string>
@@ -416,7 +420,7 @@
     <string name="vehicle_photo_replace">تعویض عکس خودرو</string>
     <string name="vehicle_photo_remove">حذف عکس خودرو</string>
     <string name="vehicle_photo_error">دسترسی به عکس ذخیره نشد. عکس دیگری انتخاب کنید.</string>
-    <string name="vehicle_choose_model">انتخاب مدل</string>
+    <string name="vehicle_choose_model">انتخاب سال تولید</string>
     <string name="ledger_register_insurance">ثبت بیمه</string>
     <string name="ledger_policy_options">نوع بیمه</string>
     <string name="ledger_policy_third_party">شخص ثالث</string>
@@ -477,6 +481,15 @@
     <string name="ledger_mileage_higher_than_later">کارکرد واردشده بیشتر از ثبت بعدی (%1$s کیلومتر در تاریخ %2$s) است. کارکرد باید با ترتیب تاریخ‌ها سازگار باشد.</string>
     <string name="entry_service_reminder_title_wash">کارواش بعدی</string>
     <string name="entry_service_reminder_title_other">یادآور هزینه بعدی</string>
+    <string name="ledger_custom_title_label">عنوان هزینه</string>
+    <string name="ledger_placeholder_custom_title">مثلاً عوارض آزادراه، پارکینگ یا جریمه</string>
+    <string name="entry_service_reminder_custom_option">دلخواه</string>
+    <string name="entry_service_reminder_custom_date_option">انتخاب تاریخ</string>
+    <string name="entry_service_reminder_custom_km_label">فاصله تا سرویس بعدی (کیلومتر)</string>
+    <string name="entry_service_reminder_custom_km_placeholder">مثلاً ۷٬۰۰۰</string>
+    <string name="entry_service_reminder_custom_km_invalid">فاصلهٔ کیلومتری دلخواه را با عدد بزرگ‌تر از صفر وارد کنید.</string>
+    <string name="entry_service_reminder_custom_date_label">تاریخ سررسید یادآور</string>
+    <string name="entry_service_reminder_custom_date_invalid">تاریخ سررسید معتبری برابر یا بعد از تاریخ ثبت انتخاب کنید.</string>
     <string name="ledger_policy_number">شماره بیمه‌نامه / کد یکتا</string>
     <string name="ledger_policy_optional_number">شماره بیمه‌نامه / کد یکتا</string>
     <string name="ledger_placeholder_policy_number">مثلاً ۱۴۰۵۱۲۳۴۵۶۷۸</string>
@@ -575,7 +588,13 @@
 
     <!-- Home Monthly Budget Cap, Month Switcher & Multi-Vehicle Carousel -->
     <string name="home_budget_set">سقف ماهانه</string>
+    <string name="home_budget_invite_title">تعیین سقف هزینهٔ ماهانه</string>
+    <string name="home_budget_invite_subtitle">برای کنترل مخارج ماه و نمایش نوار مصرف</string>
     <string name="home_budget_dialog_title">سقف هزینهٔ ماهانه</string>
+    <string name="home_budget_dialog_description">حداکثر هزینه‌ای که می‌خواهی در ماه برای این خودرو بپردازی را مشخص کن تا میزان مصرف و باقی‌ماندهٔ بودجه روی صفحهٔ اصلی نمایش داده شود.</string>
+    <string name="home_budget_presets_label">انتخاب سریع (تومان)</string>
+    <string name="home_budget_preset_million">%1$s میلیون</string>
+    <string name="home_budget_save_action">ذخیره سقف</string>
     <string name="home_budget_input_label">سقف ماهانه (تومان)</string>
     <string name="home_budget_input_placeholder">مثلاً ۵٬۰۰۰٬۰۰۰</string>
     <string name="home_budget_input_invalid">مبلغ معتبر بیشتر از صفر وارد کنید.</string>
