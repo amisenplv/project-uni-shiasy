@@ -715,6 +715,7 @@ internal fun HomeScreen(
                     month = displayedMonth?.let {
                         AppCalendar.formatMonth(CalendarMonth(it.year, it.month), calendarSystem, language)
                     },
+                    isCurrentMonth = selectedMonthOffset == 0,
                     entrySummary = entrySummary,
                     isLoading = displayedMonth != null && !reportFailed && report == null,
                     isError = reportFailed,
@@ -1307,9 +1308,9 @@ private fun HomeCostComparisonFooter(
     historyState: HomeSectionState<List<HistoryEntry>>,
     comparison: MonthlyCostComparison?,
     displayedMonth: JalaliMonth?,
+    isCurrentMonth: Boolean,
     contentColor: Color,
 ) {
-    val semanticColors = LocalVehicleLogSemanticColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1318,45 +1319,12 @@ private fun HomeCostComparisonFooter(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         HorizontalDivider(color = contentColor.copy(alpha = 0.16f))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.home_cost_comparison_title),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = contentColor,
-                modifier = Modifier.padding(end = 8.dp).semantics { heading() },
-            )
-            val deltaPct = comparison?.deltaPercent?.takeIf { it.isFinite() }
-            if (historyState is HomeSectionState.Loaded && deltaPct != null) {
-                val isLower = deltaPct <= -0.05
-                val isHigher = deltaPct >= 0.05
-                val pillBg = when {
-                    isLower -> semanticColors.successSurface
-                    isHigher -> semanticColors.warningSurface
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                }
-                val pillFg = when {
-                    isLower -> semanticColors.onSuccess
-                    isHigher -> semanticColors.onWarning
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Surface(shape = VehicleLogShapes.small, color = pillBg) {
-                    Text(
-                        text = stringResource(
-                            R.string.home_cost_mom_delta,
-                            formatSignedPercent(deltaPct, LocalAppLanguage.current),
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = pillFg,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-            }
-        }
+        Text(
+            text = stringResource(R.string.home_cost_comparison_title),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = contentColor,
+            modifier = Modifier.semantics { heading() },
+        )
 
         when (historyState) {
             HomeSectionState.Loading -> {
@@ -1394,13 +1362,14 @@ private fun HomeCostComparisonFooter(
                         val hasLargeAmount = currentMonth.totalRials >= multiMillionThresholdRials ||
                             previousMonth.totalRials >= multiMillionThresholdRials
                         val stackVertically = maxWidth < 340.dp || LocalDensity.current.fontScale >= 1.35f || hasLargeAmount
+                        val currentColLabel = if (isCurrentMonth) stringResource(R.string.home_cost_this_month) else ""
                         if (stackVertically) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 MonthCostComparisonColumn(
-                                    label = stringResource(R.string.home_cost_this_month),
+                                    label = currentColLabel,
                                     breakdown = currentMonth,
                                     contentColor = contentColor,
                                     modifier = Modifier.fillMaxWidth().testTag("homeComparisonCurrentCol"),
@@ -1421,7 +1390,7 @@ private fun HomeCostComparisonFooter(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 MonthCostComparisonColumn(
-                                    label = stringResource(R.string.home_cost_this_month),
+                                    label = currentColLabel,
                                     breakdown = currentMonth,
                                     contentColor = contentColor,
                                     modifier = Modifier.weight(1f).testTag("homeComparisonCurrentCol"),
@@ -1466,7 +1435,7 @@ private fun MonthCostComparisonColumn(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = "$label ($monthLabel)",
+            text = if (label.isBlank()) monthLabel else "$label ($monthLabel)",
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             color = contentColor,
         )
@@ -1925,6 +1894,7 @@ private fun HomeVehicleCard(
 private fun HomeMonthlyCostCard(
     value: String,
     month: String?,
+    isCurrentMonth: Boolean = true,
     entrySummary: String?,
     isLoading: Boolean,
     isError: Boolean,
@@ -1959,7 +1929,11 @@ private fun HomeMonthlyCostCard(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.home_monthly_expense),
+                    if (isCurrentMonth || month == null) {
+                        stringResource(R.string.home_monthly_expense)
+                    } else {
+                        stringResource(R.string.home_monthly_expense_selected, month)
+                    },
                     modifier = Modifier.padding(end = 8.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleSmall,
                 )
@@ -2071,6 +2045,7 @@ private fun HomeMonthlyCostCard(
                 historyState = historyState,
                 comparison = comparison,
                 displayedMonth = displayedMonth,
+                isCurrentMonth = isCurrentMonth,
                 contentColor = contentColor,
             )
             FlowRow(

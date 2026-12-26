@@ -1063,7 +1063,7 @@ class HomeScreenRobolectricTest {
         )
 
         compose.onNodeWithTag("homeCostComparisonCard").performScrollTo().assertIsDisplayed()
-        listOf("۱۵۰٬۰۰۰", "۳۵۰٬۰۰۰", "۵۰۰٬۰۰۰", "۹۰٬۰۰۰", "۲۱۰٬۰۰۰", "۳۰۰٬۰۰۰", "٪").forEach { expected ->
+        listOf("۱۵۰٬۰۰۰", "۳۵۰٬۰۰۰", "۵۰۰٬۰۰۰", "۹۰٬۰۰۰", "۲۱۰٬۰۰۰", "۳۰۰٬۰۰۰").forEach { expected ->
             assertTrue(
                 "Expected '$expected' inside homeCostComparisonCard",
                 compose.onAllNodes(
@@ -1072,6 +1072,13 @@ class HomeScreenRobolectricTest {
                 ).fetchSemanticsNodes().isNotEmpty(),
             )
         }
+        assertTrue(
+            "Expected MoM percent badge on homeMonthlyDeltaBadge",
+            compose.onAllNodes(
+                hasAnyAncestor(hasTestTag("homeMonthlyDeltaBadge")) and hasText("٪", substring = true),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isNotEmpty(),
+        )
 
         // Fault state must not leak zero comparison numbers
         renderHomeScreen(

@@ -1799,7 +1799,7 @@ private fun EntryForm(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.ledger_notes),
+                    stringResource(R.string.ledger_notes_tags_receipt),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1939,7 +1939,10 @@ private fun EntryForm(
                             },
                             enabled = enabled,
                             shape = VehicleLogShapes.medium,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerReceiptPhotoPick"),
+                            modifier = Modifier
+                                .then(if (draft.receiptPhotoUri == null) Modifier.fillMaxWidth() else Modifier)
+                                .heightIn(min = 48.dp)
+                                .testTag("ledgerReceiptPhotoPick"),
                         ) {
                             Text(
                                 stringResource(

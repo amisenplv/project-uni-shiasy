@@ -66,6 +66,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -759,7 +760,7 @@ fun ConsumptionTrendChart(
                 val consStr = formatChartDecimal(point.consumptionL100Km, language = language)
                 val distStr = point.distanceKm.toLocaleGroupedDigits(language)
                 val detailLine = if (language == AppLanguage.PERSIAN) {
-                    "\u2066$consStr\u2069 لیتر/۱۰۰ کم · \u2066$distStr\u2069 کیلومتر"
+                    "$consStr لیتر/۱۰۰ کیلومتر · $distStr کیلومتر"
                 } else {
                     "$consStr L/100 km · $distStr km"
                 }
@@ -1060,9 +1061,9 @@ fun MonthlySpendingStackedBarChart(
                 val fuelFormatted = Money.formatTomanTotal(rawBar.fuelRials.coerceAtLeast(BigInteger.ZERO), language)
                 val otherFormatted = Money.formatTomanTotal(rawBar.otherRials.coerceAtLeast(BigInteger.ZERO), language)
                 val detailLine = if (language == AppLanguage.PERSIAN) {
-                    "سوخت: \u2066$fuelFormatted\u2069 · سایر: \u2066$otherFormatted\u2069 تومان"
+                    "سوخت: $fuelFormatted تومان\nسایر: $otherFormatted تومان"
                 } else {
-                    "Fuel: $fuelFormatted · Other: $otherFormatted Toman"
+                    "Fuel: $fuelFormatted Toman\nOther: $otherFormatted Toman"
                 }
                 ChartTooltipBubble(
                     title = rawBar.monthLabel,
@@ -1329,7 +1330,7 @@ fun FuelPriceTrendChart(
                 }
                 val rateStr = Money.formatTomanInput(point.unitPriceRialsPerLiter, language)
                 val detailLine = if (language == AppLanguage.PERSIAN) {
-                    "\u2066$rateStr\u2069 تومان/لیتر"
+                    "$rateStr تومان/لیتر"
                 } else {
                     "$rateStr Toman/L"
                 }
@@ -1655,18 +1656,26 @@ private fun ChartTooltipBubble(
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
         shadowElevation = 4.dp,
     ) {
+        val tooltipDirection = if (LocalAppLanguage.current == AppLanguage.PERSIAN) {
+            TextDirection.Rtl
+        } else {
+            TextDirection.Ltr
+        }
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    textDirection = tooltipDirection,
+                ),
                 maxLines = 1,
             )
             Text(
                 text = detail,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(textDirection = tooltipDirection),
             )
         }
     }

@@ -66,6 +66,7 @@
     <string name="ledger_replace_date">Enter a valid date to change it.</string>
     <string name="ledger_volume">Fuel volume (L)</string>
     <string name="ledger_notes">Notes</string>
+    <string name="ledger_notes_tags_receipt">Notes, tags &amp; receipt</string>
     <string name="ledger_mileage">Odometer (km)</string>
     <string name="ledger_mileage_reference">Latest odometer: %1$s km</string>
     <string name="ledger_no_recorded_mileage">No odometer recorded</string>
@@ -263,7 +264,7 @@
     <string name="odometer_sheet_title">Log Odometer</string>
     <string name="odometer_edit_title">Edit Odometer</string>
     <string name="odometer_km_label">Odometer (km)</string>
-    <string name="odometer_km_hint">e.g. 25000</string>
+    <string name="odometer_km_hint">e.g. 25,000</string>
     <string name="odometer_date_label">Reading date</string>
     <string name="odometer_save">Save odometer</string>
     <string name="odometer_saving">Saving…</string>
@@ -359,6 +360,7 @@
     <string name="home_consumption_below_display_precision">Less than 0.1 L</string>
     <string name="home_all_expenses">All expenses</string>
     <string name="home_monthly_expense">This month\'s spend</string>
+    <string name="home_monthly_expense_selected">Recorded spend (%1$s)</string>
     <string name="home_monthly_empty_note">No entries this month</string>
     <string name="home_monthly_priced_only_note">%1$s priced entries</string>
     <string name="home_monthly_unpriced_only_note">%1$s unpriced entries (excluded)</string>

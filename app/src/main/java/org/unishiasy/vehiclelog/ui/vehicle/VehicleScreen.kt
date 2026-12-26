@@ -603,6 +603,7 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         ) {
             Text(stringResource(if (state.deleting) R.string.vehicle_deleting else R.string.vehicle_delete))
         }
+        Spacer(Modifier.height(24.dp))
     }
     if (state.pendingDeleteConfirmation && draft.id != null) {
         AlertDialog(

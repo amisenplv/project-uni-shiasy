@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -140,6 +141,7 @@ internal fun ReminderNotificationOptions(notifications: ReminderNotifications, r
                     )
                 },
                 modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp).testTag("settingsSystemNotifications"),
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
             ) {
                 Text(
                     stringResource(
@@ -167,6 +169,7 @@ internal fun ReminderNotificationOptions(notifications: ReminderNotifications, r
                     }
                 },
                 modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp).testTag("settingsBatteryAppSettings"),
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
             ) {
                 Text(stringResource(R.string.reminder_battery_app_settings))
             }

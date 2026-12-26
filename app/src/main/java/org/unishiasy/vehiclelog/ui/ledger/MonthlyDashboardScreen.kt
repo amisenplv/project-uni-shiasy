@@ -925,7 +925,7 @@ private fun DashboardSegmentPill(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -983,45 +983,48 @@ private fun CostPerKmCard(costStats: CostStats) {
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary,
                 )
-                val fontScale = LocalDensity.current.fontScale
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val stackVertically = maxWidth < 360.dp || fontScale >= 1.35f
-                    if (stackVertically) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetricHighlightTile(
-                                label = stringResource(R.string.stats_best_cost_per_km),
-                                value = bestText ?: stringResource(R.string.stats_not_recorded),
-                                containerColor = semanticColors.successSurface,
-                                contentColor = semanticColors.onSuccess,
+                val showBestWorst = bestText != null && worstText != null && bestText != worstText
+                if (showBestWorst) {
+                    val fontScale = LocalDensity.current.fontScale
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val stackVertically = maxWidth < 360.dp || fontScale >= 1.35f
+                        if (stackVertically) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MetricHighlightTile(
+                                    label = stringResource(R.string.stats_best_cost_per_km),
+                                    value = bestText,
+                                    containerColor = semanticColors.successSurface,
+                                    contentColor = semanticColors.onSuccess,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                MetricHighlightTile(
+                                    label = stringResource(R.string.stats_worst_cost_per_km),
+                                    value = worstText,
+                                    containerColor = semanticColors.warningSurface,
+                                    contentColor = semanticColors.onWarning,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        } else {
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                            )
-                            MetricHighlightTile(
-                                label = stringResource(R.string.stats_worst_cost_per_km),
-                                value = worstText ?: stringResource(R.string.stats_not_recorded),
-                                containerColor = semanticColors.warningSurface,
-                                contentColor = semanticColors.onWarning,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            MetricHighlightTile(
-                                label = stringResource(R.string.stats_best_cost_per_km),
-                                value = bestText ?: stringResource(R.string.stats_not_recorded),
-                                containerColor = semanticColors.successSurface,
-                                contentColor = semanticColors.onSuccess,
-                                modifier = Modifier.weight(1f),
-                            )
-                            MetricHighlightTile(
-                                label = stringResource(R.string.stats_worst_cost_per_km),
-                                value = worstText ?: stringResource(R.string.stats_not_recorded),
-                                containerColor = semanticColors.warningSurface,
-                                contentColor = semanticColors.onWarning,
-                                modifier = Modifier.weight(1f),
-                            )
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MetricHighlightTile(
+                                    label = stringResource(R.string.stats_best_cost_per_km),
+                                    value = bestText,
+                                    containerColor = semanticColors.successSurface,
+                                    contentColor = semanticColors.onSuccess,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MetricHighlightTile(
+                                    label = stringResource(R.string.stats_worst_cost_per_km),
+                                    value = worstText,
+                                    containerColor = semanticColors.warningSurface,
+                                    contentColor = semanticColors.onWarning,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }

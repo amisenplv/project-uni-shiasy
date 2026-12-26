@@ -67,6 +67,7 @@
     <string name="ledger_replace_date">برای تغییر تاریخ، تاریخ شمسی وارد کنید.</string>
     <string name="ledger_volume">حجم سوخت (لیتر)</string>
     <string name="ledger_notes">یادداشت</string>
+    <string name="ledger_notes_tags_receipt">یادداشت، برچسب و عکس رسید</string>
     <string name="ledger_mileage">کارکرد خودرو (کیلومتر)</string>
     <string name="ledger_mileage_reference">آخرین کارکرد ثبت‌شده %1$s کیلومتر</string>
     <string name="ledger_no_recorded_mileage">کارکرد ثبت نشده</string>
@@ -264,7 +265,7 @@
     <string name="odometer_sheet_title">ثبت کارکرد خودرو</string>
     <string name="odometer_edit_title">ویرایش کارکرد</string>
     <string name="odometer_km_label">کارکرد خودرو (کیلومتر)</string>
-    <string name="odometer_km_hint">نمونه: ۲۵۰۰۰</string>
+    <string name="odometer_km_hint">نمونه: ۲۵٬۰۰۰</string>
     <string name="odometer_date_label">تاریخ قرائت (شمسی)</string>
     <string name="odometer_save">ذخیره کارکرد</string>
     <string name="odometer_saving">در حال ذخیره…</string>
@@ -360,6 +361,7 @@
     <string name="home_consumption_below_display_precision">کمتر از ۰٫۱ لیتر</string>
     <string name="home_all_expenses">همهٔ هزینه‌ها</string>
     <string name="home_monthly_expense">هزینهٔ ثبت‌شده این ماه</string>
+    <string name="home_monthly_expense_selected">هزینهٔ ثبت‌شده %1$s</string>
     <string name="home_monthly_empty_note">بدون ثبت در این ماه</string>
     <string name="home_monthly_priced_only_note">%1$s ثبت با مبلغ</string>
     <string name="home_monthly_unpriced_only_note">%1$s ثبت بدون مبلغ (در جمع نیامده)</string>

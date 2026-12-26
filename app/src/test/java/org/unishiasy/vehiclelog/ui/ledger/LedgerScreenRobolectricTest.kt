@@ -335,7 +335,7 @@ class LedgerScreenRobolectricTest {
         assertTrue(station.getUnclippedBoundsInRoot().bottom <= toggle.getUnclippedBoundsInRoot().top)
         mileage.assertTextContains("کیلومتر خودرو")
         station.assertTextContains("نام جایگاه")
-        toggle.assertTextContains("یادداشت")
+        toggle.assertTextContains("یادداشت، برچسب و عکس رسید")
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         toggle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "بسته‌شده"))
         compose.onNodeWithTag("ledgerNotes").assertDoesNotExist()
