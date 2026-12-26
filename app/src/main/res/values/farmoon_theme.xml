@@ -13,7 +13,7 @@
 
     <style name="Theme.Farmoon.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/farmoon_splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/farmoon_icon_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_transparent</item>
         <item name="postSplashScreenTheme">@style/Theme.Farmoon</item>
     </style>
 </resources>

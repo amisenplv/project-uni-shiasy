@@ -26,7 +26,7 @@ class FarmoonSplashOverlayTest {
     @Test
     fun splashOverlayDisplaysProgressAndDismissesOnceReady() {
         var ready by mutableStateOf(false)
-        var finished = false
+        var finished by mutableStateOf(false)
 
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread {

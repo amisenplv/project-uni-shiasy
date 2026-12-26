@@ -8,7 +8,6 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.animation.PathInterpolator
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -241,12 +240,7 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         splashScreen.setOnExitAnimationListener { splashScreenView ->
-            splashScreenView.view.animate()
-                .alpha(0f)
-                .setDuration(120L)
-                .setInterpolator(PathInterpolator(0.23f, 1f, 0.32f, 1f))
-                .withEndAction { splashScreenView.remove() }
-                .start()
+            splashScreenView.remove()
         }
         val container = (application as VehicleLedgerApplication).container
         var appliedDarkTheme = when (container.appearancePreferences.themeMode.value) {

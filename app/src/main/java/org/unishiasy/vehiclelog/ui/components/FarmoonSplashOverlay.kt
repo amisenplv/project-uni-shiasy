@@ -110,59 +110,56 @@ internal fun FarmoonSplashOverlay(
         }
 
         // Phase 1: Entrance + steering wheel turn + odometer ignition sweep + loading ramp
+        // All timing uses Compose Animatable delayMillis so Robolectric mainClock settles deterministically.
         coroutineScope {
             launch {
                 badgeScale.animateTo(
                     targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = 0.72f,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                    animationSpec = tween(durationMillis = 420, delayMillis = 120, easing = FastOutSlowInEasing),
                 )
             }
             launch {
                 wheelRotation.animateTo(
-                    targetValue = 16f,
-                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                    targetValue = 18f,
+                    animationSpec = tween(durationMillis = 520, delayMillis = 120, easing = FastOutSlowInEasing),
                 )
                 wheelRotation.animateTo(
                     targetValue = 0f,
                     animationSpec = spring(
                         dampingRatio = 0.65f,
-                        stiffness = 240f,
+                        stiffness = 200f,
                     ),
                 )
             }
             launch {
                 gaugeArcFraction.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 680, delayMillis = 120, easing = FastOutSlowInEasing),
                 )
             }
             launch {
                 needleAngle.animateTo(
                     targetValue = GAUGE_PEAK_ANGLE_DEG,
-                    animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 540, delayMillis = 120, easing = FastOutSlowInEasing),
                 )
                 needleAngle.animateTo(
                     targetValue = GAUGE_REST_ANGLE_DEG,
                     animationSpec = spring(
                         dampingRatio = 0.68f,
-                        stiffness = 220f,
+                        stiffness = 200f,
                     ),
                 )
             }
             launch {
-                delay(140L)
                 brandReveal.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 440, delayMillis = 320, easing = FastOutSlowInEasing),
                 )
             }
             launch {
                 loadingProgress.animateTo(
-                    targetValue = 0.82f,
-                    animationSpec = tween(durationMillis = 660, easing = FastOutSlowInEasing),
+                    targetValue = 0.85f,
+                    animationSpec = tween(durationMillis = 1050, delayMillis = 120, easing = FastOutSlowInEasing),
                 )
             }
         }
@@ -174,22 +171,22 @@ internal fun FarmoonSplashOverlay(
             }
         }
 
-        // Phase 3: Complete loading bar and perform smooth exit transition
+        // Phase 3: Complete loading bar, brief hold via delayMillis so finished emblem reads clearly, then exit
         loadingProgress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         )
         coroutineScope {
             launch {
                 exitAlpha.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 260, delayMillis = 220, easing = FastOutSlowInEasing),
                 )
             }
             launch {
                 exitScale.animateTo(
                     targetValue = 1.04f,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 260, delayMillis = 220, easing = FastOutSlowInEasing),
                 )
             }
         }
