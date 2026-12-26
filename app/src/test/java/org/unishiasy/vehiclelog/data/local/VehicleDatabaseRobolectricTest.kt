@@ -1027,9 +1027,53 @@ class VehicleDatabaseRobolectricTest {
 
     private fun openLatest(name: String) = Room.databaseBuilder(context, VehicleDatabase::class.java, name)
         .allowMainThreadQueries()
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
         .addCallback(reminderConstraints)
         .build()
+
+    @Test
+    fun migratesPopulatedV10ToV11AndPersistsNormalizedEntryTags() = runBlocking {
+        val dbName = "v10-to-v11-${UUID.randomUUID()}.db"
+        try {
+            createFixtureFromSchema(dbName, version = 10)
+            context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { raw ->
+                raw.execSQL(
+                    "INSERT INTO vehicles (id, kind, displayLabel, catalogKey, productionYear, productionYearCalendar, tankCapacityMl, photoUri) " +
+                        "VALUES ('v-10', 'car', 'پژو ۲۰۷', NULL, NULL, NULL, NULL, NULL)",
+                )
+                raw.execSQL(
+                    "INSERT INTO entries (id, vehicleId, category, occurredOn, createdAtEpochMillis, notes, amountRials, fuelVolumeMl, station_name, is_full_tank, occurredAtMinute, policyType, policyExpiresOn, policyReminder, policyInsurer, fuelUnitPriceRialsPerLiter, policyNumber, policyDiscountPercent, policyCoverageRials, receipt_photo_uri) " +
+                        "VALUES ('e-10', 'v-10', 'repair', '2026-10-01', 1000, 'جلوبندی', 9000000, NULL, NULL, 0, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL)",
+                )
+            }
+            val db = openLatest(dbName)
+            try {
+                val migrated = db.ledgerDao().findById("e-10")
+                assertEquals("repair", migrated?.category)
+                assertEquals(null, migrated?.tags)
+
+                val repo = LedgerRepository(db)
+                val entryId = UUID.randomUUID()
+                assertEquals(
+                    EntrySaveResult.Saved,
+                    repo.create(
+                        entryId,
+                        2_000L,
+                        EntryInput("v-10", "fuel", "2026-10-02", 5_000_000L, "30", tags = " سفر , گارانتی , سفر "),
+                    ),
+                )
+                assertEquals("سفر,گارانتی", db.ledgerDao().findById(entryId.toString())?.tags)
+                assertEquals(
+                    "سفر,گارانتی",
+                    db.ledgerDao().observeHistoryForVehicle("v-10").first().first { it.id == entryId.toString() }.tags,
+                )
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(dbName)
+        }
+    }
 
     @Test
     fun migratesPopulatedV9ToV10AndSupportsReceiptPhotoLifecycle() = runBlocking {

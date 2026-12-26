@@ -56,6 +56,7 @@ internal fun filterAndGroupHistory(
         val label = categoryLabels[entry.category].orEmpty()
         val notes = entry.notes.orEmpty()
         val station = entry.stationName.orEmpty()
+        val tagsText = entry.tags.orEmpty()
         val dateLabel = AppCalendar.formatDate(entry.occurredOn, calendarSystem, appLanguage).orEmpty()
         val dateSlash = AppCalendar.formatDateInput(entry.occurredOn, calendarSystem, appLanguage).orEmpty()
         val amountText = entry.amountRials?.let { Money.formatTomanInput(it, appLanguage) }.orEmpty()
@@ -64,7 +65,7 @@ internal fun filterAndGroupHistory(
             java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString()
         }.orEmpty()
 
-        val haystack = normalizeSearchText("$label $notes $station $dateLabel $dateSlash $amountText $kmText $litersText")
+        val haystack = normalizeSearchText("$label $notes $station $tagsText $dateLabel $dateSlash $amountText $kmText $litersText")
         normalizedQuery in haystack
     }
 

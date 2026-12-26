@@ -82,6 +82,7 @@ internal object BackupCodec {
                     it.policyNumber?.let { put("policyNumber", JsonPrimitive(it)) }
                     it.policyDiscountPercent?.let { put("policyDiscountPercent", JsonPrimitive(it)) }
                     it.policyCoverageRials?.let { put("policyCoverageRials", JsonPrimitive(it)) }
+                    it.tags?.let { put("tags", JsonPrimitive(it)) }
                 }
                 if (extras.isEmpty()) fields else JsonObject(fields + extras)
             }
@@ -127,6 +128,7 @@ internal object BackupCodec {
             optional = setOf(
                 "stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn",
                 "policyReminder", "policyInsurer", "policyNumber", "policyDiscountPercent", "policyCoverageRials",
+                "tags",
             ),
         )
         val minute = f.optionalInteger("occurredAtMinute")
@@ -143,6 +145,8 @@ internal object BackupCodec {
             f.optionalText("policyNumber"),
             discount?.toInt(),
             f.optionalInteger("policyCoverageRials"),
+            receiptPhotoUri = null,
+            tags = org.unishiasy.vehiclelog.data.normalizeEntryTags(f.optionalText("tags")),
         )
     }
 

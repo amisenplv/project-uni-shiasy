@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [VehicleEntity::class, EntryEntity::class, OdometerReadingEntity::class, ReminderEntity::class],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class VehicleDatabase : RoomDatabase() {

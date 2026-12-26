@@ -591,4 +591,22 @@
     <string name="ledger_receipt_photo_local_note">عکس رسید فقط روی همین گوشی ذخیره می‌شود و در فایل بکاپ JSON قرار نمی‌گیرد.</string>
     <string name="detail_receipt_photo_label">عکس رسید</string>
     <string name="detail_receipt_photo_tap_expand">برای بزرگ‌نمایی لمس کنید</string>
+
+    <!-- History Calendar View -->
+    <string name="history_view_list">فهرست</string>
+    <string name="history_view_calendar">تقویم</string>
+    <string name="history_calendar_empty_day">در این روز ثبتی وجود ندارد.</string>
+    <string name="history_calendar_empty_month">در این ماه ثبتی وجود ندارد.</string>
+    <string name="history_calendar_clear_day">نمایش کل ماه</string>
+
+    <!-- Entry Tags -->
+    <string name="ledger_tags_label">برچسب‌ها (اختیاری)</string>
+    <string name="ledger_tag_custom_placeholder">برچسب دلخواه...</string>
+    <string name="ledger_tag_add">افزودن</string>
+    <string name="detail_tags_label">برچسب‌ها</string>
+
+    <!-- Home Screen Widget -->
+    <string name="widget_summary_description">نمایش هزینهٔ ماهانه، کارکرد خودرو و ثبت سریع سوخت</string>
+    <string name="widget_quick_fuel">+ ثبت سوخت</string>
+    <string name="widget_no_vehicle">خودرویی ثبت نشده</string>
 </resources>

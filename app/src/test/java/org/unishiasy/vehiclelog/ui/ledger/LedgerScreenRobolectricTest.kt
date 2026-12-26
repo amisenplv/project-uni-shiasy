@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -485,5 +486,107 @@ class LedgerScreenRobolectricTest {
         }
         compose.onNodeWithTag("historySearchInput").assertTextContains("آزادی")
         compose.onNodeWithTag("historyFilter:fuel").assertIsSelected()
+    }
+
+    @Test
+    fun historyCalendarViewTogglesFiltersByDayAndClearsCleanly(): Unit = runBlocking {
+        val dayOneId = UUID.randomUUID()
+        val dayTwoId = UUID.randomUUID()
+        ledgerRepo.create(
+            id = dayOneId,
+            createdAtEpochMillis = 2000L,
+            input = EntryInput(
+                vehicleId = testVehicle.id,
+                category = "fuel",
+                occurredOn = "2026-10-25",
+                amountRials = 1_200_000L,
+                fuelVolumeLiters = "40",
+            ),
+        )
+        ledgerRepo.create(
+            id = dayTwoId,
+            createdAtEpochMillis = 1000L,
+            input = EntryInput(
+                vehicleId = testVehicle.id,
+                category = "repair",
+                occurredOn = "2026-10-27",
+                amountRials = 3_500_000L,
+            ),
+        )
+
+        ledgerVm.openVehicle(testVehicle)
+        renderLedgerHost()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("historyViewCalendar").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("historyViewList").assertIsSelected()
+        compose.onNodeWithTag("historyViewCalendar").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("historyViewCalendar").assertIsSelected()
+        compose.onNodeWithTag("historyCalendarCard").assertIsDisplayed()
+
+        // Tap 2026-10-25 -> filters to dayOneId only
+        compose.onNodeWithTag("historyCalendarDay:2026-10-25")
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { it() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag("ledgerRecent:$dayOneId"))
+        compose.onNodeWithTag("ledgerRecent:$dayOneId").assertIsDisplayed()
+        compose.onNodeWithTag("ledgerRecent:$dayTwoId").assertDoesNotExist()
+
+        // Clear day filter -> restores both entries in the month
+        compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag("historyCalendarClearDay"))
+        compose.onNodeWithTag("historyCalendarClearDay").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag("ledgerRecent:$dayTwoId"))
+        compose.onNodeWithTag("ledgerRecent:$dayTwoId").assertIsDisplayed()
+
+        // Switch back to list view
+        compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag("historyViewList"))
+        compose.onNodeWithTag("historyViewList").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("historyViewList").assertIsSelected()
+        compose.onNodeWithTag("historyCalendarCard").assertDoesNotExist()
+    }
+
+    @Test
+    fun historyDisplaysTagPillsAndSearchFiltersByTag(): Unit = runBlocking {
+        val taggedId = UUID.randomUUID()
+        val untaggedId = UUID.randomUUID()
+        ledgerRepo.create(
+            id = taggedId,
+            createdAtEpochMillis = 2000L,
+            input = EntryInput(
+                vehicleId = testVehicle.id,
+                category = "repair",
+                occurredOn = "2026-10-25",
+                amountRials = 4_000_000L,
+                tags = "سفر,گارانتی",
+            ),
+        )
+        ledgerRepo.create(
+            id = untaggedId,
+            createdAtEpochMillis = 1000L,
+            input = EntryInput(
+                vehicleId = testVehicle.id,
+                category = "other",
+                occurredOn = "2026-10-24",
+                amountRials = 1_000_000L,
+            ),
+        )
+
+        ledgerVm.openVehicle(testVehicle)
+        renderLedgerHost()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("entryTags:$taggedId", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("entryTags:$taggedId", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("historySearchInput").performTextInput("گارانتی")
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("ledgerRecent:$taggedId").assertIsDisplayed()
+        compose.onNodeWithTag("ledgerRecent:$untaggedId").assertDoesNotExist()
     }
 }

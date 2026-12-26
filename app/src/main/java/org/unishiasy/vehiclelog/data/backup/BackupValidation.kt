@@ -92,7 +92,7 @@ internal fun validateSnapshotWithLimits(
             ),
             BackupError.InvalidEntry,
         )
-        validateText(maxTextBytes, entry.notes, entry.stationName, entry.policyInsurer, entry.policyNumber)
+        validateText(maxTextBytes, entry.notes, entry.stationName, entry.policyInsurer, entry.policyNumber, entry.tags)
     }
     val entries = snapshot.entries.associateBy { it.id }
     val linkedEntries = HashSet<String>()

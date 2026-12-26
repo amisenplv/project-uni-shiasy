@@ -131,6 +131,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import java.math.BigInteger
+import java.time.LocalDate
 import java.time.LocalTime
 import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.ui.components.EmptyStateCard
@@ -743,6 +744,25 @@ private fun HistoryView(
             val calendarSystem = LocalCalendarSystem.current
             var searchQuery by rememberSaveable(vehicle.id) { mutableStateOf("") }
             var selectedCategoryKey by rememberSaveable(vehicle.id) { mutableStateOf<String?>(null) }
+            var showCalendarView by rememberSaveable(vehicle.id) { mutableStateOf(false) }
+            var calendarMonthOffset by rememberSaveable(vehicle.id, calendarSystem) { mutableIntStateOf(0) }
+            var selectedCalendarDate by rememberSaveable(vehicle.id) { mutableStateOf<String?>(null) }
+            val todayDate = ledger.todayDate()
+            val todayIso = todayDate.toString()
+            val latestEntryMonth = remember(state.entries, calendarSystem) {
+                state.entries?.firstOrNull()?.occurredOn?.let { iso ->
+                    runCatching { LocalDate.parse(iso) }.getOrNull()?.let { AppCalendar.monthOf(it, calendarSystem) }
+                }
+            }
+            val baseCalendarMonth = remember(latestEntryMonth, todayDate, calendarSystem) {
+                latestEntryMonth ?: AppCalendar.monthOf(todayDate, calendarSystem)
+            }
+            val displayedCalendarMonth = remember(baseCalendarMonth, calendarMonthOffset, calendarSystem) {
+                baseCalendarMonth?.let { base ->
+                    if (calendarMonthOffset == 0) base
+                    else shiftHistoryCalendarMonth(base, calendarMonthOffset, calendarSystem) ?: base
+                }
+            }
             val filterState = HistoryFilterState(query = searchQuery, categoryKey = selectedCategoryKey)
             val categoryLabels = EntryCategory.entries.associate { it.key to stringResource(it.label) }
             val fallbackGroupLabel = stringResource(R.string.history_month_other)
@@ -860,6 +880,17 @@ private fun HistoryView(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (!state.listFailed && !state.entries.isNullOrEmpty()) {
+                    item(key = "historyViewModeToggle") {
+                        HistoryViewModeToggle(
+                            showCalendar = showCalendarView,
+                            onSelect = { showCal ->
+                                showCalendarView = showCal
+                                if (!showCal) selectedCalendarDate = null
+                            },
+                        )
+                    }
+                }
                 when {
                     state.listFailed -> {
                         item {
@@ -880,6 +911,66 @@ private fun HistoryView(
                                 actionTestTag = "historyEmptyAddEntry",
                                 onAction = onQuickAddEntry,
                             )
+                        }
+                    }
+                    showCalendarView && displayedCalendarMonth != null -> {
+                        val filteredEntries = monthGroups.flatMap { it.entries }
+                        val canGoPrevCal = baseCalendarMonth != null &&
+                            shiftHistoryCalendarMonth(baseCalendarMonth, calendarMonthOffset - 1, calendarSystem) != null
+                        val canGoNextCal = baseCalendarMonth != null &&
+                            shiftHistoryCalendarMonth(baseCalendarMonth, calendarMonthOffset + 1, calendarSystem) != null
+                        item(key = "historyCalendar") {
+                            HistoryCalendarCard(
+                                month = displayedCalendarMonth,
+                                entries = filteredEntries,
+                                selectedDateIso = selectedCalendarDate,
+                                todayIso = todayIso,
+                                canGoPrev = canGoPrevCal,
+                                canGoNext = canGoNextCal,
+                                onPrevMonth = {
+                                    calendarMonthOffset -= 1
+                                    selectedCalendarDate = null
+                                },
+                                onNextMonth = {
+                                    calendarMonthOffset += 1
+                                    selectedCalendarDate = null
+                                },
+                                onSelectDate = { selectedCalendarDate = it },
+                            )
+                        }
+                        val calendarVisibleEntries = if (selectedCalendarDate != null) {
+                            filteredEntries.filter { it.occurredOn == selectedCalendarDate }
+                        } else {
+                            filteredEntries.filter { entry ->
+                                val d = runCatching { LocalDate.parse(entry.occurredOn) }.getOrNull()
+                                d != null && AppCalendar.monthOf(d, calendarSystem) == displayedCalendarMonth
+                            }
+                        }
+                        if (calendarVisibleEntries.isEmpty()) {
+                            item(key = "historyCalendarEmpty") {
+                                OutlinedCard(
+                                    modifier = Modifier.fillMaxWidth().testTag("historyCalendarEmpty"),
+                                    shape = SectionCardShape,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    colors = CardDefaults.outlinedCardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    ),
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (selectedCalendarDate != null) R.string.history_calendar_empty_day
+                                            else R.string.history_calendar_empty_month,
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(16.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            items(calendarVisibleEntries, key = { "cal:${it.id}" }) { entry ->
+                                HistoryRecordRow(entry) { ledger.inspectEntry(entry.id) }
+                            }
                         }
                     }
                     displayItems.isEmpty() -> {
@@ -1169,6 +1260,22 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
                     }
                 }
             }
+            val entryTags = remember(entry.tags) { org.unishiasy.vehiclelog.data.parseEntryTags(entry.tags) }
+            if (entryTags.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().testTag("entryTags:${entry.id}"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    entryTags.take(3).forEach { tag ->
+                        StatusPill(
+                            text = "#$tag",
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1294,7 +1401,8 @@ private fun EntryForm(
     val isFuel = draft.category == EntryCategory.Fuel
     val isPolicy = draft.category == EntryCategory.Insurance
 
-    val hasOptionalData = draft.editing && (draft.notes.isNotBlank() || !draft.receiptPhotoUri.isNullOrBlank())
+    val hasOptionalData = draft.editing &&
+        (draft.notes.isNotBlank() || !draft.receiptPhotoUri.isNullOrBlank() || draft.tags.isNotEmpty())
     val hasDetailsError = state.fieldErrors.containsKey(EntryField.Notes)
     var detailsExpanded by rememberSaveable(draft.id) { mutableStateOf(hasOptionalData || hasDetailsError) }
     LaunchedEffect(hasDetailsError) {
@@ -1717,6 +1825,70 @@ private fun EntryForm(
                         imeAction = ImeAction.Done,
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    val presetTags = remember(language) {
+                        when (language) {
+                            AppLanguage.PERSIAN -> listOf("سفر", "اسنپ / تپسی", "سرویس دوره‌ای", "گارانتی", "اضطراری")
+                            AppLanguage.ENGLISH -> listOf("Trip", "Rideshare", "Routine service", "Warranty", "Emergency")
+                        }
+                    }
+                    var customTagInput by rememberSaveable(draft.id) { mutableStateOf("") }
+                    Text(
+                        text = stringResource(R.string.ledger_tags_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val allShownTags = remember(presetTags, draft.tags) {
+                        (presetTags + draft.tags.filter { custom ->
+                            presetTags.none { it.equals(custom, ignoreCase = true) }
+                        })
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().testTag("ledgerTagsGroup"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        allShownTags.forEach { tag ->
+                            val isSelected = draft.tags.any { it.equals(tag, ignoreCase = true) }
+                            LedgerFilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    quickDateHaptics.tick()
+                                    ledger.toggleDraftTag(tag)
+                                },
+                                enabled = enabled,
+                                shape = VehicleLogShapes.medium,
+                                label = { Text("#$tag") },
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerTag:$tag"),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = customTagInput,
+                            onValueChange = { customTagInput = it },
+                            enabled = enabled,
+                            singleLine = true,
+                            placeholder = { Text(stringResource(R.string.ledger_tag_custom_placeholder)) },
+                            shape = VehicleLogShapes.medium,
+                            modifier = Modifier.weight(1f).testTag("ledgerTagInput"),
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                ledger.addCustomDraftTag(customTagInput)
+                                customTagInput = ""
+                            },
+                            enabled = enabled && customTagInput.isNotBlank(),
+                            shape = VehicleLogShapes.medium,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("ledgerTagAdd"),
+                        ) {
+                            Text(stringResource(R.string.ledger_tag_add))
+                        }
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     val photoContext = LocalContext.current
                     val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->

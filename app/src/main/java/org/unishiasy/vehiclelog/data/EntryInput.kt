@@ -23,7 +23,33 @@ data class EntryInput(
     val policyDiscountPercent: Int? = null,
     val policyCoverageRials: Long? = null,
     val receiptPhotoUri: String? = null,
+    val tags: String? = null,
 )
+
+private const val MAX_ENTRY_TAGS = 6
+private const val MAX_ENTRY_TAG_LENGTH = 32
+
+internal fun parseEntryTags(raw: String?): List<String> {
+    if (raw.isNullOrBlank()) return emptyList()
+    val seen = LinkedHashSet<String>()
+    val result = mutableListOf<String>()
+    for (part in raw.split(',', '،')) {
+        val cleaned = part.trim().take(MAX_ENTRY_TAG_LENGTH)
+        if (cleaned.isNotEmpty() && seen.add(cleaned.lowercase())) {
+            result.add(cleaned)
+            if (result.size >= MAX_ENTRY_TAGS) break
+        }
+    }
+    return result
+}
+
+internal fun normalizeEntryTags(tags: Iterable<String>): String? {
+    val parsed = parseEntryTags(tags.joinToString(","))
+    return parsed.takeIf { it.isNotEmpty() }?.joinToString(",")
+}
+
+internal fun normalizeEntryTags(raw: String?): String? =
+    parseEntryTags(raw).takeIf { it.isNotEmpty() }?.joinToString(",")
 
 internal fun policyReminderId(entryId: UUID): UUID =
     UUID.nameUUIDFromBytes("policy-expiry:$entryId".toByteArray())

@@ -39,4 +39,5 @@ data class EntryEntity(
     val policyDiscountPercent: Int? = null,
     val policyCoverageRials: Long? = null,
     @ColumnInfo(name = "receipt_photo_uri") val receiptPhotoUri: String? = null,
+    @ColumnInfo(name = "tags") val tags: String? = null,
 )

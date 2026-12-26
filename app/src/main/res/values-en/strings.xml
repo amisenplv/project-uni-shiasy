@@ -590,4 +590,22 @@
     <string name="ledger_receipt_photo_local_note">Receipt photos stay on this device only and are not included in JSON backups.</string>
     <string name="detail_receipt_photo_label">Receipt photo</string>
     <string name="detail_receipt_photo_tap_expand">Tap to view full screen</string>
+
+    <!-- History Calendar View -->
+    <string name="history_view_list">List</string>
+    <string name="history_view_calendar">Calendar</string>
+    <string name="history_calendar_empty_day">No entries on this day.</string>
+    <string name="history_calendar_empty_month">No entries in this month.</string>
+    <string name="history_calendar_clear_day">Show full month</string>
+
+    <!-- Entry Tags -->
+    <string name="ledger_tags_label">Tags (optional)</string>
+    <string name="ledger_tag_custom_placeholder">Custom tag...</string>
+    <string name="ledger_tag_add">Add</string>
+    <string name="detail_tags_label">Tags</string>
+
+    <!-- Home Screen Widget -->
+    <string name="widget_summary_description">Shows monthly spend, odometer, and quick fuel logging</string>
+    <string name="widget_quick_fuel">+ Log fuel</string>
+    <string name="widget_no_vehicle">No vehicle added</string>
 </resources>

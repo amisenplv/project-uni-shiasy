@@ -146,6 +146,7 @@ class LedgerRepository internal constructor(
                 policyDiscountPercent = input.policyDiscountPercent,
                 policyCoverageRials = input.policyCoverageRials,
                 receiptPhotoUri = input.receiptPhotoUri?.trim()?.takeIf { VehiclePhotoStorage.isValidPhotoUri(it) },
+                tags = normalizeEntryTags(input.tags),
             )
             val existing = dao.findById(entry.id)
             if (existing != null) {
@@ -235,6 +236,7 @@ class LedgerRepository internal constructor(
             policyDiscountPercent = input.policyDiscountPercent,
             policyCoverageRials = input.policyCoverageRials,
             receiptPhotoUri = sanitizedReceiptPhoto,
+            tags = normalizeEntryTags(input.tags),
         )
         if (updated == 0) return@saveEntry EntrySaveResult.NotFound
         val oldPhoto = existing.receiptPhotoUri

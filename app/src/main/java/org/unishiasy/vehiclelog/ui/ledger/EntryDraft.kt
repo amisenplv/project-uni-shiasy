@@ -11,6 +11,8 @@ import org.unishiasy.vehiclelog.data.EntryWithReading
 import org.unishiasy.vehiclelog.data.LinkedReadingEdit
 import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
+import org.unishiasy.vehiclelog.data.normalizeEntryTags
+import org.unishiasy.vehiclelog.data.parseEntryTags
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.parseFuelVolumeMl
 import org.unishiasy.vehiclelog.domain.AppCalendar
@@ -251,6 +253,7 @@ internal data class EntryDraft(
     val serviceReminderIntervalKm: Long = DEFAULT_SERVICE_INTERVAL_KM,
     val serviceReminderIntervalMonths: Int = DEFAULT_SERVICE_INTERVAL_MONTHS,
     val receiptPhotoUri: String? = null,
+    val tags: List<String> = emptyList(),
 ) {
     companion object {
         fun create(
@@ -312,6 +315,7 @@ internal data class EntryDraft(
                     FuelPrice.entries.none { it.rialsPerLiter == rate }
                 }?.let { Money.formatTomanInput(it, language) }.orEmpty(),
                 receiptPhotoUri = entry.receiptPhotoUri,
+                tags = parseEntryTags(entry.tags),
             )
         }
     }
@@ -628,6 +632,7 @@ internal data class EntryDraft(
                 policyDiscountPercent = discountPercent.takeIf { isPolicy },
                 policyCoverageRials = coverageRials.takeIf { isPolicy },
                 receiptPhotoUri = receiptPhotoUri?.trim()?.takeIf { it.isNotEmpty() },
+                tags = normalizeEntryTags(tags),
             ),
             kilometers,
             edit,

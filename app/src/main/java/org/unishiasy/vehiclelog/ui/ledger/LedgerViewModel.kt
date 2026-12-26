@@ -132,6 +132,41 @@ internal class LedgerViewModel(
         }
     }
 
+    fun toggleDraftTag(tag: String) {
+        val current = state.value
+        val draft = current.draft ?: return
+        if (current.saving) return
+        val cleaned = tag.trim()
+        if (cleaned.isEmpty()) return
+        val exists = draft.tags.any { it.equals(cleaned, ignoreCase = true) }
+        val updated = if (exists) {
+            draft.tags.filterNot { it.equals(cleaned, ignoreCase = true) }
+        } else {
+            org.unishiasy.vehiclelog.data.parseEntryTags((draft.tags + cleaned).joinToString(","))
+        }
+        updateState {
+            it.copy(
+                draft = draft.copy(tags = updated),
+                draftChanged = true,
+            )
+        }
+    }
+
+    fun addCustomDraftTag(rawTag: String) {
+        val cleaned = rawTag.trim()
+        if (cleaned.isEmpty()) return
+        val current = state.value
+        val draft = current.draft ?: return
+        if (current.saving) return
+        val updated = org.unishiasy.vehiclelog.data.parseEntryTags((draft.tags + cleaned).joinToString(","))
+        updateState {
+            it.copy(
+                draft = draft.copy(tags = updated),
+                draftChanged = true,
+            )
+        }
+    }
+
     fun importDraftReceiptPhoto(importer: suspend () -> String?) {
         val current = state.value
         val draftId = current.draft?.id ?: return

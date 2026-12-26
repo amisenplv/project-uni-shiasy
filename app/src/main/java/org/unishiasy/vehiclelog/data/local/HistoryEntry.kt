@@ -22,4 +22,5 @@ data class HistoryEntry(
     val policyDiscountPercent: Int? = null,
     val policyCoverageRials: Long? = null,
     val receiptPhotoUri: String? = null,
+    val tags: String? = null,
 )

@@ -174,6 +174,11 @@ class MainActivity : ComponentActivity() {
         (application as VehicleLedgerApplication).container.reconcileReminderSchedule()
     }
 
+    override fun onStop() {
+        super.onStop()
+        org.unishiasy.vehiclelog.widget.FarmoonSummaryWidgetProvider.requestUpdate(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
