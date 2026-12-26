@@ -14,11 +14,21 @@ internal data class VehicleCatalogEntry(
 }
 
 internal class VehicleCatalog(entries: List<VehicleCatalogEntry>) {
-    private val index = entries.sortedBy { it.key }.map { entry ->
+    private val orderedEntries = entries.withIndex()
+        .sortedWith(
+            compareBy<IndexedValue<VehicleCatalogEntry>>(
+                { manufacturerPriority(it.value.manufacturer) },
+                { if (manufacturerPriority(it.value.manufacturer) < UNKNOWN_BRAND_PRIORITY) it.index else 0 },
+                { it.value.key },
+            ),
+        )
+        .map { it.value }
+
+    private val index = orderedEntries.map { entry ->
         entry to normalizeVehicleSearch((listOf(entry.displayLabel) + entry.aliases).joinToString(" "))
     }
 
-    val manufacturers: List<String> = entries.map { it.manufacturer }.distinct()
+    val manufacturers: List<String> = orderedEntries.map { it.manufacturer }.distinct()
 
     val isEmpty: Boolean get() = index.isEmpty()
 
@@ -35,6 +45,52 @@ internal class VehicleCatalog(entries: List<VehicleCatalogEntry>) {
         return filtered.mapNotNull { (entry, text) ->
             entry.takeIf { terms.all { text.contains(it) } }
         }
+    }
+
+    private companion object {
+        private val POPULAR_MANUFACTURERS = listOf(
+            "ایران‌خودرو",
+            "سایپا",
+            "پارس‌خودرو",
+            "زامیاد",
+            "مدیران‌خودرو",
+            "فونیکس / چری",
+            "فونیکس",
+            "کرمان‌موتور",
+            "بهمن‌موتور",
+            "چانگان",
+            "آرین‌پارس",
+            "فرداموتورز",
+            "مکث‌موتور",
+            "ایران‌خودرو دیزل",
+            "آمیکو",
+            "اکستریم",
+            "ام‌جی",
+            "جیلی",
+            "سانگ‌یانگ",
+            "بی‌وای‌دی",
+            "هیوندای",
+            "کیا",
+            "تویوتا",
+            "رنو",
+            "نیسان",
+            "مزدا",
+            "سوزوکی",
+            "میتسوبیشی",
+            "هوندا",
+            "پژو",
+            "سیتروئن",
+            "لکسوس",
+            "فولکس‌واگن",
+            "جتا",
+            "مرسدس‌بنز",
+            "بی‌ام‌و",
+        ).withIndex().associate { (rank, name) -> name to rank }
+
+        private val UNKNOWN_BRAND_PRIORITY = POPULAR_MANUFACTURERS.size
+
+        private fun manufacturerPriority(manufacturer: String): Int =
+            POPULAR_MANUFACTURERS[manufacturer] ?: UNKNOWN_BRAND_PRIORITY
     }
 }
 

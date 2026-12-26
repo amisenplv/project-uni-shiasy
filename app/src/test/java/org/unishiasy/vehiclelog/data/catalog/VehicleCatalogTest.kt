@@ -108,6 +108,18 @@ class VehicleCatalogTest {
         assertTrue(zamyadEntries.all { it.manufacturer == "زامیاد" })
         assertTrue(catalog.search("تارا", manufacturer = "ایران‌خودرو").any { it.key == "ikco-tara" })
         assertTrue(catalog.search("تارا", manufacturer = "سایپا").isEmpty())
+
+        // Unfiltered list starts with IKCO, then Saipa, then Pars Khodro, before rarer imports.
+        assertEquals("ایران‌خودرو", allEntries.first().manufacturer)
+        val ikcoLastIndex = allEntries.indexOfLast { it.manufacturer == "ایران‌خودرو" }
+        val saipaFirstIndex = allEntries.indexOfFirst { it.manufacturer == "سایپا" }
+        val saipaLastIndex = allEntries.indexOfLast { it.manufacturer == "سایپا" }
+        val parsFirstIndex = allEntries.indexOfFirst { it.manufacturer == "پارس‌خودرو" }
+        val alfaIndex = allEntries.indexOfFirst { it.manufacturer == "آلفارومئو" }
+        assertEquals(ikcoLastIndex + 1, saipaFirstIndex)
+        assertEquals(saipaLastIndex + 1, parsFirstIndex)
+        assertTrue(parsFirstIndex < alfaIndex)
+        assertEquals(listOf("ایران‌خودرو", "سایپا", "پارس‌خودرو"), catalog.manufacturers.take(3))
     }
 
     private fun fixtureCatalog(): VehicleCatalog = checkNotNull(
