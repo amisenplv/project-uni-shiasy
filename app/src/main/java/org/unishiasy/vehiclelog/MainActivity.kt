@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.View
 import android.view.animation.PathInterpolator
 import androidx.activity.ComponentActivity
@@ -22,17 +21,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import org.unishiasy.vehiclelog.ui.components.FarmoonSplashOverlay
 import org.unishiasy.vehiclelog.ui.home.HomeViewModel
 import org.unishiasy.vehiclelog.ui.reminders.RemindersViewModel
 import org.unishiasy.vehiclelog.ui.reminders.ReminderNotificationOptions
@@ -233,18 +240,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        val splashDeadlineMs = SystemClock.elapsedRealtime() + 1_200L
-        splashScreen.setKeepOnScreenCondition {
-            val vState = vehicleViewModel.state.value
-            val stillLoading = vState.vehicles == null && !vState.listFailed
-            stillLoading && SystemClock.elapsedRealtime() < splashDeadlineMs
-        }
         splashScreen.setOnExitAnimationListener { splashScreenView ->
             splashScreenView.view.animate()
                 .alpha(0f)
-                .scaleX(1.04f)
-                .scaleY(1.04f)
-                .setDuration(220L)
+                .setDuration(120L)
                 .setInterpolator(PathInterpolator(0.23f, 1f, 0.32f, 1f))
                 .withEndAction { splashScreenView.remove() }
                 .start()
@@ -284,6 +283,9 @@ class MainActivity : ComponentActivity() {
             val themePalette by container.appearancePreferences.themePalette.collectAsState()
             val appLanguage by container.appearancePreferences.appLanguage.collectAsState()
             val calendarSystem by container.appearancePreferences.calendarSystem.collectAsState()
+            val vehicleUiState by vehicles.state.collectAsState()
+            val isAppReady = vehicleUiState.vehicles != null || vehicleUiState.listFailed
+            var showSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -302,20 +304,30 @@ class MainActivity : ComponentActivity() {
                 calendarSystem = calendarSystem,
                 darkTheme = darkTheme,
             ) {
-                LedgerHost(
-                    vehicles = vehicles,
-                    ledger = ledger,
-                    home = home,
-                    reminders = reminders,
-                    backupSettings = backupSettings,
-                    cloudSettings = cloudSettings,
-                    appearancePreferences = container.appearancePreferences,
-                    backupPreferences = container.backupPreferences,
-                    budgetPreferences = container.budgetPreferences,
-                    reportsExport = reportsExport,
-                    reminderPreferences = container.reminderPreferences,
-                ) {
-                    ReminderNotificationOptions(container.reminderNotifications, container::reconcileReminderSchedule)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LedgerHost(
+                        vehicles = vehicles,
+                        ledger = ledger,
+                        home = home,
+                        reminders = reminders,
+                        backupSettings = backupSettings,
+                        cloudSettings = cloudSettings,
+                        appearancePreferences = container.appearancePreferences,
+                        backupPreferences = container.backupPreferences,
+                        budgetPreferences = container.budgetPreferences,
+                        reportsExport = reportsExport,
+                        reminderPreferences = container.reminderPreferences,
+                    ) {
+                        ReminderNotificationOptions(container.reminderNotifications, container::reconcileReminderSchedule)
+                    }
+                    if (showSplash) {
+                        FarmoonSplashOverlay(
+                            isReady = isAppReady,
+                            darkTheme = darkTheme,
+                            onFinished = { showSplash = false },
+                            modifier = Modifier.zIndex(10f),
+                        )
+                    }
                 }
             }
         }

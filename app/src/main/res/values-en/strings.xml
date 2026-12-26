@@ -608,4 +608,8 @@
     <string name="widget_summary_description">Shows monthly spend, odometer, and quick fuel logging</string>
     <string name="widget_quick_fuel">+ Log fuel</string>
     <string name="widget_no_vehicle">No vehicle added</string>
+
+    <!-- Splash Screen -->
+    <string name="splash_tagline">Smart vehicle expense &amp; service ledger</string>
+    <string name="splash_loading">Preparing…</string>
 </resources>

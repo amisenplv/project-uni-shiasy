@@ -609,4 +609,8 @@
     <string name="widget_summary_description">نمایش هزینهٔ ماهانه، کارکرد خودرو و ثبت سریع سوخت</string>
     <string name="widget_quick_fuel">+ ثبت سوخت</string>
     <string name="widget_no_vehicle">خودرویی ثبت نشده</string>
+
+    <!-- Splash Screen -->
+    <string name="splash_tagline">دفترچهٔ هوشمند هزینه‌ها و سرویس خودرو</string>
+    <string name="splash_loading">در حال آماده‌سازی…</string>
 </resources>
