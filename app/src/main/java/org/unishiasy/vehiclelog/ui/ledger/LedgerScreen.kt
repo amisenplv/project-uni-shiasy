@@ -1173,17 +1173,20 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = amount,
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
                         )
                         if (mileage != null) {
                             Text(
                                 text = mileage,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.End,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -1217,24 +1217,17 @@ private fun HomeFuelSummaryCard(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth().testTag("homeFuelLatestPrice"),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_fuel_latest_price),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                        if (unitPrice != null) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                itemVerticalAlignment = Alignment.CenterVertically,
-                            ) {
+                    if (compactBento) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().testTag("homeFuelLatestPrice"),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_fuel_latest_price),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (unitPrice != null) {
                                 Text(
                                     text = stringResource(
                                         R.string.ledger_rate_per_liter,
@@ -1250,13 +1243,56 @@ private fun HomeFuelSummaryCard(
                                         color = semanticColors.information,
                                     )
                                 }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.home_fuel_not_recorded),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        } else {
+                        }
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().testTag("homeFuelLatestPrice"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = stringResource(R.string.home_fuel_not_recorded),
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = stringResource(R.string.home_fuel_latest_price),
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(end = 8.dp),
                             )
+                            if (unitPrice != null) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    itemVerticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.ledger_rate_per_liter,
+                                            "\u2066${Money.formatTomanInput(unitPrice, LocalAppLanguage.current)}\u2069",
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    if (!latestPriceRelativeDate.isNullOrBlank()) {
+                                        Text(
+                                            text = latestPriceRelativeDate,
+                                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrRtl),
+                                            color = semanticColors.information,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.home_fuel_not_recorded),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }

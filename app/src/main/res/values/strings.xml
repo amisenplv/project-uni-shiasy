@@ -240,6 +240,7 @@
     <string name="entry_type_service">سرویس</string>
     <string name="entry_type_fuel_desc">با حجم سوخت و قیمت هر لیتر</string>
     <string name="entry_type_expense_desc">تعویض روغن، تعمیر، قطعات و سایر هزینه‌ها</string>
+    <string name="entry_type_insurance_desc">بیمه شخص ثالث یا بدنه و تاریخ سررسید</string>
     <string name="entry_type_service_desc">تعویض روغن، تعمیر و تعویض قطعات</string>
     <string name="entry_type_selector_title">نوع ثبت</string>
     <string name="vehicle_select_title">انتخاب خودرو</string>
@@ -342,6 +343,7 @@
     <string name="trip_unit_toman">تومان</string>
     <string name="trip_unit_km">کیلومتر</string>
     <string name="trip_unit_l_per_100km">لیتر در ۱۰۰ کیلومتر</string>
+    <string name="trip_unit_l_per_100km_short">لیتر/۱۰۰</string>
     <string name="trip_unit_toman_per_km">تومان/کیلومتر</string>
     <string name="trip_reset">پاک کردن مقادیر</string>
     <string name="trip_cost_prompt">اطلاعات سفر را وارد کنید</string>

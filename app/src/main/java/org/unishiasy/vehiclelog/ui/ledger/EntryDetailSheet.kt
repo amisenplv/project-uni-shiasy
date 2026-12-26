@@ -60,6 +60,7 @@ import org.unishiasy.vehiclelog.data.local.HistoryEntry
 import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.Money
+import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
@@ -247,7 +248,7 @@ internal fun EntryDetailSheet(
             entry.linkedOdometerKm?.let { km ->
                 DetailFieldRow(
                     label = stringResource(R.string.detail_mileage_label),
-                    value = stringResource(R.string.ledger_kilometers, "\u2066${AppFormatters.formatDigits(km, language)}\u2069"),
+                    value = stringResource(R.string.ledger_kilometers, "\u2066${km.toLocaleGroupedDigits(language)}\u2069"),
                 )
             }
 

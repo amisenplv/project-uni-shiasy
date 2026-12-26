@@ -214,7 +214,7 @@
     <string name="home_notebook_reminders">Reminders</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_mode">Theme mode</string>
-    <string name="settings_appearance_system">System default</string>
+    <string name="settings_appearance_system">System</string>
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>
     <string name="settings_data">Data</string>
@@ -239,6 +239,7 @@
     <string name="entry_type_service">Service</string>
     <string name="entry_type_fuel_desc">With fuel volume and price per liter</string>
     <string name="entry_type_expense_desc">Oil change, repair, parts, and other costs</string>
+    <string name="entry_type_insurance_desc">Third-party or comprehensive policy and expiry</string>
     <string name="entry_type_service_desc">Oil change, repair, and parts replacement</string>
     <string name="entry_type_selector_title">Entry type</string>
     <string name="vehicle_select_title">Select vehicle</string>
@@ -341,6 +342,7 @@
     <string name="trip_unit_toman">Toman</string>
     <string name="trip_unit_km">km</string>
     <string name="trip_unit_l_per_100km">L/100 km</string>
+    <string name="trip_unit_l_per_100km_short">L/100km</string>
     <string name="trip_unit_toman_per_km">Toman/km</string>
     <string name="trip_reset">Reset values</string>
     <string name="trip_cost_prompt">Enter trip details</string>
@@ -368,14 +370,14 @@
     <string name="home_fuel_not_recorded">Not recorded</string>
     <string name="home_fuel_delta_from_avg">%1$s vs. avg</string>
     <string name="home_fuel_delta_equal">Matches average</string>
-    <string name="home_cost_comparison_title">Monthly Spend Comparison</string>
+    <string name="home_cost_comparison_title">Month comparison</string>
     <string name="home_cost_this_month">This month</string>
     <string name="home_cost_previous_month">Last month</string>
     <string name="home_cost_fuel_label">Fuel</string>
     <string name="home_cost_other_label">Other</string>
     <string name="home_cost_total_label">Total</string>
     <string name="home_cost_mom_delta">%1$s vs. last month</string>
-    <string name="home_trends_title">Fuel Economy Trend</string>
+    <string name="home_trends_title">Economy Trend</string>
     <string name="home_trends_open_charts">Charts</string>
     <string name="home_trends_empty">Log at least two full-tank fill-ups to see your fuel economy trend.</string>
     <string name="home_trends_change_vs_prev">Recent change: %1$s</string>
@@ -384,11 +386,11 @@
     <!-- Tools Hub -->
     <string name="tools_title">Tools</string>
     <string name="tools_hub_subtitle">Useful vehicle calculators and utilities</string>
-    <string name="tools_trip_calculator_title">Trip Cost Calculator</string>
+    <string name="tools_trip_calculator_title">Trip &amp; Fuel Calculator</string>
     <string name="tools_trip_calculator_desc">Estimate fuel needed and trip cost</string>
     <string name="tools_vehicle_management_title">Manage Vehicles</string>
     <string name="tools_vehicle_management_desc">View, add, or switch active vehicle</string>
-    <string name="tools_reports_dashboard_title">Reports &amp; Charts</string>
+    <string name="tools_reports_dashboard_title">Stats &amp; Charts</string>
     <string name="tools_reports_dashboard_desc">Monthly summary and category breakdown</string>
     <string name="tools_settings_backup_title">Settings &amp; Backup</string>
     <string name="tools_settings_backup_desc">Language, calendar, theme, and manual backup</string>

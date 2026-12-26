@@ -544,7 +544,7 @@ fun TripCalculatorScreen(
                             placeholder = { Text(stringResource(R.string.trip_consumption_hint)) },
                             trailingIcon = {
                                 Text(
-                                    text = stringResource(R.string.trip_unit_liter),
+                                    text = stringResource(R.string.trip_unit_l_per_100km_short),
                                     color = colors.onSurfaceVariant,
                                     modifier = Modifier.padding(end = 12.dp),
                                 )

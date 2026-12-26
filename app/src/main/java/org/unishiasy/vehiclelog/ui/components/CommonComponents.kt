@@ -853,7 +853,7 @@ fun EntrySelectorSheet(
             SelectorOptionRow(
                 title = stringResource(R.string.ledger_register_insurance),
                 iconRes = R.drawable.ic_insurance,
-                detail = stringResource(R.string.ledger_policy_options),
+                detail = stringResource(R.string.entry_type_insurance_desc),
                 enabled = !selecting,
                 onClick = { select(onSelectInsurance) },
                 testTag = "selectorOption:insurance",
