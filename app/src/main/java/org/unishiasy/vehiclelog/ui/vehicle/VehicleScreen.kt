@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +46,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -640,7 +642,12 @@ private fun VehicleCatalogPicker(
     onSelect: (VehicleCatalogEntry) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(catalog, query) { catalog.search(query) }
+    var selectedManufacturer by rememberSaveable { mutableStateOf<String?>(null) }
+    val manufacturers = catalog.manufacturers
+    val results = remember(catalog, query, selectedManufacturer) {
+        catalog.search(query, selectedManufacturer)
+    }
+    val language = LocalAppLanguage.current
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
@@ -659,6 +666,29 @@ private fun VehicleCatalogPicker(
                     shape = VehicleLogShapes.medium,
                     singleLine = true,
                 )
+                if (manufacturers.size > 1) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().testTag("vehicleCatalogBrands"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        item(key = "__all__") {
+                            FilterChip(
+                                selected = selectedManufacturer == null,
+                                onClick = { selectedManufacturer = null },
+                                label = { Text(stringResource(R.string.vehicle_catalog_all_brands)) },
+                            )
+                        }
+                        items(manufacturers, key = { it }) { brand ->
+                            FilterChip(
+                                selected = selectedManufacturer == brand,
+                                onClick = {
+                                    selectedManufacturer = if (selectedManufacturer == brand) null else brand
+                                },
+                                label = { Text(brand) },
+                            )
+                        }
+                    }
+                }
                 if (results.isEmpty()) {
                     Text(
                         stringResource(R.string.vehicle_catalog_no_matches),
@@ -667,7 +697,7 @@ private fun VehicleCatalogPicker(
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         items(results, key = { it.key }) { entry ->
@@ -675,7 +705,27 @@ private fun VehicleCatalogPicker(
                                 onClick = { onSelect(entry) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             ) {
-                                Text(entry.displayLabel, modifier = Modifier.fillMaxWidth())
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(entry.displayLabel, modifier = Modifier.fillMaxWidth())
+                                    entry.tankCapacityLiters?.let { liters ->
+                                        val plain = java.math.BigDecimal.valueOf(liters)
+                                            .stripTrailingZeros().toPlainString()
+                                        val formatted = if (language == AppLanguage.PERSIAN) {
+                                            AppFormatters.formatDigits(plain.replace('.', '٫'), language)
+                                        } else {
+                                            plain
+                                        }
+                                        Text(
+                                            text = stringResource(R.string.vehicle_tank_capacity_summary, formatted),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

@@ -77,6 +77,39 @@ class VehicleCatalogTest {
         assertRejected(document("""{$record,"aliases":["نمونه",false]}"""), "entries[0].aliases[1]")
     }
 
+    @Test
+    fun loadsBundledIranianCatalogWithBaselineKeysTankCapacitiesAndBrandFilter() {
+        val assetFile = java.io.File("src/main/assets/vehicle_catalog_ir.json")
+        assertTrue("Bundled catalog asset missing: ${assetFile.absolutePath}", assetFile.isFile)
+        val catalog = assetFile.bufferedReader(Charsets.UTF_8).use(VehicleCatalogLoader::load)
+
+        val allEntries = catalog.search("")
+        assertTrue("Expected expanded catalog (>= 150), got ${allEntries.size}", allEntries.size >= 150)
+        assertTrue("Expected multiple brands (>= 20), got ${catalog.manufacturers.size}", catalog.manufacturers.size >= 20)
+        assertTrue("Expected all bundled entries to have positive tank capacity", allEntries.all { (it.tankCapacityLiters ?: 0.0) > 0.0 })
+
+        val byKey = allEntries.associateBy { it.key }
+        for (baselineKey in listOf(
+            "ikco-peugeot-206-t2",
+            "ikco-tara",
+            "saipa-pride-151",
+            "saipa-shahin",
+            "parskhodro-l90",
+            "mvm-x22-pro",
+            "chery-tiggo-7-pro",
+            "kerman-kmc-t8",
+            "bahman-fidelity-prime",
+        )) {
+            assertTrue("Missing baseline key: $baselineKey", baselineKey in byKey)
+        }
+
+        val zamyadEntries = catalog.search("", manufacturer = "زامیاد")
+        assertTrue(zamyadEntries.isNotEmpty())
+        assertTrue(zamyadEntries.all { it.manufacturer == "زامیاد" })
+        assertTrue(catalog.search("تارا", manufacturer = "ایران‌خودرو").any { it.key == "ikco-tara" })
+        assertTrue(catalog.search("تارا", manufacturer = "سایپا").isEmpty())
+    }
+
     private fun fixtureCatalog(): VehicleCatalog = checkNotNull(
         javaClass.getResourceAsStream("/vehicle_catalog_fixture.json"),
     ).bufferedReader(Charsets.UTF_8).use(VehicleCatalogLoader::load)

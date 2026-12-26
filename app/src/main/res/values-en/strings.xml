@@ -12,6 +12,7 @@
     <string name="vehicle_optional_details">Optional vehicle details</string>
     <string name="vehicle_catalog_select">Choose from vehicle models</string>
     <string name="vehicle_catalog_search">Search vehicle make or model</string>
+    <string name="vehicle_catalog_all_brands">All brands</string>
     <string name="vehicle_catalog_no_matches">No matching vehicle found. Try another search or enter the name manually.</string>
     <string name="vehicle_catalog_close">Back to form</string>
     <string name="vehicle_year">Model year</string>

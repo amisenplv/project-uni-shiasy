@@ -18,14 +18,21 @@ internal class VehicleCatalog(entries: List<VehicleCatalogEntry>) {
         entry to normalizeVehicleSearch((listOf(entry.displayLabel) + entry.aliases).joinToString(" "))
     }
 
+    val manufacturers: List<String> = entries.map { it.manufacturer }.distinct()
+
     val isEmpty: Boolean get() = index.isEmpty()
 
-    fun search(query: String): List<VehicleCatalogEntry> {
+    fun search(query: String, manufacturer: String? = null): List<VehicleCatalogEntry> {
         val normalized = normalizeVehicleSearch(query)
-        if (normalized.isEmpty()) return index.map { it.first }
+        val filtered = if (manufacturer == null) {
+            index
+        } else {
+            index.filter { (entry, _) -> entry.manufacturer == manufacturer }
+        }
+        if (normalized.isEmpty()) return filtered.map { it.first }
 
         val terms = normalized.split(' ')
-        return index.mapNotNull { (entry, text) ->
+        return filtered.mapNotNull { (entry, text) ->
             entry.takeIf { terms.all { text.contains(it) } }
         }
     }

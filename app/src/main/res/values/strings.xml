@@ -13,6 +13,7 @@
     <string name="vehicle_optional_details">مشخصات اختیاری خودرو</string>
     <string name="vehicle_catalog_select">انتخاب خودرو از فهرست مدل‌ها</string>
     <string name="vehicle_catalog_search">جست‌وجوی نام یا مدل خودرو</string>
+    <string name="vehicle_catalog_all_brands">همه برندها</string>
     <string name="vehicle_catalog_no_matches">خودرویی پیدا نشد. عبارت دیگری را جست‌وجو کنید یا نام خودرو را دستی وارد کنید.</string>
     <string name="vehicle_catalog_close">بازگشت به فرم</string>
     <string name="vehicle_year">سال تولید</string>
