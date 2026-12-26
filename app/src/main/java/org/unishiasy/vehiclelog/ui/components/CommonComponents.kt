@@ -1084,6 +1084,7 @@ internal fun categoryIconRes(categoryKey: String): Int = when (categoryKey) {
     "oil_change" -> R.drawable.ic_drop
     "repair", "parts" -> R.drawable.ic_tool
     "insurance" -> R.drawable.ic_insurance
+    "wash" -> R.drawable.ic_car_wash
     else -> R.drawable.ic_file
 }
 
