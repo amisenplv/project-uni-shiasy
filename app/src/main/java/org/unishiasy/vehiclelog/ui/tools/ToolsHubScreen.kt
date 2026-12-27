@@ -55,6 +55,7 @@ fun ToolsHubScreen(
     currentVehicle: VehicleEntity? = null,
     bottomBar: @Composable () -> Unit = {},
     onOpenReportsExport: (() -> Unit)? = null,
+    onOpenTripLog: (() -> Unit)? = null,
 ) {
         Scaffold(
             modifier = modifier
@@ -87,6 +88,16 @@ fun ToolsHubScreen(
                     onClick = onOpenTripCalculator,
                     testTag = "toolsCard:tripCalculator",
                 )
+
+                if (onOpenTripLog != null) {
+                    ToolsNavigationCard(
+                        title = stringResource(R.string.tools_trip_log_title),
+                        subtitle = stringResource(R.string.tools_trip_log_desc),
+                        icon = painterResource(R.drawable.ic_pin),
+                        onClick = onOpenTripLog,
+                        testTag = "toolsCard:tripLog",
+                    )
+                }
 
                 // Vehicle Management Card
                 ToolsNavigationCard(

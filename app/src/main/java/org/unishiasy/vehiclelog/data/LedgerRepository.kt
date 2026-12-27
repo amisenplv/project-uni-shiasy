@@ -96,9 +96,13 @@ class LedgerRepository internal constructor(
             emptyList()
         }
 
-    suspend fun latestFuelUnitPriceRialsPerLiter(vehicleId: String): Long? =
+    suspend fun latestFuelUnitPriceRialsPerLiter(vehicleId: String, fuelType: String? = null): Long? =
         try {
-            val row = dao.latestFuelPriceRow(vehicleId) ?: return null
+            val row = if (fuelType != null) {
+                dao.latestFuelPriceRowByType(vehicleId, fuelType)
+            } else {
+                dao.latestFuelPriceRow(vehicleId)
+            } ?: return null
             org.unishiasy.vehiclelog.domain.Money.effectiveFuelUnitPriceRialsPerLiter(
                 explicitUnitPriceRialsPerLiter = row.fuelUnitPriceRialsPerLiter,
                 amountRials = row.amountRials,
@@ -151,6 +155,8 @@ class LedgerRepository internal constructor(
                 workMinutes = if (input.category == "income") input.workMinutes?.takeIf { it in 1..1440 } else null,
                 tripCount = if (input.category == "income") input.tripCount?.takeIf { it in 1..500 } else null,
                 commissionRials = if (input.category == "income") input.commissionRials?.takeIf { it >= 0L } else null,
+                fuelType = if (input.category == "fuel") input.fuelType?.takeIf { it in FUEL_TYPE_KEYS } else null,
+                missedPreviousFillUp = input.category == "fuel" && input.missedPreviousFillUp,
             )
             val existing = dao.findById(entry.id)
             if (existing != null) {
@@ -245,6 +251,8 @@ class LedgerRepository internal constructor(
             workMinutes = if (input.category == "income") input.workMinutes?.takeIf { it in 1..1440 } else null,
             tripCount = if (input.category == "income") input.tripCount?.takeIf { it in 1..500 } else null,
             commissionRials = if (input.category == "income") input.commissionRials?.takeIf { it >= 0L } else null,
+            fuelType = if (input.category == "fuel") input.fuelType?.takeIf { it in FUEL_TYPE_KEYS } else null,
+            missedPreviousFillUp = input.category == "fuel" && input.missedPreviousFillUp,
         )
         if (updated == 0) return@saveEntry EntrySaveResult.NotFound
         val oldPhoto = existing.receiptPhotoUri

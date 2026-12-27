@@ -96,7 +96,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -228,6 +230,7 @@ internal fun LedgerHost(
     budgetPreferences: BudgetPreferences? = null,
     reportsExport: ReportsExportViewModel? = null,
     reminderPreferences: ReminderPreferences? = null,
+    tripRepository: org.unishiasy.vehiclelog.data.TripRepository? = null,
     reminderNotificationOptions: @Composable () -> Unit = {},
 ) {
     val screenStateHolder = rememberSaveableStateHolder()
@@ -466,14 +469,52 @@ internal fun LedgerHost(
     }
 
     if (showHome) {
+        val hostScope = rememberCoroutineScope()
+        if (state.tripLogOpen && currentVehicle != null && tripRepository != null) {
+            BackHandler(onBack = ledger::closeTripLog)
+            val vehicleTrips by remember(tripRepository, currentVehicle.id) {
+                tripRepository.observeForVehicle(currentVehicle.id)
+            }.collectAsStateWithLifecycle(initialValue = emptyList())
+            org.unishiasy.vehiclelog.ui.tools.TripLogScreen(
+                vehicle = currentVehicle,
+                trips = vehicleTrips,
+                averageConsumptionL100Km = homeState?.fuelSummary?.averageConsumptionL100Km,
+                latestUnitPriceRialsPerLiter = homeState?.fuelSummary?.latestUnitPriceRialsPerLiter,
+                onSaveTrip = tripRepository::upsert,
+                onDeleteTrip = tripRepository::delete,
+                onBack = ledger::closeTripLog,
+            )
+            return
+        }
         if (state.tripCalculatorOpen) {
             BackHandler(onBack = ledger::closeTripCalculator)
+            val calcOriginDefault = stringResource(R.string.trip_calc_default_origin)
             TripCalculatorScreen(
                 initialConsumption = homeState?.fuelSummary?.averageConsumptionL100Km,
                 initialRatePerLiterToman = homeState?.fuelSummary?.latestUnitPriceRialsPerLiter
                     ?.takeIf { it > 0L }
                     ?.let { it / 10L },
                 onBack = ledger::closeTripCalculator,
+                onSaveToTripLog = if (currentVehicle != null && tripRepository != null) {
+                    { distKm, costRials ->
+                        hostScope.launch {
+                            tripRepository.upsert(
+                                org.unishiasy.vehiclelog.data.local.TripEntity(
+                                    id = java.util.UUID.randomUUID().toString(),
+                                    vehicleId = currentVehicle.id,
+                                    occurredOn = JalaliDates.captureDefaultDate(java.time.Clock.systemUTC()).toString(),
+                                    origin = calcOriginDefault,
+                                    destination = currentVehicle.displayLabel,
+                                    distanceKm = distKm,
+                                    purpose = "intercity",
+                                    estimatedFuelCostRials = costRials,
+                                    notes = null,
+                                    createdAtEpochMillis = System.currentTimeMillis(),
+                                ),
+                            )
+                        }
+                    }
+                } else null,
             )
             return
         }
@@ -563,6 +604,7 @@ internal fun LedgerHost(
                                     },
                                     bottomBar = {},
                                     onOpenReportsExport = if (reportsExport != null) ledger::openReportsExport else null,
+                                    onOpenTripLog = if (currentVehicle != null && tripRepository != null) ledger::openTripLog else null,
                                 )
                             }
                         }
@@ -1277,7 +1319,8 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
                     (entry.workMinutes != null && entry.workMinutes > 0) ||
                     (entry.tripCount != null && entry.tripCount > 0)
                 )
-            val hasMetadata = entry.fuelVolumeMl != null || !entry.stationName.isNullOrBlank() || entry.isFullTank || hasIncomeMetadata
+            val hasFuelTypeBadge = entry.category == "fuel" && !entry.fuelType.isNullOrBlank() && entry.fuelType != "regular"
+            val hasMetadata = entry.fuelVolumeMl != null || !entry.stationName.isNullOrBlank() || entry.isFullTank || hasIncomeMetadata || hasFuelTypeBadge
             if (hasMetadata) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -1368,6 +1411,14 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.testTag("entryFullTank:${entry.id}"),
+                        )
+                    }
+                    if (entry.category == "fuel" && !entry.fuelType.isNullOrBlank() && entry.fuelType != "regular") {
+                        StatusPill(
+                            text = stringResource(fuelTypeLabelRes(entry.fuelType)),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.testTag("entryFuelType:${entry.id}"),
                         )
                     }
                 }
@@ -1690,6 +1741,39 @@ private fun EntryForm(
     }
 
     if (isFuel) {
+        // Fuel Type Chips (Regular, Super, CNG, Diesel)
+        val fuelTypeHaptics = rememberFarmoonHaptics()
+        Column(
+            modifier = Modifier.fillMaxWidth().testTag("ledgerFuelTypeSection"),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.fuel_type_label),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                for (typeKey in org.unishiasy.vehiclelog.data.FUEL_TYPE_KEYS) {
+                    FilterChip(
+                        selected = draft.fuelType == typeKey,
+                        onClick = {
+                            fuelTypeHaptics.tick()
+                            ledger.selectFuelType(typeKey)
+                        },
+                        enabled = enabled,
+                        label = { Text(stringResource(fuelTypeLabelRes(typeKey))) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("fuelType:$typeKey"),
+                    )
+                }
+            }
+        }
+
         FuelPriceFields(draft, state, ledger, amountVisualTransformation)
 
         // Full Tank toggle
@@ -1727,6 +1811,46 @@ private fun EntryForm(
                         ledger.changeFullTank(checked)
                     },
                     modifier = Modifier.testTag("ledgerFullTankSwitch").semantics { contentDescription = fullTankLabel },
+                    enabled = enabled,
+                )
+            }
+        }
+
+        // Missed Previous Fill-up toggle
+        val missedLabel = stringResource(R.string.ledger_missed_previous_title)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = VehicleLogShapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = missedLabel,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.ledger_missed_previous_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val missedHaptics = rememberFarmoonHaptics()
+                Switch(
+                    checked = draft.missedPreviousFillUp,
+                    onCheckedChange = { checked ->
+                        missedHaptics.toggle(checked)
+                        ledger.changeMissedPreviousFillUp(checked)
+                    },
+                    modifier = Modifier.testTag("ledgerMissedPreviousSwitch").semantics { contentDescription = missedLabel },
                     enabled = enabled,
                 )
             }
@@ -2678,7 +2802,36 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        val parsedKm = draft.parsedValidKilometers()
+        if (!draft.editing && state.latestMileage != null) {
+            val modeHaptics = rememberFarmoonHaptics()
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("ledgerMileageModeRow"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = !draft.mileageTripMode,
+                    onClick = {
+                        modeHaptics.tick()
+                        ledger.changeMileageTripMode(false)
+                    },
+                    enabled = !state.saving,
+                    label = { Text(stringResource(R.string.ledger_mileage_mode_odometer), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("mileageMode:odometer"),
+                )
+                FilterChip(
+                    selected = draft.mileageTripMode,
+                    onClick = {
+                        modeHaptics.tick()
+                        ledger.changeMileageTripMode(true)
+                    },
+                    enabled = !state.saving,
+                    label = { Text(stringResource(R.string.ledger_mileage_mode_trip), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("mileageMode:trip"),
+                )
+            }
+        }
+
+        val parsedKm = draft.parsedValidKilometers(state.latestMileage)
         val occurredOnGregorian = if (draft.date.isBlank()) {
             draft.originalGregorianDate
         } else {
@@ -2711,15 +2864,38 @@ private fun EntryMileageFields(draft: EntryDraft, state: LedgerUiState, ledger: 
         }
 
         EntryTextField(
-            draft.mileage, EntryField.Mileage, R.string.ledger_vehicle_kilometers, state, ledger,
+            draft.mileage,
+            EntryField.Mileage,
+            if (draft.mileageTripMode && !draft.editing && state.latestMileage != null) {
+                R.string.ledger_trip_delta_label
+            } else {
+                R.string.ledger_vehicle_kilometers
+            },
+            state,
+            ledger,
             keyboard = KeyboardType.Number,
             enabled = !state.saving && !draft.omitMileage,
-            placeholder = R.string.ledger_placeholder_mileage,
+            placeholder = if (draft.mileageTripMode && !draft.editing && state.latestMileage != null) {
+                R.string.ledger_trip_delta_placeholder
+            } else {
+                R.string.ledger_placeholder_mileage
+            },
             hint = if (draft.originalMileage != null && !draft.omitMileage) R.string.ledger_keep_mileage else null,
             liveErrorMessage = liveConflictMessage,
             imeAction = ImeAction.Done,
             keyboardActions = KeyboardActions(onDone = { ledger.save() }),
         )
+        if (draft.mileageTripMode && !draft.editing && state.latestMileage != null && parsedKm != null && liveConflictMessage == null) {
+            Text(
+                text = stringResource(
+                    R.string.ledger_trip_delta_preview,
+                    parsedKm.toLocaleGroupedDigits(language),
+                ),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("ledgerTripDeltaPreview"),
+            )
+        }
 
         if (draft.originalMileage != null || draft.omitMileage) {
             if (draft.omitMileage) Text(stringResource(R.string.ledger_omit_mileage_hint))
@@ -3206,6 +3382,13 @@ private fun DeleteConfirmationDialog(
             }
         },
     )
+}
+
+internal fun fuelTypeLabelRes(fuelTypeKey: String): Int = when (fuelTypeKey) {
+    "super" -> R.string.fuel_type_super
+    "cng" -> R.string.fuel_type_cng
+    "diesel" -> R.string.fuel_type_diesel
+    else -> R.string.fuel_type_regular
 }
 
 internal fun incomeSourceLabelRes(sourceKey: String): Int = when (sourceKey) {

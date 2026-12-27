@@ -313,6 +313,7 @@ class MainActivity : ComponentActivity() {
                         budgetPreferences = container.budgetPreferences,
                         reportsExport = reportsExport,
                         reminderPreferences = container.reminderPreferences,
+                        tripRepository = container.tripRepository,
                     ) {
                         ReminderNotificationOptions(container.reminderNotifications, container::reconcileReminderSchedule)
                     }

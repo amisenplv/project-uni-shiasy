@@ -1,5 +1,6 @@
 package org.unishiasy.vehiclelog.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -13,4 +14,5 @@ data class VehicleEntity(
     val productionYearCalendar: String? = null,
     val tankCapacityMl: Long? = null,
     val photoUri: String? = null,
+    @ColumnInfo(name = "is_bi_fuel", defaultValue = "0") val isBiFuel: Boolean = false,
 )

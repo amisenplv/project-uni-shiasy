@@ -332,6 +332,9 @@ internal data class EntryDraft(
     val incomeTripCount: String = "",
     val incomeCommissionPercent: Int? = null,
     val incomeCommissionAmount: String = "",
+    val fuelType: String = "regular",
+    val missedPreviousFillUp: Boolean = false,
+    val mileageTripMode: Boolean = false,
 ) {
     companion object {
         fun create(
@@ -420,6 +423,8 @@ internal data class EntryDraft(
                 incomeWorkHours = workHoursText,
                 incomeTripCount = entry.tripCount?.let { AppFormatters.formatDigits(it, language) }.orEmpty(),
                 incomeCommissionAmount = if (hasCommission) Money.formatTomanInput(entry.commissionRials, language) else "",
+                fuelType = entry.fuelType ?: "regular",
+                missedPreviousFillUp = entry.missedPreviousFillUp,
             )
         }
     }
@@ -570,10 +575,15 @@ internal data class EntryDraft(
         return gross to null
     }
 
-    fun parsedValidKilometers(): Long? {
+    fun parsedValidKilometers(latestMileageKm: Long? = null): Long? {
         if (omitMileage || mileage.isBlank()) return null
         val digits = mileage.trim().normalizeInputDigits()
-        return digits.takeIf { it.all { digit -> digit in '0'..'9' } }?.toLongOrNull()
+        val parsed = digits.takeIf { it.all { digit -> digit in '0'..'9' } }?.toLongOrNull() ?: return null
+        return if (mileageTripMode && !editing && latestMileageKm != null) {
+            if (parsed <= 0L) null else saturatingAddKilometers(latestMileageKm, parsed)
+        } else {
+            parsed
+        }
     }
 
     fun effectiveServiceReminderThreshold(): ReminderThreshold =
@@ -754,7 +764,7 @@ internal data class EntryDraft(
             }
             null
         } else {
-            val parsed = parsedValidKilometers()
+            val parsed = parsedValidKilometers(fallbackMileageKm)
             if (parsed == null) errors[EntryField.Mileage] = R.string.ledger_mileage_invalid
             parsed
         }
@@ -844,6 +854,8 @@ internal data class EntryDraft(
                 workMinutes = parsedWorkMinutes.takeIf { isIncome },
                 tripCount = parsedTripCount.takeIf { isIncome },
                 commissionRials = parsedCommissionRials.takeIf { isIncome },
+                fuelType = fuelType.takeIf { isFuel },
+                missedPreviousFillUp = isFuel && missedPreviousFillUp,
             ),
             kilometers,
             edit,

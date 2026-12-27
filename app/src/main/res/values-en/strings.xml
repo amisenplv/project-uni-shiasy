@@ -698,4 +698,49 @@
     <string name="home_income_goal_sheet_subtitle">Setting a goal helps track your monthly earning pace.</string>
     <string name="home_income_goal_amount_label">Monthly goal amount (Toman)</string>
     <string name="home_income_goal_clear">Clear goal</string>
+
+    <!-- Bi-Fuel, Fuel Types & Smart Refueling -->
+    <string name="vehicle_bi_fuel_title">Bi-fuel vehicle (Petrol + CNG)</string>
+    <string name="vehicle_bi_fuel_subtitle">Keeps petrol and CNG stats &amp; prices separate</string>
+    <string name="vehicle_bi_fuel_badge">Bi-fuel</string>
+    <string name="fuel_type_label">Fuel type</string>
+    <string name="fuel_type_regular">Regular petrol</string>
+    <string name="fuel_type_super">Super petrol</string>
+    <string name="fuel_type_cng">CNG gas</string>
+    <string name="fuel_type_diesel">Diesel</string>
+    <string name="ledger_missed_previous_title">Missed previous fill-up</string>
+    <string name="ledger_missed_previous_subtitle">Resets the consumption interval so average L/100 km stays accurate</string>
+    <string name="detail_missed_previous_note">Previous fill-up was missed (gap excluded from average)</string>
+    <string name="ledger_mileage_mode_odometer">Total odometer</string>
+    <string name="ledger_mileage_mode_trip">Trip since last</string>
+    <string name="ledger_trip_delta_label">Trip distance since last (km)</string>
+    <string name="ledger_trip_delta_placeholder">e.g. 420</string>
+    <string name="ledger_trip_delta_preview">Final odometer: %1$s km</string>
+
+    <!-- Offline Trip Log -->
+    <string name="tools_trip_log_title">Trip Log</string>
+    <string name="tools_trip_log_desc">Log work, personal, and intercity trips with estimated fuel cost</string>
+    <string name="trip_log_title">Trip Log</string>
+    <string name="trip_log_add">Add trip</string>
+    <string name="trip_log_edit">Edit trip</string>
+    <string name="trip_log_empty_title">No trips logged yet</string>
+    <string name="trip_log_empty_desc">Log work, charter, or road trips to track distance and estimated fuel cost.</string>
+    <string name="trip_log_purpose_all">All</string>
+    <string name="trip_log_purpose_work">Work</string>
+    <string name="trip_log_purpose_personal">Personal</string>
+    <string name="trip_log_purpose_intercity">Intercity</string>
+    <string name="trip_log_origin_label">Origin</string>
+    <string name="trip_log_origin_placeholder">e.g. Tehran</string>
+    <string name="trip_log_destination_label">Destination</string>
+    <string name="trip_log_destination_placeholder">e.g. Karaj or Rasht</string>
+    <string name="trip_log_distance_label">Distance (km)</string>
+    <string name="trip_log_purpose_label">Trip purpose</string>
+    <string name="trip_log_estimated_cost_label">Estimated fuel cost</string>
+    <string name="trip_log_summary_trips">%1$s trips</string>
+    <string name="trip_log_summary_distance">%1$s km</string>
+    <string name="trip_log_saved">Trip saved to Trip Log.</string>
+    <string name="trip_log_deleted">Trip deleted.</string>
+    <string name="trip_log_delete">Delete trip</string>
+    <string name="trip_calc_save_to_log">Save to Trip Log</string>
+    <string name="trip_calc_default_origin">Calculated trip</string>
 </resources>

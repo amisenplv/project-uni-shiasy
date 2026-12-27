@@ -27,4 +27,6 @@ data class HistoryEntry(
     val workMinutes: Int? = null,
     val tripCount: Int? = null,
     val commissionRials: Long? = null,
+    val fuelType: String? = null,
+    val missedPreviousFillUp: Boolean = false,
 )

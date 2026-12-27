@@ -1577,6 +1577,7 @@ class HomeScreenRobolectricTest {
         override fun reminderDao(): ReminderDao = delegate.reminderDao()
         override fun backupDao(): BackupDao = delegate.backupDao()
         override fun entryTemplateDao(): org.unishiasy.vehiclelog.data.local.EntryTemplateDao = delegate.entryTemplateDao()
+        override fun tripDao(): org.unishiasy.vehiclelog.data.local.TripDao = delegate.tripDao()
         override fun clearAllTables() = delegate.clearAllTables()
         override fun createInvalidationTracker(): InvalidationTracker =
             InvalidationTracker(this, emptyMap(), emptyMap(), "vehicles", "entries", "odometer_readings", "reminders")

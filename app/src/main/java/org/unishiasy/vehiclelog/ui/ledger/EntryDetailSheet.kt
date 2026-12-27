@@ -212,6 +212,18 @@ internal fun EntryDetailSheet(
                 DetailFieldRow(stringResource(R.string.ledger_time), "\u2066${time.withLocaleDigits(language)}\u2069")
             }
             entry.fuelVolumeMl?.let { volumeMl ->
+                if (!entry.fuelType.isNullOrBlank() && entry.fuelType != "regular") {
+                    DetailFieldRow(
+                        label = stringResource(R.string.fuel_type_label),
+                        value = stringResource(fuelTypeLabelRes(entry.fuelType)),
+                    )
+                }
+                if (entry.missedPreviousFillUp) {
+                    DetailFieldRow(
+                        label = stringResource(R.string.ledger_missed_previous_title),
+                        value = stringResource(R.string.detail_missed_previous_note),
+                    )
+                }
                 val plain = BigDecimal.valueOf(volumeMl, 3).stripTrailingZeros().toPlainString()
                 val liters = if (language == AppLanguage.PERSIAN) {
                     AppFormatters.formatDigits(plain.replace('.', '٫'), language)

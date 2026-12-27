@@ -28,6 +28,15 @@ data class EntryInput(
     val workMinutes: Int? = null,
     val tripCount: Int? = null,
     val commissionRials: Long? = null,
+    val fuelType: String? = null,
+    val missedPreviousFillUp: Boolean = false,
+)
+
+val FUEL_TYPE_KEYS: List<String> = listOf(
+    "regular",
+    "super",
+    "cng",
+    "diesel",
 )
 
 val INCOME_SOURCE_KEYS: List<String> = listOf(

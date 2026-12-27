@@ -58,6 +58,7 @@ internal data class LedgerUiState(
     val inspectingEntryId: String? = null,
     val toolsOpen: Boolean = false,
     val tripCalculatorOpen: Boolean = false,
+    val tripLogOpen: Boolean = false,
     val reportsExportOpen: Boolean = false,
     val recentFuelStations: List<String> = emptyList(),
     val recentWashStations: List<String> = emptyList(),
@@ -265,15 +266,23 @@ internal class LedgerViewModel(
     }
 
     fun openTripCalculator() {
-        updateState { it.copy(toolsOpen = true, tripCalculatorOpen = true, reportsExportOpen = false) }
+        updateState { it.copy(toolsOpen = true, tripCalculatorOpen = true, tripLogOpen = false, reportsExportOpen = false) }
     }
 
     fun closeTripCalculator() {
         updateState { it.copy(tripCalculatorOpen = false) }
     }
 
+    fun openTripLog() {
+        updateState { it.copy(toolsOpen = true, tripLogOpen = true, tripCalculatorOpen = false, reportsExportOpen = false) }
+    }
+
+    fun closeTripLog() {
+        updateState { it.copy(tripLogOpen = false) }
+    }
+
     fun openReportsExport() {
-        updateState { it.copy(toolsOpen = true, tripCalculatorOpen = false, reportsExportOpen = true) }
+        updateState { it.copy(toolsOpen = true, tripCalculatorOpen = false, tripLogOpen = false, reportsExportOpen = true) }
     }
 
     fun closeReportsExport() {
@@ -281,7 +290,7 @@ internal class LedgerViewModel(
     }
 
     fun closeTools() {
-        updateState { it.copy(toolsOpen = false, tripCalculatorOpen = false, reportsExportOpen = false) }
+        updateState { it.copy(toolsOpen = false, tripCalculatorOpen = false, tripLogOpen = false, reportsExportOpen = false) }
     }
 
     fun clearVehicleState() {
@@ -588,6 +597,10 @@ internal class LedgerViewModel(
             closeTripCalculator()
             return
         }
+        if (current.tripLogOpen) {
+            closeTripLog()
+            return
+        }
         if (current.reportsExportOpen) {
             closeReportsExport()
             return
@@ -736,6 +749,44 @@ internal class LedgerViewModel(
 
     fun changeFullTank(isFullTank: Boolean) = change(emptySet()) {
         it.copy(isFullTank = isFullTank)
+    }
+
+    fun changeMissedPreviousFillUp(missed: Boolean) = change(emptySet()) {
+        it.copy(missedPreviousFillUp = missed)
+    }
+
+    fun changeMileageTripMode(tripMode: Boolean) = change(setOf(EntryField.Mileage)) {
+        if (it.mileageTripMode == tripMode) it else it.copy(mileageTripMode = tripMode, mileage = "")
+    }
+
+    fun selectFuelType(fuelType: String) {
+        val current = state.value
+        val draft = current.draft ?: return
+        if (current.saving || draft.fuelType == fuelType) return
+        change(emptySet()) { it.copy(fuelType = fuelType) }
+        val vehicleId = current.vehicle?.id ?: return
+        if (!draft.editing && draft.amount.isBlank() && draft.volume.isBlank()) {
+            viewModelScope.launch {
+                val lastPrice = repository.latestFuelUnitPriceRialsPerLiter(vehicleId, fuelType) ?: return@launch
+                updateState { latest ->
+                    val d = latest.draft ?: return@updateState latest
+                    if (d.vehicleId != vehicleId || d.fuelType != fuelType || d.amount.isNotBlank() || d.volume.isNotBlank()) {
+                        return@updateState latest
+                    }
+                    val matchingPreset = FuelPrice.entries.firstOrNull { it.rialsPerLiter == lastPrice }
+                    latest.copy(
+                        draft = if (matchingPreset != null) {
+                            d.copy(fuelPrice = matchingPreset, customFuelPrice = "")
+                        } else {
+                            d.copy(
+                                fuelPrice = FuelPrice.Custom,
+                                customFuelPrice = org.unishiasy.vehiclelog.domain.Money.formatTomanInput(lastPrice, appLanguage.value),
+                            )
+                        },
+                    )
+                }
+            }
+        }
     }
 
     fun toggleMileageRemoval() = change(setOf(EntryField.Mileage)) {

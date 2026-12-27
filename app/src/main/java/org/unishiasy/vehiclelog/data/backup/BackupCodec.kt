@@ -64,7 +64,9 @@ internal object BackupCodec {
                 "catalogKey" to JsonPrimitive(it.catalogKey), "productionYear" to JsonPrimitive(it.productionYear),
                 "productionYearCalendar" to JsonPrimitive(it.productionYearCalendar),
                 "tankCapacityMl" to JsonPrimitive(it.tankCapacityMl),
-            )
+            ).let { fields ->
+                if (it.isBiFuel) JsonObject(fields + ("isBiFuel" to JsonPrimitive(true))) else fields
+            }
         }
         output.appendRows("entries", snapshot.entries.sortedBy { it.id }) {
             record(
@@ -87,6 +89,8 @@ internal object BackupCodec {
                     it.workMinutes?.let { put("workMinutes", JsonPrimitive(it)) }
                     it.tripCount?.let { put("tripCount", JsonPrimitive(it)) }
                     it.commissionRials?.let { put("commissionRials", JsonPrimitive(it)) }
+                    it.fuelType?.let { put("fuelType", JsonPrimitive(it)) }
+                    if (it.missedPreviousFillUp) put("missedPreviousFillUp", JsonPrimitive(true))
                 }
                 if (extras.isEmpty()) fields else JsonObject(fields + extras)
             }
@@ -112,12 +116,13 @@ internal object BackupCodec {
         val f = Fields(
             row.asObject(),
             required = setOf("id", "kind", "displayLabel", "catalogKey", "productionYear", "productionYearCalendar"),
-            optional = setOf("tankCapacityMl"),
+            optional = setOf("tankCapacityMl", "isBiFuel"),
         )
         val year = f.optionalInteger("productionYear")
         checkSnapshot(year == null || year in 1..9999, BackupError.InvalidVehicle)
         return VehicleEntity(f.text("id"), f.text("kind"), f.text("displayLabel"), f.optionalText("catalogKey"),
-            year?.toInt(), f.optionalText("productionYearCalendar"), f.optionalInteger("tankCapacityMl"))
+            year?.toInt(), f.optionalText("productionYearCalendar"), f.optionalInteger("tankCapacityMl"),
+            isBiFuel = f.boolean("isBiFuel", default = false))
     }
 
     private fun readEntry(row: JsonElement, version: Long): EntryEntity {
@@ -133,6 +138,7 @@ internal object BackupCodec {
                 "stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn",
                 "policyReminder", "policyInsurer", "policyNumber", "policyDiscountPercent", "policyCoverageRials",
                 "tags", "incomeSource", "workMinutes", "tripCount", "commissionRials",
+                "fuelType", "missedPreviousFillUp",
             ),
         )
         val minute = f.optionalInteger("occurredAtMinute")
@@ -161,6 +167,8 @@ internal object BackupCodec {
             workMinutes = workMinutes?.toInt(),
             tripCount = tripCount?.toInt(),
             commissionRials = commissionRials,
+            fuelType = f.optionalText("fuelType"),
+            missedPreviousFillUp = f.boolean("missedPreviousFillUp", default = false),
         )
     }
 

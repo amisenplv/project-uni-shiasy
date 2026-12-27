@@ -159,3 +159,30 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
         db.execSQL("ALTER TABLE `entries` ADD COLUMN `commission_rials` INTEGER")
     }
 }
+
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `vehicles` ADD COLUMN `is_bi_fuel` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `fuel_type` TEXT")
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `missed_previous_fill_up` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `trips` (
+                `id` TEXT NOT NULL,
+                `vehicle_id` TEXT NOT NULL,
+                `occurred_on` TEXT NOT NULL,
+                `origin` TEXT NOT NULL,
+                `destination` TEXT NOT NULL,
+                `distance_km` INTEGER NOT NULL,
+                `purpose` TEXT NOT NULL,
+                `estimated_fuel_cost_rials` INTEGER,
+                `notes` TEXT,
+                `created_at_epoch_millis` INTEGER NOT NULL,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`vehicle_id`) REFERENCES `vehicles`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_trips_vehicle_id_occurred_on` ON `trips` (`vehicle_id`, `occurred_on`)")
+    }
+}

@@ -116,6 +116,7 @@ internal class VehicleViewModel(
             productionYearCalendar = vehicle.productionYearCalendar,
             photoUri = vehicle.photoUri,
             tankCapacityLiters = vehicle.tankCapacityMl?.let { java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString() }.orEmpty(),
+            isBiFuel = vehicle.isBiFuel,
         )
         updateState { it.copy(draft = VehicleDraft(vehicle.id, input), photoError = false, saveResult = null) }
     }

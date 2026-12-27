@@ -699,4 +699,49 @@
     <string name="home_income_goal_sheet_subtitle">تعیین هدف کمک می‌کند پیشرفت درآمد ماهانهٔ خود را دنبال کنید.</string>
     <string name="home_income_goal_amount_label">مبلغ هدف ماهانه (تومان)</string>
     <string name="home_income_goal_clear">حذف هدف</string>
+
+    <!-- Bi-Fuel, Fuel Types & Smart Refueling -->
+    <string name="vehicle_bi_fuel_title">خودروی دوگانه‌سوز (بنزین + CNG)</string>
+    <string name="vehicle_bi_fuel_subtitle">آمار و نرخ سوخت بنزین و گاز CNG را جداگانه نگه می‌دارد</string>
+    <string name="vehicle_bi_fuel_badge">دوگانه‌سوز</string>
+    <string name="fuel_type_label">نوع سوخت</string>
+    <string name="fuel_type_regular">بنزین معمولی</string>
+    <string name="fuel_type_super">بنزین سوپر</string>
+    <string name="fuel_type_cng">گاز CNG</string>
+    <string name="fuel_type_diesel">گازوئیل</string>
+    <string name="ledger_missed_previous_title">سوخت‌گیری قبلی را ثبت نکرده‌ام</string>
+    <string name="ledger_missed_previous_subtitle">بازهٔ قبلی را می‌شکند تا میانگین مصرف سوخت دقیق بماند</string>
+    <string name="detail_missed_previous_note">سوخت‌گیری قبلی ثبت نشده بود (بازهٔ قبلی در میانگین نیامده)</string>
+    <string name="ledger_mileage_mode_odometer">کارکرد کل</string>
+    <string name="ledger_mileage_mode_trip">مسافت از دفعهٔ قبل</string>
+    <string name="ledger_trip_delta_label">مسافت از دفعهٔ قبل (کیلومتر)</string>
+    <string name="ledger_trip_delta_placeholder">مثلاً ۴۲۰</string>
+    <string name="ledger_trip_delta_preview">کارکرد نهایی: %1$s کیلومتر</string>
+
+    <!-- Offline Trip Log -->
+    <string name="tools_trip_log_title">دفترچهٔ سفرها</string>
+    <string name="tools_trip_log_desc">ثبت سفرهای کاری، شخصی و بین‌شهری با برآورد هزینهٔ سوخت</string>
+    <string name="trip_log_title">دفترچهٔ سفرها</string>
+    <string name="trip_log_add">ثبت سفر جدید</string>
+    <string name="trip_log_edit">ویرایش سفر</string>
+    <string name="trip_log_empty_title">هنوز سفری ثبت نشده است</string>
+    <string name="trip_log_empty_desc">سفرهای کاری، دربستی یا جاده‌ای خود را ثبت کنید تا مسافت و هزینهٔ سوخت هر سفر همیشه در دسترس باشد.</string>
+    <string name="trip_log_purpose_all">همه</string>
+    <string name="trip_log_purpose_work">کاری</string>
+    <string name="trip_log_purpose_personal">شخصی</string>
+    <string name="trip_log_purpose_intercity">بین‌شهری</string>
+    <string name="trip_log_origin_label">مبدأ</string>
+    <string name="trip_log_origin_placeholder">مثلاً تهران</string>
+    <string name="trip_log_destination_label">مقصد</string>
+    <string name="trip_log_destination_placeholder">مثلاً کرج یا رشت</string>
+    <string name="trip_log_distance_label">مسافت (کیلومتر)</string>
+    <string name="trip_log_purpose_label">نوع سفر</string>
+    <string name="trip_log_estimated_cost_label">برآورد هزینهٔ سوخت</string>
+    <string name="trip_log_summary_trips">%1$s سفر</string>
+    <string name="trip_log_summary_distance">%1$s کیلومتر</string>
+    <string name="trip_log_saved">سفر در دفترچه ذخیره شد.</string>
+    <string name="trip_log_deleted">سفر حذف شد.</string>
+    <string name="trip_log_delete">حذف سفر</string>
+    <string name="trip_calc_save_to_log">ذخیره در دفترچهٔ سفرها</string>
+    <string name="trip_calc_default_origin">سفر محاسبه‌شده</string>
 </resources>

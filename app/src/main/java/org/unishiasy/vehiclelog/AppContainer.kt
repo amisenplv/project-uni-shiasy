@@ -28,6 +28,7 @@ import org.unishiasy.vehiclelog.data.local.MIGRATION_9_10
 import org.unishiasy.vehiclelog.data.local.MIGRATION_10_11
 import org.unishiasy.vehiclelog.data.local.MIGRATION_11_12
 import org.unishiasy.vehiclelog.data.local.MIGRATION_12_13
+import org.unishiasy.vehiclelog.data.local.MIGRATION_13_14
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.reminderConstraints
 import org.unishiasy.vehiclelog.reminders.ReminderNotifications
@@ -42,7 +43,7 @@ class AppContainer(context: Context) {
         Room.databaseBuilder(applicationContext, VehicleDatabase::class.java, "vehicle-ledger.db")
             .addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
             )
             .addCallback(reminderConstraints)
             .build()
@@ -67,6 +68,7 @@ class AppContainer(context: Context) {
                     val receiptPhotoUris = database.ledgerDao().receiptPhotoUrisForVehicle(vehicleId)
                     database.odometerDao().deleteAllForVehicle(vehicleId)
                     database.reminderDao().deleteAllForVehicle(vehicleId)
+                    database.tripDao().deleteAllForVehicle(vehicleId)
                     database.ledgerDao().deleteAllForVehicle(vehicleId)
                     val rows = database.vehicleDao().deleteById(vehicleId)
                     if (rows > 0) {
@@ -97,6 +99,9 @@ class AppContainer(context: Context) {
             },
             appLanguage = { appearancePreferences.appLanguage.value },
         )
+    }
+    val tripRepository by lazy {
+        org.unishiasy.vehiclelog.data.TripRepository(database)
     }
     val reminderRepository: ReminderRepository by lazy {
         ReminderRepository(

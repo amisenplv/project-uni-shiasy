@@ -10,8 +10,9 @@ import androidx.room.RoomDatabase
         OdometerReadingEntity::class,
         ReminderEntity::class,
         EntryTemplateEntity::class,
+        TripEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 abstract class VehicleDatabase : RoomDatabase() {
@@ -21,4 +22,5 @@ abstract class VehicleDatabase : RoomDatabase() {
     internal abstract fun reminderDao(): ReminderDao
     internal abstract fun backupDao(): BackupDao
     internal abstract fun entryTemplateDao(): EntryTemplateDao
+    internal abstract fun tripDao(): TripDao
 }

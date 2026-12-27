@@ -272,6 +272,7 @@ fun TripCalculatorScreen(
     initialConsumption: Double? = null,
     onBack: (() -> Unit)? = null,
     initialRatePerLiterToman: Long? = null,
+    onSaveToTripLog: ((distanceKm: Long, estimatedCostRials: Long) -> Unit)? = null,
 ) {
     var mode by rememberSaveable { mutableStateOf(TripCalculatorMode.TRIP_COST) }
     var distanceSource by rememberSaveable { mutableStateOf(ReachableDistanceSource.BUDGET) }
@@ -341,6 +342,7 @@ fun TripCalculatorScreen(
         onRoundTripChange = { isRoundTrip = it },
         isConsumptionPrefilled = isConsumptionPrefilled,
         isRatePrefilled = isRatePrefilled,
+        onSaveToTripLog = onSaveToTripLog,
     )
 }
 
@@ -366,6 +368,7 @@ fun TripCalculatorScreen(
     onRoundTripChange: (Boolean) -> Unit = {},
     isConsumptionPrefilled: Boolean = false,
     isRatePrefilled: Boolean = false,
+    onSaveToTripLog: ((distanceKm: Long, estimatedCostRials: Long) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val language = LocalAppLanguage.current
@@ -441,6 +444,35 @@ fun TripCalculatorScreen(
 
             // Hero Results Summary Card (primary focal point)
             TripResultCard(state = state)
+
+            if (onSaveToTripLog != null && state.mode == TripCalculatorMode.TRIP_COST) {
+                val costToman = state.totalCostToman
+                val distRaw = TripCalculatorState.parseInput(state.distanceKm)
+                val effectiveKm = distRaw?.let { if (state.isRoundTrip) it * 2.0 else it }?.let { kotlin.math.round(it).toLong() }?.takeIf { it > 0L }
+                if (costToman != null && costToman > 0.0 && effectiveKm != null) {
+                    var savedToLog by remember(costToman, effectiveKm) { mutableStateOf(false) }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            haptics.tick()
+                            val costRials = kotlin.math.round(costToman * 10.0).toLong()
+                            onSaveToTripLog(effectiveKm, costRials)
+                            savedToLog = true
+                        },
+                        enabled = !savedToLog,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("tripCalcSaveToLog"),
+                        shape = VehicleLogShapes.medium,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (savedToLog) R.string.trip_log_saved else R.string.trip_calc_save_to_log,
+                            ),
+                        )
+                    }
+                }
+            }
 
             // Input Fields Card
             Card(

@@ -44,4 +44,6 @@ data class EntryEntity(
     @ColumnInfo(name = "work_minutes") val workMinutes: Int? = null,
     @ColumnInfo(name = "trip_count") val tripCount: Int? = null,
     @ColumnInfo(name = "commission_rials") val commissionRials: Long? = null,
+    @ColumnInfo(name = "fuel_type") val fuelType: String? = null,
+    @ColumnInfo(name = "missed_previous_fill_up", defaultValue = "0") val missedPreviousFillUp: Boolean = false,
 )

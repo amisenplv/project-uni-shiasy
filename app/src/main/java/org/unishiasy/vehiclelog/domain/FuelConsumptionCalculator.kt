@@ -115,7 +115,8 @@ object FuelConsumptionCalculator {
     ): Sequence<MeasuredInterval> =
         entries.filter { entry ->
             (targetVehicleId == null || entry.vehicleId == targetVehicleId) &&
-                (entry.category.isEmpty() || entry.category.equals("fuel", ignoreCase = true))
+                (entry.category.isEmpty() || entry.category.equals("fuel", ignoreCase = true)) &&
+                !entry.fuelType.equals("cng", ignoreCase = true)
         }.groupBy { it.vehicleId }.values.asSequence().flatMap(::measureVehicle)
 
     private fun measureVehicle(entries: List<HistoryEntry>): Sequence<MeasuredInterval> = sequence {
@@ -156,6 +157,14 @@ object FuelConsumptionCalculator {
 
             val closingAnchor = anchors.singleOrNull()
             val closingKm = closingAnchor?.linkedOdometerKm
+            if (group.any { it.missedPreviousFillUp }) {
+                // Driver indicated a missed fill-up before this entry: break the open chain so L/100km isn't skewed.
+                openingKm = null
+                fuelMl = BigInteger.ZERO
+                costRials = BigInteger.ZERO
+                supported = false
+                costSupported = false
+            }
             val startKm = openingKm
             if (startKm != null && supported) {
                 for (entry in group) {

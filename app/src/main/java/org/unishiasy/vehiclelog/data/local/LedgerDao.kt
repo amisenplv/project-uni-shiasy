@@ -35,6 +35,8 @@ internal interface LedgerDao {
             entries.work_minutes AS workMinutes,
             entries.trip_count AS tripCount,
             entries.commission_rials AS commissionRials,
+            entries.fuel_type AS fuelType,
+            entries.missed_previous_fill_up AS missedPreviousFillUp,
             odometer_readings.kilometers AS linkedOdometerKm
         FROM entries
         LEFT JOIN odometer_readings ON odometer_readings.entryId = entries.id
@@ -70,7 +72,8 @@ internal interface LedgerDao {
             policyNumber = :policyNumber, policyDiscountPercent = :policyDiscountPercent,
             policyCoverageRials = :policyCoverageRials, receipt_photo_uri = :receiptPhotoUri,
             tags = :tags, income_source = :incomeSource, work_minutes = :workMinutes,
-            trip_count = :tripCount, commission_rials = :commissionRials
+            trip_count = :tripCount, commission_rials = :commissionRials,
+            fuel_type = :fuelType, missed_previous_fill_up = :missedPreviousFillUp
         WHERE id = :id
     """)
     suspend fun update(
@@ -98,6 +101,8 @@ internal interface LedgerDao {
         workMinutes: Int? = null,
         tripCount: Int? = null,
         commissionRials: Long? = null,
+        fuelType: String? = null,
+        missedPreviousFillUp: Boolean = false,
     ): Int
 
     @Query("DELETE FROM entries WHERE id = :id")
@@ -128,6 +133,14 @@ internal interface LedgerDao {
         LIMIT 1
     """)
     suspend fun latestFuelPriceRow(vehicleId: String): LatestFuelPriceRow?
+
+    @Query("""
+        SELECT fuelUnitPriceRialsPerLiter, amountRials, fuelVolumeMl FROM entries
+        WHERE vehicleId = :vehicleId AND category = 'fuel' AND COALESCE(fuel_type, 'regular') = :fuelType
+        ORDER BY occurredOn DESC, occurredAtMinute DESC, createdAtEpochMillis DESC
+        LIMIT 1
+    """)
+    suspend fun latestFuelPriceRowByType(vehicleId: String, fuelType: String): LatestFuelPriceRow?
 }
 
 internal data class LatestFuelPriceRow(

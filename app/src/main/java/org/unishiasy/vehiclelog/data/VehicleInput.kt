@@ -9,6 +9,7 @@ data class VehicleInput(
     val productionYearCalendar: String? = null,
     val tankCapacityLiters: String = "",
     val photoUri: String? = null,
+    val isBiFuel: Boolean = false,
 )
 
 enum class VehicleInputError {
@@ -66,6 +67,7 @@ internal fun validateVehicleInput(id: String, input: VehicleInput): VehicleInput
             productionYearCalendar = calendar,
             tankCapacityMl = capacity,
             photoUri = input.photoUri?.takeIf { VehiclePhotoStorage.isValidPhotoUri(it) },
+            isBiFuel = input.isBiFuel,
         ),
     )
 }

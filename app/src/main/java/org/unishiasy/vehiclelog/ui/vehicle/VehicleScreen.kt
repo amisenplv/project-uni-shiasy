@@ -591,6 +591,39 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         isError = capacityError,
         supportingText = if (capacityError) ({ ErrorText(R.string.vehicle_tank_capacity_invalid) }) else null,
     )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = VehicleLogShapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.vehicle_bi_fuel_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.vehicle_bi_fuel_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            androidx.compose.material3.Switch(
+                checked = input.isBiFuel,
+                onCheckedChange = { checked -> viewModel.changeInput { it.copy(isBiFuel = checked) } },
+                enabled = enabled,
+                modifier = Modifier.testTag("vehicleBiFuelSwitch"),
+            )
+        }
+    }
     when (state.saveResult) {
         VehicleSaveResult.NotFound -> ErrorText(R.string.vehicle_not_found)
         VehicleSaveResult.StorageFailure -> ErrorText(R.string.vehicle_save_failed)
