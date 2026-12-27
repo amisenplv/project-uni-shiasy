@@ -8,6 +8,8 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -895,40 +897,84 @@ private fun HistoryView(
                         } else null,
                     )
                     if (hasAnyIncome) {
-                        Row(
+                        val typeHaptics = rememberFarmoonHaptics()
+                        val semanticColors = LocalVehicleLogSemanticColors.current
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("historyTypeFilterBar"),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                         ) {
-                            listOf(
-                                "ALL" to R.string.history_type_all,
-                                "EXPENSES" to R.string.history_type_expenses,
-                                "INCOME" to R.string.history_type_income,
-                            ).forEach { (typeKey, labelRes) ->
-                                LedgerFilterChip(
-                                    selected = selectedTypeFilter == typeKey,
-                                    onClick = {
-                                        selectedTypeFilter = typeKey
-                                        if (typeKey == "INCOME") {
-                                            selectedCategoryKey = null
-                                        } else if (typeKey == "EXPENSES" && selectedCategoryKey == "income") {
-                                            selectedCategoryKey = null
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                listOf(
+                                    "ALL" to R.string.history_type_all,
+                                    "EXPENSES" to R.string.history_type_expenses,
+                                    "INCOME" to R.string.history_type_income,
+                                ).forEach { (typeKey, labelRes) ->
+                                    val isSelected = selectedTypeFilter == typeKey
+                                    val activeBg = when {
+                                        !isSelected -> Color.Transparent
+                                        typeKey == "INCOME" -> semanticColors.onSuccess
+                                        else -> MaterialTheme.colorScheme.primary
+                                    }
+                                    val activeFg = when {
+                                        !isSelected -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        else -> MaterialTheme.colorScheme.onPrimary
+                                    }
+                                    val pillBg by animateColorAsState(
+                                        targetValue = activeBg,
+                                        animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                                        label = "historyTypeBg:$typeKey",
+                                    )
+                                    val pillFg by animateColorAsState(
+                                        targetValue = activeFg,
+                                        animationSpec = tween(durationMillis = 180, easing = FarmoonEaseOut),
+                                        label = "historyTypeFg:$typeKey",
+                                    )
+                                    Surface(
+                                        selected = isSelected,
+                                        onClick = {
+                                            typeHaptics.tick()
+                                            selectedTypeFilter = typeKey
+                                            if (typeKey == "INCOME") {
+                                                selectedCategoryKey = null
+                                            } else if (typeKey == "EXPENSES" && selectedCategoryKey == "income") {
+                                                selectedCategoryKey = null
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        color = pillBg,
+                                        contentColor = pillFg,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 44.dp)
+                                            .testTag("historyTypeFilter:$typeKey"),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = stringResource(labelRes),
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("historyTypeFilter:$typeKey"),
-                                    shape = VehicleLogShapes.medium,
-                                    label = {
-                                        Text(
-                                            text = stringResource(labelRes),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                )
+                                    }
+                                }
                             }
                         }
                     }
@@ -943,18 +989,18 @@ private fun HistoryView(
                                 selected = selectedCategoryKey == null,
                                 onClick = { selectedCategoryKey = null },
                                 modifier = Modifier.heightIn(min = 48.dp).testTag("historyFilterAll"),
-                                shape = VehicleLogShapes.medium,
+                                shape = CircleShape,
                                 label = { Text(stringResource(R.string.history_filter_all)) },
                             )
                             for (cat in EntryCategory.entries) {
-                                if (hasAnyIncome && selectedTypeFilter == "EXPENSES" && cat == EntryCategory.Income) continue
+                                if (hasAnyIncome && cat == EntryCategory.Income) continue
                                 LedgerFilterChip(
                                     selected = selectedCategoryKey == cat.key,
                                     onClick = {
                                         selectedCategoryKey = if (selectedCategoryKey == cat.key) null else cat.key
                                     },
                                     modifier = Modifier.heightIn(min = 48.dp).testTag("historyFilter:${cat.key}"),
-                                    shape = VehicleLogShapes.medium,
+                                    shape = CircleShape,
                                     label = { Text(stringResource(cat.label)) },
                                 )
                             }
@@ -1025,6 +1071,72 @@ private fun HistoryView(
                                 actionTestTag = "historyEmptyAddEntry",
                                 onAction = onQuickAddEntry,
                             )
+                        }
+                        item(key = "historyEmptyExample") {
+                            val (exampleBg, exampleTint) = categoryBadgeColors("fuel")
+                            OutlinedCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer { alpha = 0.65f }
+                                    .testTag("historyEmptyExampleCard"),
+                                shape = VehicleLogShapes.medium,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .clip(CircleShape)
+                                                    .background(exampleBg),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_fuel),
+                                                    contentDescription = null,
+                                                    tint = exampleTint,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                            Column {
+                                                Text(
+                                                    text = stringResource(R.string.ledger_fuel),
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                )
+                                                Text(
+                                                    text = stringResource(
+                                                        R.string.dashboard_toman,
+                                                        Money.formatTomanInput(1_200_000L, language),
+                                                    ),
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                )
+                                            }
+                                        }
+                                        StatusPill(
+                                            text = stringResource(R.string.history_example_badge),
+                                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.history_example_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                     showCalendarView && displayedCalendarMonth != null -> {

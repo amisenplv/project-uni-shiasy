@@ -492,6 +492,15 @@ internal fun RemindersScreen(
                             },
                         )
                     }
+                    item(key = "reminders_quick_presets") {
+                        QuickReminderPresetsCard(
+                            onSelectPreset = { title, months, intervalKm ->
+                                viewModel.preparePreset(title, months, intervalKm)
+                                onNewReminder()
+                                showReminderSheet = true
+                            },
+                        )
+                    }
                 }
                 closedReminders.isNotEmpty() -> {
                     item(key = "closed-toggle") {
@@ -1367,6 +1376,95 @@ private fun ReminderCard(
                                 color = if (state.writing) MaterialTheme.colorScheme.onSurfaceVariant else semanticColors.onDanger,
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class QuickReminderPreset(
+    val key: String,
+    @param:androidx.annotation.StringRes val titleRes: Int,
+    @param:androidx.annotation.StringRes val descRes: Int,
+    val months: Int?,
+    val intervalKm: Long?,
+)
+
+@Composable
+private fun QuickReminderPresetsCard(
+    onSelectPreset: (title: String, months: Int?, intervalKm: Long?) -> Unit,
+) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val haptics = rememberFarmoonHaptics()
+    val presets = remember {
+        listOf(
+            QuickReminderPreset("oil", R.string.reminder_preset_oil_title, R.string.reminder_preset_oil_desc, 6, 5_000L),
+            QuickReminderPreset("inspection", R.string.reminder_preset_inspection_title, R.string.reminder_preset_inspection_desc, 12, null),
+            QuickReminderPreset("insurance", R.string.reminder_preset_insurance_title, R.string.reminder_preset_insurance_desc, 12, null),
+            QuickReminderPreset("timing", R.string.reminder_preset_timing_title, R.string.reminder_preset_timing_desc, null, 50_000L),
+            QuickReminderPreset("tires", R.string.reminder_preset_tires_title, R.string.reminder_preset_tires_desc, null, 10_000L),
+            QuickReminderPreset("body_insurance", R.string.reminder_preset_body_insurance_title, R.string.reminder_preset_body_insurance_desc, 12, null),
+        )
+    }
+
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("remindersQuickPresetsCard"),
+        shape = VehicleLogShapes.large,
+        border = BorderStroke(1.dp, semanticColors.rule),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.reminders_presets_title),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            presets.forEachIndexed { idx, preset ->
+                if (idx > 0) androidx.compose.material3.HorizontalDivider(color = semanticColors.rule)
+                val titleText = stringResource(preset.titleRes)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = titleText,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(preset.descRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            haptics.tick()
+                            onSelectPreset(titleText, preset.months, preset.intervalKm)
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("reminderPreset:${preset.key}"),
+                        shape = VehicleLogShapes.medium,
+                    ) {
+                        Text(stringResource(R.string.reminders_presets_setup))
                     }
                 }
             }

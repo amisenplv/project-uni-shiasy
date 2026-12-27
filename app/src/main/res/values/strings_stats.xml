@@ -84,4 +84,12 @@
     <string name="stats_income_per_working_day">میانگین روزهای کاری</string>
     <string name="stats_income_working_days_note">بر اساس %1$s روز کاری ثبت‌شده</string>
     <string name="stats_income_sources_title">سهم منابع درآمد</string>
+
+    <!-- 2x2 General Summary Grid -->
+    <string name="stats_summary_balance">تراز (سود خالص)</string>
+    <string name="stats_summary_distance">مسافت کل</string>
+    <string name="stats_summary_cost">کل هزینه‌ها</string>
+    <string name="stats_summary_income">کل درآمد</string>
+    <string name="stats_summary_by_day">روزانه</string>
+    <string name="stats_summary_by_km">هر کیلومتر</string>
 </resources>

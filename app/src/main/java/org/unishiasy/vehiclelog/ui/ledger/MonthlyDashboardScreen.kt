@@ -325,6 +325,14 @@ internal fun MonthlyDashboardScreen(
 
                         if (statistics != null) {
                             val costStats = statistics.costStats
+                            item(key = "costs_summary_grid") {
+                                DashboardGeneralSummaryGrid(
+                                    costStats = costStats,
+                                    distanceStats = statistics.distanceStats,
+                                    fillUpStats = statistics.fillUpStats,
+                                    incomeStats = statistics.incomeStats,
+                                )
+                            }
                             item(key = "costs_per_km") {
                                 CostPerKmCard(costStats = costStats)
                             }
@@ -980,6 +988,212 @@ private fun DashboardSegmentPill(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DashboardGeneralSummaryGrid(
+    costStats: CostStats,
+    distanceStats: DistanceStats,
+    fillUpStats: FillUpStats,
+    incomeStats: IncomeStats,
+) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
+    val fontScale = LocalDensity.current.fontScale
+    val hasIncome = incomeStats.totalIncomeRials > BigInteger.ZERO
+    val notRecorded = stringResource(R.string.stats_not_recorded)
+
+    val distTotalText = distanceStats.totalTrackedDistanceKm?.let {
+        stringResource(R.string.ledger_kilometers, it.toLocaleGroupedDigits(language))
+    } ?: notRecorded
+    val distDailyText = distanceStats.dailyAverageKm?.let { v ->
+        val s = java.math.BigDecimal.valueOf(v).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+        val formatted = if (language == AppLanguage.PERSIAN) AppFormatters.formatDigits(s.replace('.', '٫'), language) else s
+        stringResource(R.string.ledger_kilometers, formatted)
+    } ?: notRecorded
+    val costTotalText = tomanLabel(costStats.totalRials)
+    val costDailyText = costStats.dailyAverageRials?.let { tomanLabel(it) } ?: notRecorded
+    val costPerKmText = costStats.averageCostPerKmToman?.let { formatTomanPerKm(it) } ?: notRecorded
+
+    val card1: @Composable (Modifier) -> Unit
+    val card2: @Composable (Modifier) -> Unit
+    val card3: @Composable (Modifier) -> Unit
+    val card4: @Composable (Modifier) -> Unit
+
+    if (hasIncome) {
+        val netRials = incomeStats.totalIncomeRials - costStats.totalRials
+        val netAbsText = tomanLabel(netRials.abs())
+        val netText = if (netRials >= BigInteger.ZERO) netAbsText else if (language == AppLanguage.PERSIAN) "− $netAbsText" else "-$netAbsText"
+        val netColor = if (netRials >= BigInteger.ZERO) semanticColors.onSuccess else semanticColors.onDanger
+        val netPerKmText = incomeStats.netPerKmToman?.let { v ->
+            val absStr = formatTomanPerKm(kotlin.math.abs(v)) ?: notRecorded
+            if (v >= 0.0) absStr else if (language == AppLanguage.PERSIAN) "− $absStr" else "-$absStr"
+        } ?: notRecorded
+        val incomeTotalText = tomanLabel(incomeStats.totalIncomeRials)
+        val incomeDayText = incomeStats.averagePerWorkingDayRials?.let { tomanLabel(it) } ?: notRecorded
+
+        card1 = { mod ->
+            SummaryKpiTile(
+                title = stringResource(R.string.stats_summary_balance),
+                primaryValue = netText,
+                primaryColor = netColor,
+                subLabel = stringResource(R.string.stats_summary_by_km),
+                subValue = netPerKmText,
+                modifier = mod,
+            )
+        }
+        card2 = { mod ->
+            SummaryKpiTile(
+                title = stringResource(R.string.stats_summary_distance),
+                primaryValue = distTotalText,
+                primaryColor = MaterialTheme.colorScheme.onSurface,
+                subLabel = stringResource(R.string.stats_summary_by_day),
+                subValue = distDailyText,
+                modifier = mod,
+            )
+        }
+        card3 = { mod ->
+            SummaryKpiTile(
+                title = stringResource(R.string.stats_summary_cost),
+                primaryValue = costTotalText,
+                primaryColor = semanticColors.onDanger,
+                subLabel = stringResource(R.string.stats_summary_by_day),
+                subValue = costDailyText,
+                modifier = mod,
+            )
+        }
+        card4 = { mod ->
+            SummaryKpiTile(
+                title = stringResource(R.string.stats_summary_income),
+                primaryValue = incomeTotalText,
+                primaryColor = semanticColors.onSuccess,
+                subLabel = stringResource(R.string.stats_summary_by_day),
+                subValue = incomeDayText,
+                modifier = mod,
+            )
+        }
+    } else {
+        val avgConsText = fillUpStats.averageConsumptionL100Km?.let { v ->
+            val s = java.math.BigDecimal.valueOf(v).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+            val formatted = if (language == AppLanguage.PERSIAN) AppFormatters.formatDigits(s.replace('.', '٫'), language) else s
+            stringResource(R.string.stats_consumption_l100_value, formatted)
+        } ?: notRecorded
+        card1 = { mod ->
+            SummaryKpiTile(
+                title = stringResource(R.string.stats_summary_cost),
+                primaryValue = costTotalText,
+                primaryColor = MaterialTheme.colorScheme.primary,
+                subLabel = stringResource(R.string.stats_summary_by_day),
+                subValue = costDailyText,
+                modifier = mod,
+            )
+        }
+        card2 = { mod ->
+            SummaryKpiTile(
+                title = stringResource(R.string.stats_summary_distance),
+                primaryValue = distTotalText,
+                primaryColor = MaterialTheme.colorScheme.onSurface,
+                subLabel = stringResource(R.string.stats_summary_by_day),
+                subValue = distDailyText,
+                modifier = mod,
+            )
+        }
+        card3 = { mod ->
+            SummaryKpiTile(
+                title = stringResource(R.string.stats_cost_per_km_title),
+                primaryValue = costPerKmText,
+                primaryColor = MaterialTheme.colorScheme.onSurface,
+                subLabel = stringResource(R.string.stats_period_this_month),
+                subValue = tomanLabel(costStats.thisMonthRials),
+                modifier = mod,
+            )
+        }
+        card4 = { mod ->
+            SummaryKpiTile(
+                title = stringResource(R.string.stats_avg_consumption),
+                primaryValue = avgConsText,
+                primaryColor = MaterialTheme.colorScheme.primary,
+                subLabel = stringResource(R.string.stats_period_all_time),
+                subValue = formatFillUpPeriod(fillUpStats.allTime),
+                modifier = mod,
+            )
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth().testTag("dashboardSummaryGrid")) {
+        val stackVertically = maxWidth < 360.dp || fontScale >= 1.35f
+        if (stackVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                card1(Modifier.fillMaxWidth())
+                card2(Modifier.fillMaxWidth())
+                card3(Modifier.fillMaxWidth())
+                card4(Modifier.fillMaxWidth())
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    card1(Modifier.weight(1f))
+                    card2(Modifier.weight(1f))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    card3(Modifier.weight(1f))
+                    card4(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryKpiTile(
+    title: String,
+    primaryValue: String,
+    primaryColor: Color,
+    subLabel: String,
+    subValue: String,
+    modifier: Modifier = Modifier,
+) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    OutlinedCard(
+        modifier = modifier,
+        shape = VehicleLogShapes.medium,
+        border = BorderStroke(1.dp, semanticColors.rule),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = primaryValue,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = primaryColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            HorizontalDivider(color = semanticColors.rule.copy(alpha = 0.6f))
+            Text(
+                text = "$subLabel: $subValue",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

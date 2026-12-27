@@ -187,6 +187,50 @@ internal class RemindersViewModel(
         }
     }
 
+    fun preparePreset(
+        title: String,
+        months: Int?,
+        intervalKm: Long?,
+    ) {
+        if (state.value.writing) return
+        val baseKm = state.value.list?.mileage
+        val threshold = when {
+            months != null && intervalKm != null && baseKm != null -> ReminderThreshold.Both
+            intervalKm != null && months == null -> ReminderThreshold.Mileage
+            else -> ReminderThreshold.Date
+        }
+        val nextDate = months?.let { m ->
+            AppCalendar.addMonths(todayDate().toString(), m, calendarSystem.value)
+                ?.let { AppCalendar.formatDateInput(it, calendarSystem.value, appLanguage.value) }
+        }.orEmpty()
+        val nextKm = if (intervalKm != null && (threshold == ReminderThreshold.Mileage || threshold == ReminderThreshold.Both)) {
+            val start = baseKm ?: 0L
+            val target = if (start > Long.MAX_VALUE - intervalKm) Long.MAX_VALUE else start + intervalKm
+            AppFormatters.formatDigits(target, appLanguage.value)
+        } else {
+            ""
+        }
+        updateState {
+            it.copy(
+                draft = ReminderDraft(
+                    id = UUID.randomUUID(),
+                    editing = false,
+                    title = title,
+                    threshold = threshold,
+                    date = nextDate,
+                    mileage = nextKm,
+                    repeatEnabled = true,
+                    repeatMonths = months ?: 6,
+                    repeatKm = intervalKm ?: 5_000L,
+                ),
+                showValidation = false,
+                message = null,
+                actionId = null,
+                lastCompletedForRecurring = null,
+            )
+        }
+    }
+
     fun prepareRecurringNext(completed: ReminderEntity) {
         if (state.value.writing) return
         val nextDraft = if (completed.dueOn != null) {

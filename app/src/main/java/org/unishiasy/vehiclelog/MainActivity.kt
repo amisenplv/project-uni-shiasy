@@ -79,6 +79,16 @@ class MainActivity : ComponentActivity() {
                             app.container.selectedVehiclePreferences.clearSelectedVehicleId()
                         }
                     },
+                    onVehicleCreatedWithOdometer = { vehicleId, kilometers ->
+                        app.container.ledgerRepository.createStandaloneReading(
+                            id = java.util.UUID.randomUUID(),
+                            input = org.unishiasy.vehiclelog.data.OdometerInput(
+                                vehicleId = vehicleId,
+                                occurredOn = org.unishiasy.vehiclelog.domain.JalaliDates.captureDefaultDate(java.time.Clock.systemUTC()).toString(),
+                                kilometers = kilometers,
+                            ),
+                        )
+                    },
                 )
             }
         }

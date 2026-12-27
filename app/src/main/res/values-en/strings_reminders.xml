@@ -57,4 +57,20 @@
     <string name="shortcut_log_expense_long">Quickly log a new expense or service</string>
     <string name="shortcut_log_income_short">Log income</string>
     <string name="shortcut_log_income_long">Quickly log vehicle income</string>
+
+    <!-- Quick-Setup Reminder Presets -->
+    <string name="reminders_presets_title">Popular driver reminders</string>
+    <string name="reminders_presets_setup">Set up</string>
+    <string name="reminder_preset_oil_title">Engine oil change</string>
+    <string name="reminder_preset_oil_desc">Every 5,000 km or 6 months</string>
+    <string name="reminder_preset_inspection_title">Technical inspection</string>
+    <string name="reminder_preset_inspection_desc">Annual due date</string>
+    <string name="reminder_preset_insurance_title">Third-party insurance</string>
+    <string name="reminder_preset_insurance_desc">Annual due date</string>
+    <string name="reminder_preset_timing_title">Timing belt / Major service</string>
+    <string name="reminder_preset_timing_desc">Every 50,000 km</string>
+    <string name="reminder_preset_tires_title">Tire check &amp; rotation</string>
+    <string name="reminder_preset_tires_desc">Every 10,000 km</string>
+    <string name="reminder_preset_body_insurance_title">Comprehensive insurance / Tax</string>
+    <string name="reminder_preset_body_insurance_desc">Annual due date</string>
 </resources>

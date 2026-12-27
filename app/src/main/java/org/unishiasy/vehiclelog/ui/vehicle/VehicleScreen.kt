@@ -624,6 +624,25 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
             )
         }
     }
+    if (draft.id == null) {
+        OutlinedTextField(
+            value = input.initialOdometerKm,
+            onValueChange = { km -> viewModel.changeInput { it.copy(initialOdometerKm = km) } },
+            label = { Text(stringResource(R.string.vehicle_initial_odometer)) },
+            supportingText = {
+                Text(
+                    text = stringResource(R.string.vehicle_initial_odometer_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            modifier = Modifier.fillMaxWidth().testTag("vehicleInitialOdometer"),
+            shape = VehicleLogShapes.medium,
+            enabled = enabled,
+            singleLine = true,
+            visualTransformation = numericVisualTransformation(LocalAppLanguage.current),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+    }
     when (state.saveResult) {
         VehicleSaveResult.NotFound -> ErrorText(R.string.vehicle_not_found)
         VehicleSaveResult.StorageFailure -> ErrorText(R.string.vehicle_save_failed)

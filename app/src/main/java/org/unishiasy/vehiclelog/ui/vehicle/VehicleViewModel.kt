@@ -47,6 +47,7 @@ internal class VehicleViewModel(
     private val deleteManagedPhoto: (String) -> Unit = {},
     private val appLanguage: StateFlow<AppLanguage> = MutableStateFlow(AppLanguage.PERSIAN),
     private val onVehicleDeleted: (String) -> Unit = {},
+    private val onVehicleCreatedWithOdometer: (suspend (vehicleId: String, kilometers: Long) -> Unit)? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(restoreInitialState(savedStateHandle))
     val state = mutableState.asStateFlow()
@@ -290,6 +291,19 @@ internal class VehicleViewModel(
             val saved = result is VehicleSaveResult.Created || result is VehicleSaveResult.Updated
             if (saved) {
                 cleanupPendingDraftPhotos(keepUri = draft.input.photoUri)
+                if (result is VehicleSaveResult.Created && onVehicleCreatedWithOdometer != null) {
+                    val digits = draft.input.initialOdometerKm.trim().map { ch ->
+                        when (ch) {
+                            in '۰'..'۹' -> '0' + (ch - '۰')
+                            in '٠'..'٩' -> '0' + (ch - '٠')
+                            else -> ch
+                        }
+                    }.joinToString("")
+                    val km = digits.takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toLongOrNull()
+                    if (km != null && km >= 0L) {
+                        runCatching { onVehicleCreatedWithOdometer(result.id, km) }
+                    }
+                }
             }
             updateState {
                 it.copy(

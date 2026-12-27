@@ -744,4 +744,10 @@
     <string name="trip_log_delete">حذف سفر</string>
     <string name="trip_calc_save_to_log">ذخیره در دفترچهٔ سفرها</string>
     <string name="trip_calc_default_origin">سفر محاسبه‌شده</string>
+
+    <!-- Initial Odometer & Empty History Example -->
+    <string name="vehicle_initial_odometer">کارکرد فعلی خودرو (کیلومتر — اختیاری)</string>
+    <string name="vehicle_initial_odometer_hint">با ثبت کارکرد اولیه، محاسبهٔ مصرف و یادآور کیلومتری از روز اول آماده می‌شود.</string>
+    <string name="history_example_badge">نمونه</string>
+    <string name="history_example_subtitle">اولین سوخت‌گیری یا هزینهٔ شما به این شکل نمایش داده می‌شود</string>
 </resources>

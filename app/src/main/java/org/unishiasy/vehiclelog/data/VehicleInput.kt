@@ -10,6 +10,7 @@ data class VehicleInput(
     val tankCapacityLiters: String = "",
     val photoUri: String? = null,
     val isBiFuel: Boolean = false,
+    val initialOdometerKm: String = "",
 )
 
 enum class VehicleInputError {

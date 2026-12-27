@@ -743,4 +743,10 @@
     <string name="trip_log_delete">Delete trip</string>
     <string name="trip_calc_save_to_log">Save to Trip Log</string>
     <string name="trip_calc_default_origin">Calculated trip</string>
+
+    <!-- Initial Odometer & Empty History Example -->
+    <string name="vehicle_initial_odometer">Current odometer (km — optional)</string>
+    <string name="vehicle_initial_odometer_hint">Recording your starting odometer enables mileage reminders from day one.</string>
+    <string name="history_example_badge">Example</string>
+    <string name="history_example_subtitle">Your first fill-up or expense will appear like this</string>
 </resources>

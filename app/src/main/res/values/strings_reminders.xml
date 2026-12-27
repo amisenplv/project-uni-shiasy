@@ -57,4 +57,20 @@
     <string name="shortcut_log_expense_long">ثبت سریع هزینه یا سرویس جدید</string>
     <string name="shortcut_log_income_short">ثبت درآمد</string>
     <string name="shortcut_log_income_long">ثبت سریع درآمد خودرو</string>
+
+    <!-- Quick-Setup Reminder Presets -->
+    <string name="reminders_presets_title">یادآورهای پرکاربرد رانندگان</string>
+    <string name="reminders_presets_setup">تنظیم</string>
+    <string name="reminder_preset_oil_title">تعویض روغن موتور</string>
+    <string name="reminder_preset_oil_desc">هر ۵٬۰۰۰ کیلومتر یا ۶ ماه</string>
+    <string name="reminder_preset_inspection_title">معاینه فنی خودرو</string>
+    <string name="reminder_preset_inspection_desc">سررسید سالانه</string>
+    <string name="reminder_preset_insurance_title">بیمه شخص ثالث</string>
+    <string name="reminder_preset_insurance_desc">سررسید سالانه</string>
+    <string name="reminder_preset_timing_title">تسمه تایم / سرویس دوره‌ای</string>
+    <string name="reminder_preset_timing_desc">هر ۵۰٬۰۰۰ کیلومتر</string>
+    <string name="reminder_preset_tires_title">چک و جابه‌جایی لاستیک‌ها</string>
+    <string name="reminder_preset_tires_desc">هر ۱۰٬۰۰۰ کیلومتر</string>
+    <string name="reminder_preset_body_insurance_title">بیمه بدنه / عوارض سالانه</string>
+    <string name="reminder_preset_body_insurance_desc">سررسید سالانه</string>
 </resources>
