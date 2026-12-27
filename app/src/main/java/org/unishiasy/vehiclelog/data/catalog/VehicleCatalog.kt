@@ -11,6 +11,7 @@ internal data class VehicleCatalogEntry(
     val tankCapacityLiters: Double? = null,
 ) {
     val displayLabel: String get() = listOfNotNull(manufacturer, model, variant).joinToString(" ")
+    val shortDisplayLabel: String get() = listOfNotNull(model, variant).joinToString(" ")
 }
 
 internal class VehicleCatalog(entries: List<VehicleCatalogEntry>) {

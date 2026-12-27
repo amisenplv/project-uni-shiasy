@@ -16,6 +16,7 @@ internal data class MonthlyReport(
     val month: JalaliMonth,
     val totals: ReportTotals,
     val categories: Map<String, ReportTotals>,
+    val incomeTotalRials: BigInteger = BigInteger.ZERO,
 )
 
 internal data class ReportTotals(val entryCount: Int, val totalRials: BigInteger, val unpricedEntryCount: Int = 0) {
@@ -56,12 +57,14 @@ internal fun calculateMonthlyReport(
                 }
                 ReportTotals(categoryEntries.size, rials, categoryEntries.count { it.amountRials == null })
             }
+            val expenseCategories = categories.filterKeys { it != "income" }
+            val incomeTotal = categories["income"]?.totalRials ?: BigInteger.ZERO
             val totals = ReportTotals(
-                entryCount = categories.values.sumOf { it.entryCount },
-                totalRials = categories.values.fold(BigInteger.ZERO) { sum, category -> sum + category.totalRials },
-                unpricedEntryCount = categories.values.sumOf { it.unpricedEntryCount },
+                entryCount = expenseCategories.values.sumOf { it.entryCount },
+                totalRials = expenseCategories.values.fold(BigInteger.ZERO) { sum, category -> sum + category.totalRials },
+                unpricedEntryCount = expenseCategories.values.sumOf { it.unpricedEntryCount },
             )
-            MonthlyReport(month, totals, categories)
+            MonthlyReport(month, totals, expenseCategories, incomeTotalRials = incomeTotal)
         }
         .sortedWith(compareByDescending<MonthlyReport> { it.month.year }.thenByDescending { it.month.month })
     return VehicleMonthlyReport(

@@ -24,6 +24,17 @@
     <string name="export_annual_year_option">Year %1$s</string>
     <string name="export_annual_pdf_action">Export %1$s Summary PDF</string>
 
+    <!-- Custom Filtered PDF -->
+    <string name="export_custom_pdf_title">Custom Report (PDF)</string>
+    <string name="export_custom_pdf_desc">Choose a date range and specific categories to generate a tailored PDF report.</string>
+    <string name="export_custom_range_label">Date Range</string>
+    <string name="export_custom_range_this_month">This Month</string>
+    <string name="export_custom_range_last_3_months">Last 3 Months</string>
+    <string name="export_custom_range_this_year">This Year</string>
+    <string name="export_custom_range_all_time">All Time</string>
+    <string name="export_custom_categories_label">Included Categories</string>
+    <string name="export_custom_pdf_action">Export Custom PDF Report</string>
+
     <!-- Full Ledger CSV -->
     <string name="export_full_csv_title">Full Ledger Export (CSV)</string>
     <string name="export_full_csv_desc">UTF-8 BOM CSV file compatible with Excel and Google Sheets containing all entries for this vehicle.</string>

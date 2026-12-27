@@ -143,16 +143,8 @@ class P13AccessibilityAndDatePickerRobolectricTest {
         compose.onNodeWithText("ثبت سوخت‌گیری").assertIsDisplayed()
         assertEquals("۱۴۰۵/۰۱/۰۱", ledgerVm.state.value.draft?.date)
         assertEquals("", ledgerVm.state.value.draft?.time)
-        compose.onNodeWithTag("ledgerDateToday").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ledgerDateYesterday").performScrollTo().assertIsDisplayed()
-        val todayChipBounds = compose.onNodeWithTag("ledgerDateToday").getUnclippedBoundsInRoot()
-        val yesterdayChipBounds = compose.onNodeWithTag("ledgerDateYesterday").getUnclippedBoundsInRoot()
-        assertTrue(todayChipBounds.bottom - todayChipBounds.top >= 48.dp)
-        assertTrue(yesterdayChipBounds.bottom - yesterdayChipBounds.top >= 48.dp)
-        compose.onNodeWithTag("ledgerDateYesterday").performClick()
-        assertEquals("۱۴۰۴/۱۲/۲۹", ledgerVm.state.value.draft?.date)
-        compose.onNodeWithTag("ledgerDateToday").performClick()
-        assertEquals("۱۴۰۵/۰۱/۰۱", ledgerVm.state.value.draft?.date)
+        compose.onNodeWithTag("ledgerDateToday").assertDoesNotExist()
+        compose.onNodeWithTag("ledgerDateYesterday").assertDoesNotExist()
 
         compose.onNodeWithTag("entryDateTimeFields").performScrollTo()
         val date = compose.onNodeWithTag("ledgerDatePickerOpen").getUnclippedBoundsInRoot()
@@ -160,10 +152,10 @@ class P13AccessibilityAndDatePickerRobolectricTest {
         assertTrue(date.left >= time.right && date.top == time.top && date.bottom == time.bottom)
         assertTrue(date.bottom - date.top >= 48.dp)
 
-        // Select leap Esfand 30 using the date wheels.
+        // Select leap Esfand 30 using the date wheels, and verify Today shortcut is inside the picker.
         compose.onNodeWithTag("ledgerDatePickerOpen").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("jalaliDatePickerDialog").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("jalaliPickerToday").assertDoesNotExist()
+        compose.onNodeWithTag("jalaliPickerToday").assertIsDisplayed()
         compose.onNodeWithTag("jalaliPickerYearWheel").performScrollToIndex(1403 - 1300)
         compose.onNodeWithTag("jalaliPickerMonthWheel").performScrollToIndex(11)
         compose.onNodeWithTag("jalaliPickerDayWheel").performScrollToIndex(28)
@@ -182,6 +174,13 @@ class P13AccessibilityAndDatePickerRobolectricTest {
         compose.onNodeWithTag("jalaliPickerYearWheel").performScrollToIndex(1404 - 1300)
         compose.onNodeWithTag("jalaliPickerConfirm").performClick()
         assertEquals("۱۴۰۴/۱۲/۲۹", ledgerVm.state.value.draft?.date)
+
+        // Reopen date picker and use Today shortcut to jump back to today.
+        compose.onNodeWithTag("ledgerDatePickerOpen").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("jalaliDatePickerDialog").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("jalaliPickerToday").performClick()
+        compose.onNodeWithTag("jalaliPickerConfirm").performClick()
+        assertEquals("۱۴۰۵/۰۱/۰۱", ledgerVm.state.value.draft?.date)
 
         compose.onNodeWithTag("ledgerTimePickerOpen").performScrollTo().performClick()
         val hourBounds = compose.onNodeWithTag("timePickerHourWheel").getUnclippedBoundsInRoot()

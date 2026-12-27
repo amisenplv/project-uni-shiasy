@@ -15,6 +15,7 @@ class AppearancePreferencesTest {
         context.getSharedPreferences("vehicle_log_appearance", Context.MODE_PRIVATE).edit().clear().commit()
 
         val prefs = AppearancePreferences(context)
+        assertEquals(ThemeMode.LIGHT, prefs.themeMode.value)
         assertEquals(AppLanguage.PERSIAN, prefs.appLanguage.value)
         assertEquals(CalendarSystem.JALALI, prefs.calendarSystem.value)
 

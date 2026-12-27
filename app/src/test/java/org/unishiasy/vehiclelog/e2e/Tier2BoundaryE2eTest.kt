@@ -781,7 +781,7 @@ class Tier2BoundaryE2eTest : E2eTestHarness() {
         assertMinimumTouchTarget("tripBackButton", 48.dp)
         assertMinimumTouchTarget("tripMode:TRIP_COST", 48.dp, scrollTo = true)
         assertMinimumTouchTarget("ratePreset:3000", 48.dp, scrollTo = true)
-        assertMinimumTouchTarget("tripResetButton", 48.dp, scrollTo = true)
+        assertMinimumTouchTarget("tripResetButton", 48.dp)
         scrollAndClickTag("tripBackButton")
 
         // 4. ReportsExportScreen touch targets >= 48dp

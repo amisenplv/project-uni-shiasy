@@ -1,5 +1,6 @@
 package org.unishiasy.vehiclelog.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -24,4 +25,6 @@ data class ReminderEntity(
     val dueOn: String?,
     val dueKilometers: Long?,
     val state: String,
+    @ColumnInfo(name = "repeat_interval_months") val repeatIntervalMonths: Int? = null,
+    @ColumnInfo(name = "repeat_interval_km") val repeatIntervalKm: Long? = null,
 )

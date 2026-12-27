@@ -375,4 +375,77 @@ class EntryDraftTest {
         assertEquals("لنت ترمز", legacyPart)
         assertEquals("جلو", legacyNotes)
     }
+
+    @Test
+    fun otherCategorySupportsCustomTitleDisplayAndOptionalMileage() {
+        val otherDraft = EntryDraft.create(vehicleId, clock).copy(
+            category = EntryCategory.Other,
+            customTitle = "عوارض آزادراه",
+            amount = "120000",
+            mileage = "64200",
+            notes = "تهران - قم",
+            createServiceReminder = true,
+            serviceReminderThreshold = org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold.Mileage,
+            serviceReminderUseCustomKm = true,
+            serviceReminderCustomKm = "7500",
+        )
+        val valid = otherDraft.validate() as DraftValidation.Valid
+        assertEquals(64_200L, valid.kilometers)
+        assertEquals("عنوان: عوارض آزادراه\nتهران - قم", valid.input.notes)
+        assertEquals("عوارض آزادراه", formatEntryDisplayTitle(EntryCategory.Other.key, valid.input.notes, "سایر"))
+        assertEquals("یادآور بعدی: عوارض آزادراه", valid.serviceReminder?.title)
+        assertEquals(71_700L, valid.serviceReminder?.dueKilometers)
+
+        // Round-trip through edit()
+        val savedEntity = org.unishiasy.vehiclelog.data.local.EntryEntity(
+            id = otherDraft.id.toString(),
+            vehicleId = vehicleId,
+            category = EntryCategory.Other.key,
+            occurredOn = valid.input.occurredOn,
+            createdAtEpochMillis = otherDraft.createdAt,
+            notes = valid.input.notes,
+            amountRials = valid.input.amountRials,
+            fuelVolumeMl = null,
+        )
+        val edited = EntryDraft.edit(org.unishiasy.vehiclelog.data.EntryWithReading(savedEntity, null))!!
+        assertEquals("عوارض آزادراه", edited.customTitle)
+        assertEquals("تهران - قم", edited.notes)
+    }
+
+    @Test
+    fun inlineServiceReminderSupportsCustomKmAndCustomDateAndRejectsInvalidValues() {
+        val base = EntryDraft.create(vehicleId, clock).copy(
+            category = EntryCategory.OilChange,
+            amount = "950000",
+            mileage = "80000",
+            createServiceReminder = true,
+        )
+
+        val invalidCustomKm = base.copy(
+            serviceReminderThreshold = org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold.Mileage,
+            serviceReminderUseCustomKm = true,
+            serviceReminderCustomKm = "0",
+        ).validate() as DraftValidation.Invalid
+        assertEquals(
+            org.unishiasy.vehiclelog.R.string.entry_service_reminder_custom_km_invalid,
+            invalidCustomKm.errors[EntryField.ServiceReminder],
+        )
+
+        val validCustomDate = base.copy(
+            serviceReminderThreshold = org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold.Date,
+            serviceReminderUseCustomDate = true,
+            serviceReminderCustomDate = "۱۴۰۵/۰۵/۱۰",
+        ).validate() as DraftValidation.Valid
+        assertEquals("2026-08-01", validCustomDate.serviceReminder?.dueOn)
+
+        val invalidPastDate = base.copy(
+            serviceReminderThreshold = org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold.Date,
+            serviceReminderUseCustomDate = true,
+            serviceReminderCustomDate = "۱۴۰۳/۰۱/۰۱",
+        ).validate() as DraftValidation.Invalid
+        assertEquals(
+            org.unishiasy.vehiclelog.R.string.entry_service_reminder_custom_date_invalid,
+            invalidPastDate.errors[EntryField.ServiceReminder],
+        )
+    }
 }

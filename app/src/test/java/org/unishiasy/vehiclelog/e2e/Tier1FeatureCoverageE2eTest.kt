@@ -126,6 +126,7 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
         launchMainActivity()
 
         waitForTagText("homeMonthTotal", "۵۰۰٬۰۰۰ تومان")
+        scrollAndClickTag("homeCostComparisonToggle")
         assertParentContainsText("homeCostComparisonCard", "۱۵۰٬۰۰۰")
         assertParentContainsText("homeCostComparisonCard", "۳۵۰٬۰۰۰")
         assertParentContainsText("homeCostComparisonCard", "۹۰٬۰۰۰")
@@ -1073,7 +1074,7 @@ class Tier1FeatureCoverageE2eTest : E2eTestHarness() {
         openTripCalculatorFromTools()
         assertMinimumTouchTarget("tripBackButton", 48.dp)
         assertMinimumTouchTarget("ratePreset:3000", 48.dp, scrollTo = true)
-        assertMinimumTouchTarget("tripResetButton", 48.dp, scrollTo = true)
+        assertMinimumTouchTarget("tripResetButton", 48.dp)
         scrollAndClickTag("tripBackButton")
 
         scrollAndClickTag("toolsCard:reportsExport")

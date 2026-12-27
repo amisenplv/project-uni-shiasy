@@ -1,7 +1,9 @@
 package org.unishiasy.vehiclelog.ui.reminders
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,6 +55,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -546,19 +549,17 @@ private fun ReminderForm(
     val calendarSystem = LocalCalendarSystem.current
     val draft = state.draft
     val titleError = state.showValidation && draft.title.isBlank()
-    val dateBased = draft.threshold == ReminderThreshold.Date
-    val thresholdError = state.showValidation && if (dateBased) {
-        AppCalendar.parseDateInput(draft.date, calendarSystem) == null
-    } else {
-        parseReminderMileage(draft.mileage) == null
-    }
+    val showDate = draft.threshold == ReminderThreshold.Date || draft.threshold == ReminderThreshold.Both
+    val showMileage = draft.threshold == ReminderThreshold.Mileage || draft.threshold == ReminderThreshold.Both
+    val dateError = state.showValidation && showDate && AppCalendar.parseDateInput(draft.date, calendarSystem) == null
+    val mileageError = state.showValidation && showMileage && parseReminderMileage(draft.mileage) == null
     val enabled = !state.writing
     val focusManager = LocalFocusManager.current
     val fontScale = LocalDensity.current.fontScale
     var showDatePicker by rememberSaveable(draft.id) { mutableStateOf(false) }
     val todayLocalDate = viewModel.todayDate()
 
-    if (showDatePicker && dateBased) {
+    if (showDatePicker && showDate) {
         JalaliDatePickerDialog(
             initialDateText = draft.date,
             todayDate = todayLocalDate,
@@ -618,13 +619,17 @@ private fun ReminderForm(
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val stackChips = fontScale >= 1.35f || maxWidth < 360.dp
+                val thresholdOptions = listOf(
+                    Triple(ReminderThreshold.Date, R.string.reminder_date_type, "reminderDateType"),
+                    Triple(ReminderThreshold.Mileage, R.string.reminder_mileage_type, "reminderMileageType"),
+                    Triple(ReminderThreshold.Both, R.string.reminder_both_type, "reminderBothType"),
+                )
                 if (stackChips) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        for (type in ReminderThreshold.entries) {
-                            val isDate = type == ReminderThreshold.Date
+                        for ((type, labelRes, tag) in thresholdOptions) {
                             val isSelected = draft.threshold == type
                             LedgerFilterChip(
                                 selected = isSelected,
@@ -632,7 +637,7 @@ private fun ReminderForm(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .testTag(if (isDate) "reminderDateType" else "reminderMileageType"),
+                                    .testTag(tag),
                                 enabled = enabled,
                                 shape = VehicleLogShapes.medium,
                                 colors = FilterChipDefaults.filterChipColors(
@@ -641,7 +646,7 @@ private fun ReminderForm(
                                 ),
                                 label = {
                                     Text(
-                                        text = stringResource(if (isDate) R.string.reminder_date_type else R.string.reminder_mileage_type),
+                                        text = stringResource(labelRes),
                                         modifier = Modifier.fillMaxWidth(),
                                         textAlign = TextAlign.Center,
                                         style = MaterialTheme.typography.labelMedium.copy(
@@ -655,10 +660,9 @@ private fun ReminderForm(
                 } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        for (type in ReminderThreshold.entries) {
-                            val isDate = type == ReminderThreshold.Date
+                        for ((type, labelRes, tag) in thresholdOptions) {
                             val isSelected = draft.threshold == type
                             LedgerFilterChip(
                                 selected = isSelected,
@@ -666,7 +670,7 @@ private fun ReminderForm(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .testTag(if (isDate) "reminderDateType" else "reminderMileageType"),
+                                    .testTag(tag),
                                 enabled = enabled,
                                 shape = VehicleLogShapes.medium,
                                 colors = FilterChipDefaults.filterChipColors(
@@ -675,9 +679,10 @@ private fun ReminderForm(
                                 ),
                                 label = {
                                     Text(
-                                        text = stringResource(if (isDate) R.string.reminder_date_type else R.string.reminder_mileage_type),
+                                        text = stringResource(labelRes),
                                         modifier = Modifier.fillMaxWidth(),
                                         textAlign = TextAlign.Center,
+                                        maxLines = 1,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         ),
@@ -689,32 +694,38 @@ private fun ReminderForm(
                 }
             }
 
-            OutlinedTextField(
-                value = if (dateBased) draft.date else draft.mileage,
-                onValueChange = { value ->
-                    viewModel.edit { if (dateBased) it.copy(date = value) else it.copy(mileage = value) }
-                },
-                modifier = Modifier.fillMaxWidth().testTag(if (dateBased) "reminderDate" else "reminderMileage"),
-                label = { Text(stringResource(if (dateBased) R.string.reminder_date_label else R.string.reminder_mileage_label)) },
-                placeholder = {
-                    Text(
-                        stringResource(if (dateBased) R.string.reminder_placeholder_date else R.string.reminder_placeholder_mileage),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                    )
-                },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
-                visualTransformation = numericVisualTransformation(language),
-                singleLine = true,
-                shape = VehicleLogShapes.medium,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (dateBased) KeyboardType.Text else KeyboardType.Number,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                enabled = enabled,
-                isError = thresholdError,
-                trailingIcon = if (dateBased) {
-                    {
+            if (draft.threshold == ReminderThreshold.Both) {
+                Text(
+                    text = stringResource(R.string.reminder_both_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            if (showDate) {
+                OutlinedTextField(
+                    value = draft.date,
+                    onValueChange = { value -> viewModel.edit { it.copy(date = value) } },
+                    modifier = Modifier.fillMaxWidth().testTag("reminderDate"),
+                    label = { Text(stringResource(R.string.reminder_date_label)) },
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.reminder_placeholder_date),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                    visualTransformation = numericVisualTransformation(language),
+                    singleLine = true,
+                    shape = VehicleLogShapes.medium,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    enabled = enabled,
+                    isError = dateError,
+                    trailingIcon = {
                         IconButton(
                             onClick = { showDatePicker = true },
                             enabled = enabled,
@@ -726,23 +737,16 @@ private fun ReminderForm(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
-                    }
-                } else null,
-                supportingText = {
-                    Text(
-                        stringResource(
-                            when {
-                                dateBased && thresholdError -> R.string.reminder_date_invalid
-                                thresholdError -> R.string.reminder_mileage_invalid
-                                dateBased -> R.string.reminder_date_hint
-                                else -> R.string.reminder_mileage_hint
-                            }
+                    },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (dateError) R.string.reminder_date_invalid else R.string.reminder_date_hint,
+                            ),
                         )
-                    )
-                },
-            )
+                    },
+                )
 
-            if (dateBased) {
                 val baseDateStr = todayLocalDate.toString()
                 val presets = listOf(
                     Triple(1, R.string.date_chip_plus_1m, "reminderQuick1m"),
@@ -762,7 +766,7 @@ private fun ReminderForm(
                         if (targetFormatted != null) {
                             LedgerFilterChip(
                                 selected = draft.date.trim() == targetFormatted,
-                                onClick = { viewModel.edit { it.copy(date = targetFormatted) } },
+                                onClick = { viewModel.edit { it.copy(date = targetFormatted, repeatMonths = months) } },
                                 enabled = enabled,
                                 modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
                                 shape = VehicleLogShapes.medium,
@@ -773,7 +777,38 @@ private fun ReminderForm(
                 }
             }
 
-            if (!dateBased) {
+            if (showMileage) {
+                OutlinedTextField(
+                    value = draft.mileage,
+                    onValueChange = { value -> viewModel.edit { it.copy(mileage = value) } },
+                    modifier = Modifier.fillMaxWidth().testTag("reminderMileage"),
+                    label = { Text(stringResource(R.string.reminder_mileage_label)) },
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.reminder_placeholder_mileage),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                    visualTransformation = numericVisualTransformation(language),
+                    singleLine = true,
+                    shape = VehicleLogShapes.medium,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    enabled = enabled,
+                    isError = mileageError,
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (mileageError) R.string.reminder_mileage_invalid else R.string.reminder_mileage_hint,
+                            ),
+                        )
+                    },
+                )
+
                 if (mileageKnownMissing) {
                     Text(
                         text = stringResource(R.string.reminder_missing_mileage),
@@ -789,6 +824,105 @@ private fun ReminderForm(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            // Auto-Recurrence toggle & intervals
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = VehicleLogShapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable(enabled = enabled) {
+                                viewModel.edit { it.copy(repeatEnabled = !it.repeatEnabled) }
+                            }
+                            .testTag("reminderRepeatToggle"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.reminder_repeat_title),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.reminder_repeat_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = draft.repeatEnabled,
+                            onCheckedChange = { checked ->
+                                viewModel.edit { it.copy(repeatEnabled = checked) }
+                            },
+                            enabled = enabled,
+                        )
+                    }
+                    AnimatedVisibility(visible = draft.repeatEnabled) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (showDate) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    for (months in listOf(3, 6, 12)) {
+                                        LedgerFilterChip(
+                                            selected = draft.repeatMonths == months,
+                                            onClick = { viewModel.edit { it.copy(repeatMonths = months) } },
+                                            enabled = enabled,
+                                            modifier = Modifier.heightIn(min = 44.dp).testTag("reminderRepeatMonths:$months"),
+                                            shape = VehicleLogShapes.medium,
+                                            label = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.reminder_repeat_every_months,
+                                                        AppFormatters.formatDigits(months, language),
+                                                    ),
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            if (showMileage) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    for (km in listOf(5_000L, 10_000L, 20_000L)) {
+                                        LedgerFilterChip(
+                                            selected = draft.repeatKm == km,
+                                            onClick = { viewModel.edit { it.copy(repeatKm = km) } },
+                                            enabled = enabled,
+                                            modifier = Modifier.heightIn(min = 44.dp).testTag("reminderRepeatKm:$km"),
+                                            shape = VehicleLogShapes.medium,
+                                            label = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.reminder_repeat_every_km,
+                                                        AppFormatters.formatDigits(km, language),
+                                                    ),
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

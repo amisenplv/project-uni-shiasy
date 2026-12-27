@@ -12,11 +12,12 @@ internal val reminderConstraints = object : RoomDatabase.Callback() {
 
 internal fun installReminderConstraints(db: SupportSQLiteDatabase) {
     for (operation in listOf("INSERT", "UPDATE")) {
+        db.execSQL("DROP TRIGGER IF EXISTS reminder_validate_${operation.lowercase()}")
         db.execSQL(
             """
             CREATE TRIGGER reminder_validate_${operation.lowercase()}
             BEFORE $operation ON reminders
-            WHEN (NEW.dueOn IS NULL) = (NEW.dueKilometers IS NULL)
+            WHEN (NEW.dueOn IS NULL AND NEW.dueKilometers IS NULL)
               OR (NEW.dueKilometers IS NOT NULL AND (typeof(NEW.dueKilometers) != 'integer' OR NEW.dueKilometers < 0))
               OR NEW.state NOT IN ('active', 'completed', 'canceled')
               OR trim(NEW.title) = ''

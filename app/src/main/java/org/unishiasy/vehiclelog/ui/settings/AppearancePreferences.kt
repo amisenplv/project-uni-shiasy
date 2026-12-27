@@ -13,8 +13,8 @@ enum class ThemeMode {
 
     companion object {
         fun fromStorage(name: String?): ThemeMode = when (name?.uppercase()) {
-            "SYSTEM" -> SYSTEM
             "DARK" -> DARK
+            "SYSTEM" -> SYSTEM
             else -> LIGHT
         }
     }

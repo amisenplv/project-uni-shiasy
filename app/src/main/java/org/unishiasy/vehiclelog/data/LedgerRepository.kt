@@ -33,7 +33,7 @@ enum class EntrySaveResult {
 
 private val unpricedServiceCategories = setOf("oil_change", "repair", "parts")
 private val serviceReminderCategories = unpricedServiceCategories + setOf("wash", "other")
-private val categories = unpricedServiceCategories + setOf("fuel", "insurance", "wash", "other")
+private val categories = unpricedServiceCategories + setOf("fuel", "insurance", "wash", "other", "income")
 
 internal fun allowsUnpricedEntry(category: String): Boolean = category in unpricedServiceCategories
 internal fun isKnownEntryCategory(category: String): Boolean = category in categories
@@ -414,6 +414,29 @@ class LedgerRepository internal constructor(
         }
 
         return withPolicyReminder(id) { operation(input.notes?.takeUnless { it.isBlank() }, fuelVolumeMl) }
+    }
+
+    internal fun observeTemplates(): Flow<List<org.unishiasy.vehiclelog.data.local.EntryTemplateEntity>> =
+        database.entryTemplateDao().observeAll()
+
+    internal suspend fun saveTemplate(template: org.unishiasy.vehiclelog.data.local.EntryTemplateEntity) {
+        try {
+            database.entryTemplateDao().insert(template)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SQLiteException) {
+            // Best-effort template save; never fail the primary entry save.
+        }
+    }
+
+    internal suspend fun deleteTemplate(id: String) {
+        try {
+            database.entryTemplateDao().deleteById(id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SQLiteException) {
+            // Best-effort template delete.
+        }
     }
 
     private suspend fun write(operation: suspend () -> EntrySaveResult): EntrySaveResult =

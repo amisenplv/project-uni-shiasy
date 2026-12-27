@@ -103,11 +103,11 @@ class VehicleDatabaseRobolectricTest {
             sourceDb.vehicleDao().insert(canonicalVehicle)
             val db = sourceDb.openHelper.writableDatabase
             assertThrows(SQLiteConstraintException::class.java) {
-                db.execSQL("INSERT INTO reminders VALUES ('r-bad', '${canonicalVehicle.id}', 'Bad', NULL, NULL, 'active')")
+                db.execSQL("INSERT INTO reminders (id, vehicleId, title, dueOn, dueKilometers, state) VALUES ('r-bad', '${canonicalVehicle.id}', 'Bad', NULL, NULL, 'active')")
             }
-            assertThrows(SQLiteConstraintException::class.java) {
-                db.execSQL("INSERT INTO reminders VALUES ('r-both', '${canonicalVehicle.id}', 'Bad', '2026-03-21', 100, 'active')")
-            }
+            // Dual-trigger reminder (both date and km) is valid in v12+
+            db.execSQL("INSERT INTO reminders (id, vehicleId, title, dueOn, dueKilometers, state) VALUES ('r-both', '${canonicalVehicle.id}', 'Dual', '2026-03-21', 100, 'active')")
+            db.execSQL("DELETE FROM reminders WHERE id = 'r-both'")
             val ledger = LedgerRepository(sourceDb)
             assertEquals(
                 EntrySaveResult.Saved,
@@ -602,9 +602,9 @@ class VehicleDatabaseRobolectricTest {
                 assertFalse(migratedSchema.containsKey("reminder_validate_insert"))
                 assertFalse(migratedSchema.containsKey("reminder_validate_update"))
 
-                // Negative control: unguarded table accepts an invalid reminder row that guarded v8 rejects.
+                // Negative control: unguarded table accepts an invalid reminder row that guarded v12 rejects.
                 migrated.openHelper.writableDatabase.execSQL(
-                    "INSERT INTO reminders VALUES ('r-unguarded', ?, '   ', NULL, NULL, 'invalid_state')",
+                    "INSERT INTO reminders (id, vehicleId, title, dueOn, dueKilometers, state) VALUES ('r-unguarded', ?, '   ', NULL, NULL, 'invalid_state')",
                     arrayOf(vehicles[0].id),
                 )
                 assertEquals(1, migrated.backupDao().reminders(10).size)
@@ -977,9 +977,8 @@ class VehicleDatabaseRobolectricTest {
             }
         }
 
-        // INSERT rejections
+        // INSERT rejections (dual threshold is allowed in v12+, neither threshold is still rejected)
         assertInsertRejected("No threshold", null, null, "active")
-        assertInsertRejected("Dual threshold", "2027-05-01", 10_000L, "active")
         assertInsertRejected("Negative km", null, -1L, "active")
         assertInsertRejected("Non-integer km", null, 12.5, "active")
         assertInsertRejected("Invalid leap day", "2026-02-29", null, "active")
@@ -989,12 +988,9 @@ class VehicleDatabaseRobolectricTest {
         assertInsertRejected("   ", "2027-05-01", null, "active")
         assertInsertRejected("Bad state", "2027-05-01", null, "pending")
 
-        // UPDATE rejections
+        // UPDATE rejections (dual threshold is allowed in v12+, neither threshold is still rejected)
         assertThrows(SQLiteConstraintException::class.java) {
             db.execSQL("UPDATE reminders SET dueOn = NULL, dueKilometers = NULL WHERE id = ?", arrayOf(validId))
-        }
-        assertThrows(SQLiteConstraintException::class.java) {
-            db.execSQL("UPDATE reminders SET dueKilometers = 5000 WHERE id = ?", arrayOf(validId))
         }
         assertThrows(SQLiteConstraintException::class.java) {
             db.execSQL("UPDATE reminders SET dueOn = NULL, dueKilometers = -5 WHERE id = ?", arrayOf(validId))
@@ -1027,7 +1023,7 @@ class VehicleDatabaseRobolectricTest {
 
     private fun openLatest(name: String) = Room.databaseBuilder(context, VehicleDatabase::class.java, name)
         .allowMainThreadQueries()
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
         .addCallback(reminderConstraints)
         .build()
 

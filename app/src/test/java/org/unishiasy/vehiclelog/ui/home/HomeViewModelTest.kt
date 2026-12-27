@@ -550,6 +550,7 @@ class HomeViewModelTest {
             override fun odometerDao(): OdometerDao = database.odometerDao()
             override fun reminderDao(): ReminderDao = database.reminderDao()
             override fun backupDao(): BackupDao = database.backupDao()
+            override fun entryTemplateDao(): org.unishiasy.vehiclelog.data.local.EntryTemplateDao = database.entryTemplateDao()
             override fun clearAllTables() = database.clearAllTables()
             override fun createInvalidationTracker(): InvalidationTracker =
                 InvalidationTracker(this, emptyMap(), emptyMap(), "vehicles", "entries", "odometer_readings", "reminders")

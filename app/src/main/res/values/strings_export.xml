@@ -24,6 +24,17 @@
     <string name="export_annual_year_option">سال %1$s</string>
     <string name="export_annual_pdf_action">دریافت PDF خلاصه سال %1$s</string>
 
+    <!-- Custom Filtered PDF -->
+    <string name="export_custom_pdf_title">گزارش سفارشی (PDF)</string>
+    <string name="export_custom_pdf_desc">بازهٔ زمانی و دسته‌های دلخواه را انتخاب کنید تا خروجی PDF اختصاصی ساخته شود.</string>
+    <string name="export_custom_range_label">بازهٔ زمانی</string>
+    <string name="export_custom_range_this_month">این ماه</string>
+    <string name="export_custom_range_last_3_months">۳ ماه اخیر</string>
+    <string name="export_custom_range_this_year">امسال</string>
+    <string name="export_custom_range_all_time">کل دوره</string>
+    <string name="export_custom_categories_label">دسته‌های شامل‌شده</string>
+    <string name="export_custom_pdf_action">دریافت PDF گزارش سفارشی</string>
+
     <!-- Full Ledger CSV -->
     <string name="export_full_csv_title">خروجی کامل دفترچه (CSV)</string>
     <string name="export_full_csv_desc">فایل CSV با رمزگذاری UTF-8 BOM سازگار با اکسل و گوگل‌شیت شامل همه ثبت‌های این خودرو.</string>

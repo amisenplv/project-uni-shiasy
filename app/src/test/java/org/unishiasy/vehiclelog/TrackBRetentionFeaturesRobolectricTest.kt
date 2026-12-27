@@ -99,10 +99,16 @@ class TrackBRetentionFeaturesRobolectricTest {
         vm.selectCatalogEntry(p206)
         assertEquals("50", vm.state.value.draft?.input?.tankCapacityLiters)
 
-        // Existing non-blank tank capacity -> never overwritten
-        vm.changeInput { it.copy(tankCapacityLiters = "42") }
+        // Subsequent catalog pick without manual edit -> updates tank capacity automatically
         val pride = catalog.search("پراید ۱۱۱").first()
+        val expectedPrideTank = java.math.BigDecimal.valueOf(pride.tankCapacityLiters!!)
+            .stripTrailingZeros().toPlainString()
         vm.selectCatalogEntry(pride)
+        assertEquals(expectedPrideTank, vm.state.value.draft?.input?.tankCapacityLiters)
+
+        // Manual user edit -> preserved on subsequent catalog selection
+        vm.changeInput { it.copy(tankCapacityLiters = "42") }
+        vm.selectCatalogEntry(p206)
         assertEquals("42", vm.state.value.draft?.input?.tankCapacityLiters)
     }
 

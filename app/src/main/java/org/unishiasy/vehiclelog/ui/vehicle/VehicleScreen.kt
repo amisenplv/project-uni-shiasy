@@ -489,6 +489,7 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
             }
         }
     }
+    var yearPickerOpen by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = year,
         onValueChange = { newYear ->
@@ -508,18 +509,25 @@ private fun VehicleForm(draft: VehicleDraft, state: VehicleUiState, viewModel: V
         visualTransformation = numericVisualTransformation(LocalAppLanguage.current),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        trailingIcon = {
+            IconButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    yearPickerOpen = true
+                },
+                enabled = enabled,
+                modifier = Modifier.size(48.dp).testTag("vehicleModelPickerOpen"),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_calendar),
+                    contentDescription = stringResource(R.string.vehicle_choose_model),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        },
         isError = yearError != null,
         supportingText = if (yearError != null) ({ ErrorText(yearError) }) else null,
     )
-    var yearPickerOpen by rememberSaveable { mutableStateOf(false) }
-    OutlinedButton(
-        onClick = {
-            focusManager.clearFocus()
-            yearPickerOpen = true
-        },
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("vehicleModelPickerOpen"),
-    ) { Text(stringResource(R.string.vehicle_choose_model)) }
     if (yearPickerOpen) {
         val language = LocalAppLanguage.current
         VehicleModelPicker(input, onDismiss = { yearPickerOpen = false }) { selectedYear, calendar ->
@@ -789,13 +797,24 @@ private fun VehicleCatalogPicker(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = entry.displayLabel,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                Column(
                                     modifier = Modifier.weight(1f),
-                                )
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = entry.shortDisplayLabel,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    if (!entry.model.contains(entry.manufacturer)) {
+                                        Text(
+                                            text = entry.manufacturer,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                                 entry.tankCapacityLiters?.let { liters ->
                                     val plain = java.math.BigDecimal.valueOf(liters)
                                         .stripTrailingZeros().toPlainString()

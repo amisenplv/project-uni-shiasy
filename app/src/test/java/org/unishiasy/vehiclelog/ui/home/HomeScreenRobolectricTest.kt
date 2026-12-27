@@ -1063,6 +1063,15 @@ class HomeScreenRobolectricTest {
         )
 
         compose.onNodeWithTag("homeCostComparisonCard").performScrollTo().assertIsDisplayed()
+        // Collapsed by default so Home stays uncluttered
+        assertTrue(
+            "Comparison breakdown should be collapsed by default",
+            compose.onAllNodes(
+                hasAnyAncestor(hasTestTag("homeCostComparisonCard")) and hasText("۱۵۰٬۰۰۰", substring = true),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isEmpty(),
+        )
+        compose.onNodeWithTag("homeCostComparisonToggle").performScrollTo().performClick()
         listOf("۱۵۰٬۰۰۰", "۳۵۰٬۰۰۰", "۵۰۰٬۰۰۰", "۹۰٬۰۰۰", "۲۱۰٬۰۰۰", "۳۰۰٬۰۰۰").forEach { expected ->
             assertTrue(
                 "Expected '$expected' inside homeCostComparisonCard",
@@ -1090,6 +1099,7 @@ class HomeScreenRobolectricTest {
                 historyState = HomeSectionState.Unavailable(),
             ),
         )
+        compose.onNodeWithTag("homeCostComparisonToggle").performScrollTo().performClick()
         compose.onNodeWithTag("homeCostComparisonCard").performScrollTo().assertIsDisplayed()
         assertTrue(
             compose.onAllNodes(
@@ -1350,6 +1360,7 @@ class HomeScreenRobolectricTest {
         )
 
         renderHomeScreen(state = state, widthDp = 360)
+        compose.onNodeWithTag("homeCostComparisonToggle").performScrollTo().performClick()
         // Scroll the previous-month (lower) column into view first so both bounds are read at the same scroll offset.
         compose.onNodeWithTag("homeComparisonPreviousCol").performScrollTo().assertIsDisplayed()
         val currentBounds = compose.onNodeWithTag("homeComparisonCurrentCol").getUnclippedBoundsInRoot()
@@ -1565,6 +1576,7 @@ class HomeScreenRobolectricTest {
         override fun odometerDao(): OdometerDao = wrappedOdometerDao
         override fun reminderDao(): ReminderDao = delegate.reminderDao()
         override fun backupDao(): BackupDao = delegate.backupDao()
+        override fun entryTemplateDao(): org.unishiasy.vehiclelog.data.local.EntryTemplateDao = delegate.entryTemplateDao()
         override fun clearAllTables() = delegate.clearAllTables()
         override fun createInvalidationTracker(): InvalidationTracker =
             InvalidationTracker(this, emptyMap(), emptyMap(), "vehicles", "entries", "odometer_readings", "reminders")

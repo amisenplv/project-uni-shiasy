@@ -34,7 +34,11 @@ internal data class VehicleUiState(
     val catalog: VehicleCatalog? = null,
 )
 
-internal data class VehicleDraft(val id: String? = null, val input: VehicleInput = VehicleInput(""))
+internal data class VehicleDraft(
+    val id: String? = null,
+    val input: VehicleInput = VehicleInput(""),
+    val autoFilledTankCapacity: String? = null,
+)
 
 internal class VehicleViewModel(
     private val repository: VehicleRepository,
@@ -120,7 +124,18 @@ internal class VehicleViewModel(
         updateState { current ->
             val draft = current.draft
             if (draft == null || current.saving || current.importingPhoto) current
-            else current.copy(draft = draft.copy(input = change(draft.input)), saveResult = null)
+            else {
+                val updatedInput = change(draft.input)
+                val updatedAutoFill = if (updatedInput.tankCapacityLiters != draft.input.tankCapacityLiters) {
+                    null
+                } else {
+                    draft.autoFilledTankCapacity
+                }
+                current.copy(
+                    draft = draft.copy(input = updatedInput, autoFilledTankCapacity = updatedAutoFill),
+                    saveResult = null,
+                )
+            }
         }
     }
 
@@ -129,20 +144,30 @@ internal class VehicleViewModel(
             val draft = current.draft
             if (draft == null || current.saving || current.importingPhoto || current.catalog == null) return@updateState current
 
-            val tankText = if (draft.input.tankCapacityLiters.isBlank() && entry.tankCapacityLiters != null) {
-                java.math.BigDecimal.valueOf(entry.tankCapacityLiters).stripTrailingZeros().toPlainString()
+            val currentTank = draft.input.tankCapacityLiters
+            val shouldUpdateTank = currentTank.isBlank() ||
+                (draft.autoFilledTankCapacity != null && currentTank == draft.autoFilledTankCapacity)
+            val newCatalogTank = entry.tankCapacityLiters?.let {
+                java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()
+            }.orEmpty()
+            val tankText = if (shouldUpdateTank) newCatalogTank else currentTank
+            val nextAutoFill = if (shouldUpdateTank) {
+                newCatalogTank.takeIf { it.isNotBlank() }
             } else {
-                draft.input.tankCapacityLiters
+                draft.autoFilledTankCapacity
             }
             val input = draft.input.copy(
-                displayLabel = entry.displayLabel,
+                displayLabel = entry.shortDisplayLabel,
                 catalogKey = entry.key,
                 tankCapacityLiters = tankText,
             )
             val result = current.saveResult.takeUnless {
                 it == VehicleSaveResult.InvalidInput(VehicleInputError.BlankDisplayLabel)
             }
-            current.copy(draft = draft.copy(input = input), saveResult = result)
+            current.copy(
+                draft = draft.copy(input = input, autoFilledTankCapacity = nextAutoFill),
+                saveResult = result,
+            )
         }
     }
 
@@ -296,6 +321,7 @@ internal class VehicleViewModel(
         handle[KEY_DRAFT_CALENDAR] = draft?.input?.productionYearCalendar
         handle[KEY_DRAFT_PHOTO] = draft?.input?.photoUri
         handle[KEY_DRAFT_CAPACITY] = draft?.input?.tankCapacityLiters
+        handle[KEY_DRAFT_AUTO_FILLED_CAPACITY] = draft?.autoFilledTankCapacity
     }
 
     companion object {
@@ -307,6 +333,7 @@ internal class VehicleViewModel(
         private const val KEY_DRAFT_YEAR = "vehicle_vm_draft_year"
         private const val KEY_DRAFT_PHOTO = "vehicle_vm_draft_photo"
         private const val KEY_DRAFT_CAPACITY = "vehicle_vm_draft_capacity"
+        private const val KEY_DRAFT_AUTO_FILLED_CAPACITY = "vehicle_vm_draft_auto_filled_capacity"
         private const val KEY_DRAFT_CALENDAR = "vehicle_vm_draft_calendar"
         private const val KEY_PENDING_PHOTOS = "vehicle_vm_pending_photos"
 
@@ -324,6 +351,7 @@ internal class VehicleViewModel(
                         photoUri = handle.get<String>(KEY_DRAFT_PHOTO),
                         tankCapacityLiters = handle.get<String>(KEY_DRAFT_CAPACITY).orEmpty(),
                     ),
+                    autoFilledTankCapacity = handle.get<String>(KEY_DRAFT_AUTO_FILLED_CAPACITY),
                 )
             } else null
             return VehicleUiState(managingList = managing, draft = draft)

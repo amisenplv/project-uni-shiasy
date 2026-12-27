@@ -307,14 +307,8 @@ internal fun HomeScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            LedgerTopBar(
-                title = stringResource(R.string.app_name),
-                titleContent = {
-                    FarmoonWordmark(
-                        modifier = Modifier.testTag("homeBrandBadge"),
-                    )
-                },
-            ) {
+            val isRtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+            val actionButtons: @Composable () -> Unit = {
                 if (onOpenSettings != null) LedgerSettingsAction(onOpenSettings)
                 if (selectedVehicle != null && onOpenReminders != null) {
                     val bellDescription = when {
@@ -356,6 +350,30 @@ internal fun HomeScreen(
                             )
                         }
                     }
+                }
+            }
+            LedgerTopBar(
+                title = stringResource(R.string.app_name),
+                titleContent = {
+                    if (isRtl) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            actionButtons()
+                        }
+                    } else {
+                        FarmoonWordmark(
+                            modifier = Modifier.testTag("homeBrandBadge"),
+                        )
+                    }
+                },
+            ) {
+                if (isRtl) {
+                    Box(modifier = Modifier.padding(end = 12.dp)) {
+                        FarmoonWordmark(
+                            modifier = Modifier.testTag("homeBrandBadge"),
+                        )
+                    }
+                } else {
+                    actionButtons()
                 }
             }
         },
@@ -626,10 +644,12 @@ internal fun HomeScreen(
                     month != null && shiftCalendarMonth(month, selectedMonthOffset - 1, calendarSystem) != null
                 }
                 val canGoNextMonth = selectedMonthOffset < 0
-                val currentMonthTotals = displayedMonth?.let { current ->
-                    report?.months?.firstOrNull { it.month == current }?.totals
+                val currentMonthReport = displayedMonth?.let { current ->
+                    report?.months?.firstOrNull { it.month == current }
                 }
+                val currentMonthTotals = currentMonthReport?.totals
                 val currentMonthTotal = currentMonthTotals?.totalRials
+                val currentMonthIncomeTotal = currentMonthReport?.incomeTotalRials ?: BigInteger.ZERO
                 val reportFailed = state.monthlyReportStatus is HomeSectionState.Unavailable ||
                     reportState is HomeSectionState.Unavailable
                 val costValue = when {
@@ -731,6 +751,7 @@ internal fun HomeScreen(
                     comparison = effectiveComparison,
                     displayedMonth = displayedMonth,
                     currentMonthTotalRials = currentMonthTotal ?: BigInteger.ZERO,
+                    currentMonthIncomeRials = currentMonthIncomeTotal,
                     budgetRials = selectedVehicleBudgetRials,
                     canGoPrevMonth = canGoPrevMonth,
                     canGoNextMonth = canGoNextMonth,
@@ -1948,6 +1969,7 @@ private fun HomeMonthlyCostCard(
     comparison: MonthlyCostComparison?,
     displayedMonth: JalaliMonth?,
     currentMonthTotalRials: BigInteger = BigInteger.ZERO,
+    currentMonthIncomeRials: BigInteger = BigInteger.ZERO,
     budgetRials: Long? = null,
     canGoPrevMonth: Boolean = false,
     canGoNextMonth: Boolean = false,
@@ -2078,6 +2100,46 @@ private fun HomeMonthlyCostCard(
                     modifier = Modifier.padding(top = 2.dp).testTag("homeMonthEntrySummary"),
                     style = MaterialTheme.typography.bodySmall,
                 )
+            }
+            if (!isLoading && !isError && currentMonthIncomeRials > BigInteger.ZERO) {
+                val lang = LocalAppLanguage.current
+                val netRials = currentMonthIncomeRials.subtract(currentMonthTotalRials)
+                val incomeText = stringResource(R.string.dashboard_toman, Money.formatTomanTotal(currentMonthIncomeRials, lang))
+                val netText = stringResource(R.string.dashboard_toman, Money.formatTomanTotal(netRials, lang))
+                val dir = if (lang == AppLanguage.PERSIAN) TextDirection.Rtl else TextDirection.Ltr
+                Surface(
+                    shape = VehicleLogShapes.medium,
+                    color = contentColor.copy(alpha = 0.08f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .testTag("homeMonthlyIncomeNet"),
+                ) {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_monthly_income_label, incomeText),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                textDirection = dir,
+                            ),
+                            color = semanticColors.onSuccess,
+                        )
+                        Text(
+                            text = stringResource(R.string.home_monthly_net_profit_label, netText),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                textDirection = dir,
+                            ),
+                            color = if (netRials >= BigInteger.ZERO) semanticColors.onSuccess else MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
             }
             if (!isLoading && !isError && displayedMonth != null) {
                 if (budgetRials != null && budgetRials > 0L) {

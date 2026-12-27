@@ -93,9 +93,6 @@ internal fun OdometerSheet(
     val focusManager = LocalFocusManager.current
     var showDatePicker by rememberSaveable(draft.id) { mutableStateOf(false) }
 
-    val todayJalali = AppCalendar.formatDateInput(todayDate.toString(), calendarSystem, language)
-    val yesterdayJalali = AppCalendar.formatDateInput(todayDate.minusDays(1).toString(), calendarSystem, language)
-
     if (showDatePicker) {
         JalaliDatePickerDialog(
             initialDateText = draft.date,
@@ -295,35 +292,6 @@ internal fun OdometerSheet(
                     Text(stringResource(support))
                 },
             )
-
-            if (todayJalali != null || yesterdayJalali != null) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (todayJalali != null) {
-                        LedgerFilterChip(
-                            selected = draft.date.trim() == todayJalali,
-                            onClick = { onDateChange(todayJalali) },
-                            enabled = !draft.saving,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("odometerDateToday"),
-                            shape = VehicleLogShapes.medium,
-                            label = { Text(stringResource(R.string.date_chip_today)) },
-                        )
-                    }
-                    if (yesterdayJalali != null) {
-                        LedgerFilterChip(
-                            selected = draft.date.trim() == yesterdayJalali,
-                            onClick = { onDateChange(yesterdayJalali) },
-                            enabled = !draft.saving,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("odometerDateYesterday"),
-                            shape = VehicleLogShapes.medium,
-                            label = { Text(stringResource(R.string.date_chip_yesterday)) },
-                        )
-                    }
-                }
-            }
 
             draft.error?.let { errRes ->
                 Text(

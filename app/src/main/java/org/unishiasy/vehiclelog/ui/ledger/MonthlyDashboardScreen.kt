@@ -328,6 +328,9 @@ internal fun MonthlyDashboardScreen(
                             item(key = "costs_periods") {
                                 CostPeriodsCard(costStats = costStats)
                             }
+                            item(key = "costs_ownership") {
+                                CostOfOwnershipCard(costStats = costStats)
+                            }
                             item(key = "costs_bills_averages") {
                                 CostBillsAndAveragesCard(costStats = costStats)
                             }
@@ -1078,6 +1081,76 @@ private fun CostPeriodsCard(costStats: CostStats) {
                 label = stringResource(R.string.stats_period_previous_month),
                 value = tomanLabel(costStats.previousMonthRials),
             )
+        }
+    }
+}
+
+@Composable
+private fun CostOfOwnershipCard(costStats: CostStats) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val monthlyAvgText = costStats.monthlyAverageRials?.let { tomanLabel(it) }
+        ?: stringResource(R.string.stats_not_recorded)
+    val costPerKmText = costStats.averageCostPerKmToman?.let { formatTomanPerKm(it) }
+        ?: stringResource(R.string.stats_not_recorded)
+
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dashboardCostOfOwnership"),
+        shape = VehicleLogShapes.medium,
+        border = BorderStroke(1.dp, semanticColors.rule),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.stats_cost_of_ownership_title),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.stats_cost_of_ownership_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            StatKeyValueRow(
+                label = stringResource(R.string.stats_ownership_total_spent),
+                value = tomanLabel(costStats.totalRials),
+                valueColor = MaterialTheme.colorScheme.primary,
+            )
+            HorizontalDivider(color = semanticColors.rule)
+            StatKeyValueRow(
+                label = stringResource(R.string.stats_monthly_average_cost),
+                value = monthlyAvgText,
+            )
+            HorizontalDivider(color = semanticColors.rule)
+            StatKeyValueRow(
+                label = stringResource(R.string.stats_cost_per_km_title),
+                value = costPerKmText,
+            )
+            if (costStats.totalIncomeRials > BigInteger.ZERO) {
+                val netRials = costStats.totalIncomeRials - costStats.totalRials
+                val isNetPositive = netRials >= BigInteger.ZERO
+                val netAbsText = tomanLabel(netRials.abs())
+                val netLabel = if (isNetPositive) netAbsText else "− $netAbsText"
+                HorizontalDivider(color = semanticColors.rule)
+                StatKeyValueRow(
+                    label = stringResource(R.string.stats_ownership_total_income),
+                    value = tomanLabel(costStats.totalIncomeRials),
+                    valueColor = semanticColors.onSuccess,
+                )
+                HorizontalDivider(color = semanticColors.rule)
+                StatKeyValueRow(
+                    label = stringResource(R.string.stats_ownership_net_profit),
+                    value = netLabel,
+                    valueColor = if (isNetPositive) semanticColors.onSuccess else semanticColors.onDanger,
+                )
+            }
         }
     }
 }
@@ -1834,6 +1907,7 @@ private fun categoryLabel(key: String): String = when (key) {
     "wash" -> stringResource(R.string.ledger_wash)
     "parts" -> stringResource(R.string.ledger_parts)
     "other" -> stringResource(R.string.ledger_other)
+    "income" -> stringResource(R.string.ledger_income)
     else -> stringResource(R.string.dashboard_unknown_category, key)
 }
 

@@ -13,6 +13,8 @@ import org.unishiasy.vehiclelog.ui.components.FarmoonEaseOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -30,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -62,8 +65,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.unishiasy.vehiclelog.R
+import org.unishiasy.vehiclelog.data.export.CustomReportRange
 import org.unishiasy.vehiclelog.data.export.ReportExportType
 import org.unishiasy.vehiclelog.data.export.ShareExportHelper
+import org.unishiasy.vehiclelog.data.export.VehicleReportBuilder
 import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.ui.theme.LocalAppLanguage
@@ -93,6 +98,12 @@ internal fun ReportsExportScreen(
         ActivityResultContracts.CreateDocument(ReportExportType.ANNUAL_JALALI_SUMMARY_PDF.mimeType),
     ) { uri ->
         viewModel.onSafDocumentSelected(ReportExportType.ANNUAL_JALALI_SUMMARY_PDF, uri)
+    }
+
+    val customPdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(ReportExportType.CUSTOM_FILTERED_PDF.mimeType),
+    ) { uri ->
+        viewModel.onSafDocumentSelected(ReportExportType.CUSTOM_FILTERED_PDF, uri)
     }
 
     val fullCsvLauncher = rememberLauncherForActivityResult(
@@ -140,6 +151,20 @@ internal fun ReportsExportScreen(
                 ShareExportHelper.launchShareChooser(context, file, mimeType, shareChooserTitle)
             }
         },
+        onSelectCustomRange = viewModel::selectCustomRange,
+        onToggleCustomCategory = viewModel::toggleCustomCategory,
+        onRequestCustomPdf = {
+            tryLaunchSafPicker(
+                viewModel = viewModel,
+                type = ReportExportType.CUSTOM_FILTERED_PDF,
+                launcher = customPdfLauncher,
+            )
+        },
+        onShareCustomPdf = {
+            viewModel.shareReport(context, ReportExportType.CUSTOM_FILTERED_PDF) { file, mimeType ->
+                ShareExportHelper.launchShareChooser(context, file, mimeType, shareChooserTitle)
+            }
+        },
         onDismissStatus = viewModel::dismissStatus,
         onBack = onBack,
         modifier = modifier,
@@ -161,6 +186,7 @@ private fun tryLaunchSafPicker(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReportsExportScreen(
     state: ReportsExportUiState,
@@ -174,6 +200,10 @@ internal fun ReportsExportScreen(
     onShareSellerPdf: (() -> Unit)? = null,
     onShareAnnualPdf: (() -> Unit)? = null,
     onShareFullCsv: (() -> Unit)? = null,
+    onSelectCustomRange: (CustomReportRange) -> Unit = {},
+    onToggleCustomCategory: (String) -> Unit = {},
+    onRequestCustomPdf: (() -> Unit)? = null,
+    onShareCustomPdf: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var yearMenuExpanded by rememberSaveable { mutableStateOf(false) }
@@ -462,7 +492,115 @@ internal fun ReportsExportScreen(
                         }
                     }
 
-                    // Card 3: Full Ledger CSV
+                    // Card 3: Custom Filtered PDF
+                    OutlinedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("exportCustomPdfCard"),
+                        shape = VehicleLogShapes.large,
+                        colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainer),
+                        border = BorderStroke(1.dp, colors.outlineVariant),
+                    ) {
+                        val language = LocalAppLanguage.current
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ExportCardHeader(
+                                title = stringResource(R.string.export_custom_pdf_title),
+                                iconRes = R.drawable.ic_file,
+                                iconContainerColor = colors.surfaceContainerHigh,
+                                iconTint = colors.primary,
+                            )
+                            Text(
+                                text = stringResource(R.string.export_custom_pdf_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(R.string.export_custom_range_label),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.onSurface,
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                for (range in CustomReportRange.entries) {
+                                    val labelRes = when (range) {
+                                        CustomReportRange.THIS_MONTH -> R.string.export_custom_range_this_month
+                                        CustomReportRange.LAST_3_MONTHS -> R.string.export_custom_range_last_3_months
+                                        CustomReportRange.THIS_YEAR -> R.string.export_custom_range_this_year
+                                        CustomReportRange.ALL_TIME -> R.string.export_custom_range_all_time
+                                    }
+                                    FilterChip(
+                                        selected = state.customRange == range,
+                                        onClick = { onSelectCustomRange(range) },
+                                        enabled = !state.isExporting,
+                                        label = { Text(stringResource(labelRes)) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("exportCustomRange:${range.name}"),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = stringResource(R.string.export_custom_categories_label),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.onSurface,
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                for (categoryKey in VehicleReportBuilder.customReportCategoryKeys) {
+                                    FilterChip(
+                                        selected = categoryKey in state.customCategories,
+                                        onClick = { onToggleCustomCategory(categoryKey) },
+                                        enabled = !state.isExporting,
+                                        label = { Text(VehicleReportBuilder.categoryLabel(categoryKey, language)) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("exportCustomCategory:$categoryKey"),
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { onRequestCustomPdf?.invoke() },
+                                enabled = state.canTriggerCustomExport && onRequestCustomPdf != null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("exportCustomPdfButton"),
+                                shape = VehicleLogShapes.medium,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.export_custom_pdf_action),
+                                    softWrap = true,
+                                )
+                            }
+                            if (onShareCustomPdf != null) {
+                                OutlinedButton(
+                                    onClick = onShareCustomPdf,
+                                    enabled = state.canTriggerCustomExport,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("exportCustomPdfShareButton"),
+                                    shape = VehicleLogShapes.medium,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.export_share_action),
+                                        softWrap = true,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Card 4: Full Ledger CSV
                     OutlinedCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = VehicleLogShapes.large,

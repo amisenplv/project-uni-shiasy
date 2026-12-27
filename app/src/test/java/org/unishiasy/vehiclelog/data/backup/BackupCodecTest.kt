@@ -166,9 +166,11 @@ class BackupCodecTest {
         invalid(BackupError.InvalidReading, full.copy(readings = listOf(linked.copy(kilometers = -1))))
         invalid(BackupError.InvalidReading, full.copy(readings = listOf(standalone.copy(occurredOn = "0000-01-01"))))
         for (badReminder in listOf(
-            date.copy(dueOn = "2026-02-29"), date.copy(dueKilometers = 1), date.copy(dueOn = null),
+            date.copy(dueOn = "2026-02-29"), date.copy(dueOn = null),
             date.copy(title = " "), date.copy(state = "pending"), mileage.copy(dueKilometers = -1),
         )) invalid(BackupError.InvalidReminder, full.copy(reminders = listOf(badReminder)))
+        val dualReminder = full.copy(reminders = listOf(date.copy(dueKilometers = 1)))
+        assertEquals(dualReminder, success(BackupCodec.decode(encode(dualReminder))))
     }
 
     @Test fun checksAcrossDaysUsingEarlierMaximumAndResetsPerVehicle() {

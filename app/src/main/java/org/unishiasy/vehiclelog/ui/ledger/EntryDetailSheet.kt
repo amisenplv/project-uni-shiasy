@@ -88,14 +88,10 @@ internal fun EntryDetailSheet(
         "insurance" -> R.string.ledger_insurance
         "wash" -> R.string.ledger_wash
         "parts" -> R.string.ledger_parts
+        "income" -> R.string.ledger_income
         else -> R.string.ledger_other
     }
-    val iconRes = when (entry.category) {
-        "fuel" -> R.drawable.ic_fuel
-        "oil_change" -> R.drawable.ic_drop
-        "repair", "parts" -> R.drawable.ic_tool
-        else -> R.drawable.ic_file
-    }
+    val iconRes = org.unishiasy.vehiclelog.ui.components.categoryIconRes(entry.category)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -136,7 +132,7 @@ internal fun EntryDetailSheet(
                         )
                     }
                     Text(
-                        text = stringResource(categoryLabelRes),
+                        text = formatEntryDisplayTitle(entry.category, entry.notes, stringResource(categoryLabelRes)),
                         modifier = Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface,
@@ -252,7 +248,7 @@ internal fun EntryDetailSheet(
                 )
             }
 
-            entry.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+            extractEntryTitleAndNotes(entry.category, entry.notes).second.takeIf { it.isNotBlank() }?.let { notes ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = stringResource(R.string.detail_notes_label),

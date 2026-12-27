@@ -28,6 +28,7 @@ import org.unishiasy.vehiclelog.R
 import org.unishiasy.vehiclelog.data.LedgerRepository
 import org.unishiasy.vehiclelog.data.VehicleRepository
 import org.unishiasy.vehiclelog.data.openTruncatedOutputStream
+import org.unishiasy.vehiclelog.data.export.CustomReportRange
 import org.unishiasy.vehiclelog.data.export.ExportOutcome
 import org.unishiasy.vehiclelog.data.export.ReportExportRepository
 import org.unishiasy.vehiclelog.data.export.ReportExportType
@@ -54,6 +55,8 @@ internal data class ReportsExportUiState(
     val serviceEntryCount: Int = 0,
     val availableYears: List<Int> = emptyList(),
     val selectedAnnualYear: Int = 1405,
+    val customRange: CustomReportRange = CustomReportRange.ALL_TIME,
+    val customCategories: Set<String> = DEFAULT_CUSTOM_CATEGORIES,
     val pendingReportType: ReportExportType? = null,
     val activeExportType: ReportExportType? = null,
     val statusBanner: ExportStatusBanner? = null,
@@ -61,6 +64,19 @@ internal data class ReportsExportUiState(
     val isExporting: Boolean get() = activeExportType != null
     val isEmptyLedger: Boolean get() = !isLoading && vehicle != null && entryCount == 0
     val canTriggerExport: Boolean get() = vehicle != null && !isLoading && activeExportType == null
+    val canTriggerCustomExport: Boolean get() = canTriggerExport && customCategories.isNotEmpty()
+
+    companion object {
+        val DEFAULT_CUSTOM_CATEGORIES: Set<String> = setOf(
+            "fuel",
+            "oil_change",
+            "repair",
+            "insurance",
+            "wash",
+            "parts",
+            "other",
+        )
+    }
 }
 
 internal class ReportsExportViewModel(
@@ -199,6 +215,25 @@ internal class ReportsExportViewModel(
         mutableState.update { it.copy(selectedAnnualYear = year) }
     }
 
+    fun selectCustomRange(range: CustomReportRange) {
+        val current = mutableState.value
+        if (current.isExporting) return
+        mutableState.update { it.copy(customRange = range) }
+    }
+
+    fun toggleCustomCategory(categoryKey: String) {
+        val current = mutableState.value
+        if (current.isExporting) return
+        mutableState.update { state ->
+            val updated = if (categoryKey in state.customCategories) {
+                state.customCategories - categoryKey
+            } else {
+                state.customCategories + categoryKey
+            }
+            state.copy(customCategories = updated)
+        }
+    }
+
     fun prepareExport(type: ReportExportType): String? {
         val current = mutableState.value
         if (!current.canTriggerExport) return null
@@ -275,6 +310,8 @@ internal class ReportsExportViewModel(
         }
 
         val annualYear = current.selectedAnnualYear
+        val customRange = current.customRange
+        val customCategories = current.customCategories
         savedStateHandle?.set(KEY_EXPORTING, true)
         mutableState.update {
             it.copy(
@@ -291,6 +328,8 @@ internal class ReportsExportViewModel(
                         exportRepository.exportSellerHistoryPdf(vehicleId) { resolver.openTruncatedOutputStream(uri) }
                     ReportExportType.ANNUAL_JALALI_SUMMARY_PDF ->
                         exportRepository.exportAnnualSummaryPdf(vehicleId, annualYear) { resolver.openTruncatedOutputStream(uri) }
+                    ReportExportType.CUSTOM_FILTERED_PDF ->
+                        exportRepository.exportCustomFilteredPdf(vehicleId, customRange, customCategories) { resolver.openTruncatedOutputStream(uri) }
                     ReportExportType.FULL_LEDGER_CSV ->
                         exportRepository.exportFullLedgerCsv(vehicleId) { resolver.openTruncatedOutputStream(uri) }
                 }
@@ -337,6 +376,8 @@ internal class ReportsExportViewModel(
             return
         }
         val annualYear = current.selectedAnnualYear
+        val customRange = current.customRange
+        val customCategories = current.customCategories
         val filename = suggestedFilename(type, annualYear)
         savedStateHandle?.set(KEY_EXPORTING, true)
         mutableState.update {
@@ -359,6 +400,8 @@ internal class ReportsExportViewModel(
                             exportRepository.exportSellerHistoryPdf(vehicleId) { ShareExportHelper.openTempOutputStream(file) }
                         ReportExportType.ANNUAL_JALALI_SUMMARY_PDF ->
                             exportRepository.exportAnnualSummaryPdf(vehicleId, annualYear) { ShareExportHelper.openTempOutputStream(file) }
+                        ReportExportType.CUSTOM_FILTERED_PDF ->
+                            exportRepository.exportCustomFilteredPdf(vehicleId, customRange, customCategories) { ShareExportHelper.openTempOutputStream(file) }
                         ReportExportType.FULL_LEDGER_CSV ->
                             exportRepository.exportFullLedgerCsv(vehicleId) { ShareExportHelper.openTempOutputStream(file) }
                     }

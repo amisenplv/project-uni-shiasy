@@ -352,6 +352,7 @@ class LedgerViewModelTest {
             override fun odometerDao(): OdometerDao = wrappedOdometer
             override fun reminderDao(): ReminderDao = database.reminderDao()
             override fun backupDao(): BackupDao = database.backupDao()
+            override fun entryTemplateDao(): org.unishiasy.vehiclelog.data.local.EntryTemplateDao = database.entryTemplateDao()
             override fun clearAllTables() = database.clearAllTables()
             override fun createInvalidationTracker(): InvalidationTracker =
                 InvalidationTracker(this, emptyMap(), emptyMap(), "vehicles", "entries", "odometer_readings", "reminders")
@@ -537,7 +538,7 @@ class LedgerViewModelTest {
         assertEquals(EntrySaveResult.Saved, callbackRepo.create(entryId, 5_000L, svcInput, serviceReminder = remInput, serviceReminderId = serviceId))
         assertEquals(4, database.reminderDao().observeForVehicle(vehicleA.id).first().size)
 
-        // 6. Constraint failure on invalid reminder (both dueOn and dueKilometers) does not orphan entry
+        // 6. Constraint failure on invalid reminder (neither dueOn nor dueKilometers) does not orphan entry
         val badId = UUID.randomUUID()
         val entriesBeforeFail = ledgerRepo.observeHistoryForVehicle(vehicleA.id).first().size
         val badResult = callbackRepo.create(
@@ -545,7 +546,7 @@ class LedgerViewModelTest {
             6_000L,
             EntryInput(vehicleA.id, "repair", todayTehran.toString(), 400_000L),
             kilometers = 42_000L,
-            serviceReminder = ReminderInput("نامعتبر", dueOn = todayTehran.toString(), dueKilometers = 45_000L),
+            serviceReminder = ReminderInput("نامعتبر", dueOn = null, dueKilometers = null),
         )
         assertEquals(EntrySaveResult.ConstraintViolation, badResult)
         assertEquals(entriesBeforeFail, ledgerRepo.observeHistoryForVehicle(vehicleA.id).first().size)

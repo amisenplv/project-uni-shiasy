@@ -19,7 +19,15 @@ import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 enum class ReportExportType(val mimeType: String) {
     SELLER_MAINTENANCE_PDF("application/pdf"),
     ANNUAL_JALALI_SUMMARY_PDF("application/pdf"),
+    CUSTOM_FILTERED_PDF("application/pdf"),
     FULL_LEDGER_CSV("text/csv"),
+}
+
+enum class CustomReportRange {
+    THIS_MONTH,
+    LAST_3_MONTHS,
+    THIS_YEAR,
+    ALL_TIME,
 }
 
 sealed interface ExportOutcome {
@@ -105,6 +113,115 @@ internal object VehicleReportBuilder {
         "other",
     )
 
+    val customReportCategoryKeys = listOf(
+        "fuel",
+        "oil_change",
+        "repair",
+        "insurance",
+        "wash",
+        "parts",
+        "other",
+        "income",
+    )
+
+    fun filterEntriesForCustomReport(
+        entries: List<HistoryEntry>,
+        range: CustomReportRange,
+        selectedCategories: Set<String>,
+        today: LocalDate,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+    ): List<HistoryEntry> {
+        if (selectedCategories.isEmpty()) return emptyList()
+        val normalizedSelected = selectedCategories.map { it.lowercase() }.toSet()
+        val currentMonth = AppCalendar.monthOf(today, calendarSystem)
+        val monthRange = currentMonth?.let { AppCalendar.monthRange(it, calendarSystem) }
+        val yearRange = currentMonth?.let { AppCalendar.yearRange(it.year, calendarSystem) }
+        val threeMonthsAgo = today.minusMonths(3)
+
+        return entries.filter { entry ->
+            if (entry.category.lowercase() !in normalizedSelected) return@filter false
+            if (range == CustomReportRange.ALL_TIME) return@filter true
+            val date = JalaliDates.parseGregorian(entry.occurredOn) ?: return@filter false
+            when (range) {
+                CustomReportRange.THIS_MONTH -> monthRange != null && date in monthRange
+                CustomReportRange.LAST_3_MONTHS -> !date.isBefore(threeMonthsAgo) && !date.isAfter(today)
+                CustomReportRange.THIS_YEAR -> yearRange != null && date in yearRange
+                CustomReportRange.ALL_TIME -> true
+            }
+        }
+    }
+
+    fun buildCustomFilteredReport(
+        vehicle: VehicleEntity,
+        entries: List<HistoryEntry>,
+        readings: List<OdometerReadingEntity>,
+        range: CustomReportRange,
+        selectedCategories: Set<String>,
+        today: LocalDate,
+        calendarSystem: CalendarSystem = CalendarSystem.JALALI,
+        language: AppLanguage = AppLanguage.PERSIAN,
+    ): SellerHistoryReport {
+        val vehicleEntries = entries.filter { it.vehicleId == vehicle.id }
+        val vehicleReadings = readings.filter { it.vehicleId == vehicle.id }
+        val stats = VehicleStatisticsCalculator.calculate(
+            entries = vehicleEntries,
+            readings = vehicleReadings,
+            today = today,
+            targetVehicleId = vehicle.id,
+            calendarSystem = calendarSystem,
+            appLanguage = language,
+        )
+        val latestOdometer = stats.distanceStats.latestOdometerKm
+            ?: vehicleEntries.mapNotNull { it.linkedOdometerKm }.maxOrNull()
+
+        val filteredEntries = filterEntriesForCustomReport(
+            entries = vehicleEntries,
+            range = range,
+            selectedCategories = selectedCategories,
+            today = today,
+            calendarSystem = calendarSystem,
+        ).sortedWith(
+            compareBy<HistoryEntry> { it.occurredOn }
+                .thenBy { it.occurredAtMinute ?: Int.MIN_VALUE }
+                .thenBy { it.createdAtEpochMillis }
+                .thenBy { it.id },
+        )
+
+        var totalSpent = BigInteger.ZERO
+        val logs = filteredEntries.map { entry ->
+            val rials = entry.amountRials?.takeIf { it > 0L }
+            if (rials != null && !entry.category.equals("income", ignoreCase = true)) {
+                totalSpent = totalSpent.add(BigInteger.valueOf(rials))
+            }
+            SellerServiceLogItem(
+                id = entry.id,
+                occurredOn = entry.occurredOn,
+                jalaliDate = AppCalendar.formatDateInput(entry.occurredOn, calendarSystem, language)
+                    ?: entry.occurredOn.withLocaleDigits(language),
+                categoryKey = entry.category,
+                categoryLabelFa = categoryLabel(entry.category, language),
+                odometerKm = entry.linkedOdometerKm,
+                amountRials = rials,
+                notes = entry.notes?.trim()?.takeIf { it.isNotEmpty() },
+                policySummary = policySummary(entry, calendarSystem, language),
+            )
+        }
+
+        val generatedOn = AppCalendar.formatDateInput(today.toString(), calendarSystem, language)
+            ?: today.toString().withLocaleDigits(language)
+
+        return SellerHistoryReport(
+            vehicle = vehicle,
+            generatedOnJalali = generatedOn,
+            latestOdometerKm = latestOdometer,
+            averageConsumptionL100Km = stats.homeFuelSummary.averageConsumptionL100Km,
+            totalTrackedDistanceKm = stats.distanceStats.totalTrackedDistanceKm,
+            totalServiceCount = logs.size,
+            totalServiceSpentRials = totalSpent,
+            serviceLogs = logs,
+        )
+    }
+
     fun availableJalaliYears(
         entries: List<HistoryEntry>,
         readings: List<OdometerReadingEntity>,
@@ -158,7 +275,10 @@ internal object VehicleReportBuilder {
             ?: vehicleEntries.mapNotNull { it.linkedOdometerKm }.maxOrNull()
 
         val serviceEntries = vehicleEntries
-            .filterNot { it.category.equals("fuel", ignoreCase = true) }
+            .filterNot {
+                it.category.equals("fuel", ignoreCase = true) ||
+                    it.category.equals("income", ignoreCase = true)
+            }
             .sortedWith(
                 compareBy<HistoryEntry> { it.occurredOn }
                     .thenBy { it.occurredAtMinute ?: Int.MIN_VALUE }
@@ -251,6 +371,7 @@ internal object VehicleReportBuilder {
         val monthAccs = (1..12).associateWith { MonthAcc() }
 
         for (entry in vehicleEntries) {
+            if (entry.category.equals("income", ignoreCase = true)) continue
             val date = JalaliDates.parseGregorian(entry.occurredOn) ?: continue
             if (yearRange == null || date !in yearRange) continue
             val jMonth = AppCalendar.monthOf(date, calendarSystem) ?: continue
@@ -373,6 +494,7 @@ internal object VehicleReportBuilder {
                 "wash" -> "کارواش"
                 "parts" -> "تعویض قطعات"
                 "other" -> "سایر"
+                "income" -> "درآمد"
                 else -> categoryKey
             }
             AppLanguage.ENGLISH -> when (categoryKey) {
@@ -383,6 +505,7 @@ internal object VehicleReportBuilder {
                 "wash" -> "Car wash"
                 "parts" -> "Parts"
                 "other" -> "Other"
+                "income" -> "Income"
                 else -> categoryKey
             }
         }

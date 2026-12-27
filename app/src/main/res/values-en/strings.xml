@@ -36,6 +36,7 @@
     <string name="ledger_title">Expenses &amp; Services</string>
     <string name="ledger_add">Add expense or service</string>
     <string name="ledger_close_new_entry">Close entry form</string>
+    <string name="ledger_switch_vehicle_cd">Switch vehicle for this entry</string>
     <string name="ledger_edit">Edit entry</string>
     <string name="ledger_back">Back to vehicles</string>
     <string name="ledger_recent">Recent entries</string>
@@ -51,6 +52,7 @@
     <string name="ledger_wash">Car wash</string>
     <string name="ledger_parts">Parts</string>
     <string name="ledger_other">Other</string>
+    <string name="ledger_income">Income</string>
     <string name="ledger_optional_amount">Amount (Toman)</string>
     <string name="ledger_discard_draft_title">Discard entry?</string>
     <string name="ledger_discard_draft_action">Discard</string>
@@ -67,6 +69,12 @@
     <string name="ledger_volume">Fuel volume (L)</string>
     <string name="ledger_notes">Notes</string>
     <string name="ledger_notes_tags_receipt">Notes, tags &amp; receipt</string>
+    <string name="ledger_templates_label">Quick templates</string>
+    <string name="ledger_template_delete_cd">Delete template</string>
+    <string name="ledger_save_as_template_title">Save as quick template</string>
+    <string name="ledger_save_as_template_subtitle">Fill with one tap next time</string>
+    <string name="ledger_template_name_label">Template name (optional)</string>
+    <string name="ledger_template_name_placeholder">e.g. Oil &amp; filter change</string>
     <string name="ledger_mileage">Odometer (km)</string>
     <string name="ledger_mileage_reference">Latest odometer: %1$s km</string>
     <string name="ledger_no_recorded_mileage">No odometer recorded</string>
@@ -103,7 +111,7 @@
     <string name="ledger_liters">%1$s L</string>
     <string name="ledger_kilometers">%1$s km</string>
     <string name="ledger_full_tank">Full tank</string>
-    <string name="ledger_full_tank_desc">Turn on when filling the tank completely so accurate fuel economy (L/100 km) can be calculated</string>
+    <string name="ledger_full_tank_desc">Enable when filling the tank to full capacity for accurate fuel economy (L/100 km) calculation</string>
     <string name="ledger_station_name">Station name</string>
     <string name="ledger_optional_station_name">Station name</string>
     <string name="ledger_station_name_hint">e.g. Azadi Station</string>
@@ -146,6 +154,12 @@
     <string name="reminder_threshold_type">Reminder type</string>
     <string name="reminder_date_type">By date</string>
     <string name="reminder_mileage_type">By mileage</string>
+    <string name="reminder_both_type">Both</string>
+    <string name="reminder_both_hint">Triggers on whichever comes first (date or odometer).</string>
+    <string name="reminder_repeat_title">Auto-repeat when completed</string>
+    <string name="reminder_repeat_subtitle">Automatically schedules the next cycle on completion</string>
+    <string name="reminder_repeat_every_months">Every %1$s mo</string>
+    <string name="reminder_repeat_every_km">Every %1$s km</string>
     <string name="reminder_date_label">Due date</string>
     <string name="reminder_date_hint">e.g. 2026-03-21</string>
     <string name="reminder_date_invalid">Enter a valid date within the supported range.</string>
@@ -210,6 +224,9 @@
     <string name="home_empty_backup_description">If you previously exported a Farmoon backup file, you can restore it here.</string>
     <string name="home_log_fuel">Log fuel</string>
     <string name="home_log_expense">Log expense</string>
+    <string name="home_log_income">Log income</string>
+    <string name="home_monthly_income_label">Monthly income: %1$s</string>
+    <string name="home_monthly_net_profit_label">Net profit: %1$s</string>
     <string name="home_all_history">All history</string>
     <string name="home_notebook_report">Monthly report</string>
     <string name="home_notebook_reminders">Reminders</string>
@@ -241,6 +258,7 @@
     <string name="entry_type_fuel_desc">With fuel volume and price per liter</string>
     <string name="entry_type_expense_desc">Oil change, repair, parts, and other costs</string>
     <string name="entry_type_insurance_desc">Third-party or comprehensive policy and expiry</string>
+    <string name="entry_type_income_desc">Rideshare, delivery, or fare earnings</string>
     <string name="entry_type_service_desc">Oil change, repair, and parts replacement</string>
     <string name="entry_type_selector_title">Entry type</string>
     <string name="vehicle_select_title">Select vehicle</string>
@@ -320,8 +338,10 @@
     <string name="trip_distance_hint">e.g. 500</string>
     <string name="trip_consumption_label">Fuel economy (L/100 km)</string>
     <string name="trip_consumption_hint">e.g. 8.0</string>
+    <string name="trip_consumption_prefill_source">From vehicle avg. economy</string>
     <string name="trip_rate_label">Fuel price per liter (Toman)</string>
     <string name="trip_rate_hint">e.g. 3000</string>
+    <string name="trip_rate_prefill_source">From latest fuel price</string>
     <string name="trip_rate_presets_label">Common rates (Toman)</string>
     <string name="trip_budget_label">Fuel budget (Toman)</string>
     <string name="trip_budget_hint">e.g. 300000</string>

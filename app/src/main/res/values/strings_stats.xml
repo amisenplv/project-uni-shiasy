@@ -50,6 +50,11 @@
     <string name="stats_daily_average_cost">میانگین روزانه</string>
     <string name="stats_monthly_average_cost">میانگین ماهانه</string>
     <string name="stats_unpriced_excluded_note">%1$s ثبت بدون مبلغ در جمع هزینه‌ها محاسبه نشده است.</string>
+    <string name="stats_cost_of_ownership_title">هزینهٔ کل مالکیت خودرو</string>
+    <string name="stats_cost_of_ownership_subtitle">جمع کل سوخت و نگهداری از روز اول تا امروز</string>
+    <string name="stats_ownership_total_spent">جمع کل هزینه‌ها</string>
+    <string name="stats_ownership_total_income">جمع کل درآمد خودرو</string>
+    <string name="stats_ownership_net_profit">سود خالص کل دوره</string>
 
     <!-- Distance Tab -->
     <string name="stats_distance_hero_title">مسافت پیموده‌شده</string>

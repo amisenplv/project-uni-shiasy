@@ -34,6 +34,7 @@ internal enum class EntryCategory(val key: String, @field:StringRes val label: I
     Wash("wash", R.string.ledger_wash),
     Parts("parts", R.string.ledger_parts),
     Other("other", R.string.ledger_other),
+    Income("income", R.string.ledger_income),
 }
 
 internal enum class FuelPrice(val rialsPerLiter: Long?) {
@@ -57,8 +58,8 @@ internal fun autoPolicyExpiryJalali(issuedDateJalali: String): String =
     autoPolicyExpiry(issuedDateJalali, CalendarSystem.JALALI, AppLanguage.PERSIAN)
 
 internal enum class EntryField {
-    Category, Amount, Volume, UnitPrice, Date, Mileage, Notes, StationName, Time,
-    PartName, ServiceReminderPart,
+    Mileage, Category, CustomTitle, PartName, Amount, Volume, UnitPrice, Date, Notes, StationName, Time,
+    ServiceReminderPart,
     PolicyType, PolicyExpiry, PolicyInsurer, PolicyNumber, PolicyDiscount, PolicyCoverage,
     ServiceReminder,
 }
@@ -94,6 +95,8 @@ internal fun commonCarPartsFor(language: AppLanguage): List<String> = when (lang
 
 private const val PART_NOTE_PREFIX_FA = "قطعه: "
 private const val PART_NOTE_PREFIX_EN = "Part: "
+private const val CUSTOM_TITLE_PREFIX_FA = "عنوان: "
+private const val CUSTOM_TITLE_PREFIX_EN = "Title: "
 
 internal fun extractPartAndNotes(category: EntryCategory?, rawNotes: String?): Pair<String, String> {
     val text = rawNotes.orEmpty()
@@ -110,6 +113,50 @@ internal fun extractPartAndNotes(category: EntryCategory?, rawNotes: String?): P
     return part to rest
 }
 
+internal fun extractCustomTitleAndNotes(category: EntryCategory?, rawNotes: String?): Pair<String, String> {
+    val text = rawNotes.orEmpty()
+    if (category != EntryCategory.Other) return "" to text
+    val lines = text.lines()
+    val first = lines.firstOrNull().orEmpty()
+    val matchedPrefix = when {
+        first.startsWith(CUSTOM_TITLE_PREFIX_FA) -> CUSTOM_TITLE_PREFIX_FA
+        first.startsWith(CUSTOM_TITLE_PREFIX_EN) -> CUSTOM_TITLE_PREFIX_EN
+        else -> return "" to text
+    }
+    val title = first.removePrefix(matchedPrefix).trim()
+    val rest = lines.drop(1).joinToString("\n").trimStart('\n')
+    return title to rest
+}
+
+internal fun extractEntryTitleAndNotes(categoryKey: String, rawNotes: String?): Pair<String?, String> {
+    val category = EntryCategory.entries.firstOrNull { it.key == categoryKey }
+    return when (category) {
+        EntryCategory.Other -> {
+            val (title, rest) = extractCustomTitleAndNotes(category, rawNotes)
+            title.takeIf { it.isNotBlank() } to rest
+        }
+        EntryCategory.Repair, EntryCategory.Parts -> {
+            val (part, rest) = extractPartAndNotes(category, rawNotes)
+            part.takeIf { it.isNotBlank() } to rest
+        }
+        else -> null to rawNotes.orEmpty()
+    }
+}
+
+internal fun formatEntryDisplayTitle(
+    categoryKey: String,
+    rawNotes: String?,
+    defaultCategoryLabel: String,
+): String {
+    val (extractedTitle, _) = extractEntryTitleAndNotes(categoryKey, rawNotes)
+    if (extractedTitle.isNullOrBlank()) return defaultCategoryLabel
+    return when (categoryKey) {
+        EntryCategory.Other.key -> extractedTitle
+        EntryCategory.Repair.key, EntryCategory.Parts.key -> "$defaultCategoryLabel · $extractedTitle"
+        else -> defaultCategoryLabel
+    }
+}
+
 internal fun combinePartAndNotes(
     category: EntryCategory?,
     partName: String,
@@ -123,6 +170,24 @@ internal fun combinePartAndNotes(
     val prefix = if (language == AppLanguage.ENGLISH) PART_NOTE_PREFIX_EN else PART_NOTE_PREFIX_FA
     val header = "$prefix$trimmedPart"
     return if (trimmedNotes.isEmpty()) header else "$header\n$trimmedNotes"
+}
+
+internal fun combineEntryStructuredNotes(
+    category: EntryCategory?,
+    partName: String,
+    customTitle: String,
+    notes: String,
+    language: AppLanguage = AppLanguage.PERSIAN,
+): String {
+    if (category == EntryCategory.Other) {
+        val trimmedNotes = notes.trim()
+        val trimmedTitle = customTitle.trim()
+        if (trimmedTitle.isEmpty()) return trimmedNotes
+        val prefix = if (language == AppLanguage.ENGLISH) CUSTOM_TITLE_PREFIX_EN else CUSTOM_TITLE_PREFIX_FA
+        val header = "$prefix$trimmedTitle"
+        return if (trimmedNotes.isEmpty()) header else "$header\n$trimmedNotes"
+    }
+    return combinePartAndNotes(category, partName, notes, language)
 }
 
 internal const val DEFAULT_SERVICE_INTERVAL_KM = 5_000L
@@ -148,7 +213,7 @@ internal fun EntryCategory.defaultServiceReminderTitle(
             EntryCategory.Repair -> if (cleanPart.isNotEmpty()) "تعمیر بعدی: $cleanPart" else "پیگیری تعمیر بعدی"
             EntryCategory.Parts -> if (cleanPart.isNotEmpty()) "تعویض بعدی: $cleanPart" else "بازبینی قطعات بعدی"
             EntryCategory.Wash -> "کارواش بعدی"
-            EntryCategory.Other -> "یادآور هزینه بعدی"
+            EntryCategory.Other -> if (cleanPart.isNotEmpty()) "یادآور بعدی: $cleanPart" else "یادآور هزینه بعدی"
             else -> ""
         }
         AppLanguage.ENGLISH -> when (this) {
@@ -156,7 +221,7 @@ internal fun EntryCategory.defaultServiceReminderTitle(
             EntryCategory.Repair -> if (cleanPart.isNotEmpty()) "Next repair: $cleanPart" else "Next repair follow-up"
             EntryCategory.Parts -> if (cleanPart.isNotEmpty()) "Next replacement: $cleanPart" else "Next parts check"
             EntryCategory.Wash -> "Next car wash"
-            EntryCategory.Other -> "Next expense reminder"
+            EntryCategory.Other -> if (cleanPart.isNotEmpty()) "Next reminder: $cleanPart" else "Next expense reminder"
             else -> ""
         }
     }
@@ -231,6 +296,7 @@ internal data class EntryDraft(
     val originalMileage: Long? = null,
     val omitMileage: Boolean = false,
     val notes: String = "",
+    val customTitle: String = "",
     val partName: String = "",
     val serviceReminderPartName: String = "",
     val stationName: String = "",
@@ -251,9 +317,15 @@ internal data class EntryDraft(
     val createServiceReminder: Boolean = false,
     val serviceReminderThreshold: ReminderThreshold? = null,
     val serviceReminderIntervalKm: Long = DEFAULT_SERVICE_INTERVAL_KM,
+    val serviceReminderUseCustomKm: Boolean = false,
+    val serviceReminderCustomKm: String = "",
     val serviceReminderIntervalMonths: Int = DEFAULT_SERVICE_INTERVAL_MONTHS,
+    val serviceReminderUseCustomDate: Boolean = false,
+    val serviceReminderCustomDate: String = "",
     val receiptPhotoUri: String? = null,
     val tags: List<String> = emptyList(),
+    val saveAsTemplate: Boolean = false,
+    val templateName: String = "",
 ) {
     companion object {
         fun create(
@@ -281,7 +353,8 @@ internal data class EntryDraft(
             val id = runCatching { UUID.fromString(entry.id) }.getOrNull() ?: return null
             val category = EntryCategory.entries.firstOrNull { it.key == entry.category } ?: return null
             val formattedDate = AppCalendar.formatDateInput(entry.occurredOn, calendar, language)
-            val (parsedPartName, parsedNotes) = extractPartAndNotes(category, entry.notes)
+            val (parsedPartName, afterPartNotes) = extractPartAndNotes(category, entry.notes)
+            val (parsedCustomTitle, parsedNotes) = extractCustomTitleAndNotes(category, afterPartNotes)
             return EntryDraft(
                 vehicleId = entry.vehicleId,
                 id = id,
@@ -295,6 +368,7 @@ internal data class EntryDraft(
                 mileage = saved.reading?.kilometers?.let { AppFormatters.formatDigits(it, language) }.orEmpty(),
                 originalMileage = saved.reading?.kilometers,
                 notes = parsedNotes,
+                customTitle = parsedCustomTitle,
                 partName = parsedPartName,
                 stationName = entry.stationName.orEmpty(),
                 isFullTank = entry.isFullTank,
@@ -461,6 +535,15 @@ internal data class EntryDraft(
             ReminderThreshold.Date
         }
 
+    fun effectiveServiceReminderIntervalKm(): Long? = if (!serviceReminderUseCustomKm) {
+        serviceReminderIntervalKm
+    } else {
+        val digits = serviceReminderCustomKm.trim().normalizeInputDigits()
+        digits.takeIf { it.isNotEmpty() && it.all { ch -> ch in '0'..'9' } }
+            ?.toLongOrNull()
+            ?.takeIf { it > 0L }
+    }
+
     fun validate(
         fallbackMileageKm: Long? = null,
         tankCapacityMl: Long? = null,
@@ -570,33 +653,52 @@ internal data class EntryDraft(
             if (parsed == null) errors[EntryField.Mileage] = R.string.ledger_mileage_invalid
             parsed
         }
-        val reminderPart = serviceReminderPartName.trim().ifEmpty { partName.trim() }
+        val reminderPart = serviceReminderPartName.trim()
+            .ifEmpty { partName.trim() }
+            .ifEmpty { if (category == EntryCategory.Other) customTitle.trim() else "" }
         val serviceReminder = if (!editing && category.supportsServiceReminder && createServiceReminder && gregorian != null) {
             when (effectiveServiceReminderThreshold()) {
-                ReminderThreshold.Mileage -> {
+                ReminderThreshold.Mileage, ReminderThreshold.Both -> {
                     val baseKm = kilometers ?: fallbackMileageKm
-                    if (baseKm == null) {
-                        if (!errors.containsKey(EntryField.Mileage)) {
-                            errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_mileage_required
+                    val intervalKm = effectiveServiceReminderIntervalKm()
+                    when {
+                        baseKm == null -> {
+                            if (!errors.containsKey(EntryField.Mileage)) {
+                                errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_mileage_required
+                            }
+                            null
                         }
-                        null
-                    } else {
-                        ReminderInput(
+                        intervalKm == null -> {
+                            errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_custom_km_invalid
+                            null
+                        }
+                        else -> ReminderInput(
                             title = category.defaultServiceReminderTitle(reminderPart, language),
                             dueOn = null,
-                            dueKilometers = saturatingAddKilometers(baseKm, serviceReminderIntervalKm),
+                            dueKilometers = saturatingAddKilometers(baseKm, intervalKm),
                         )
                     }
                 }
                 ReminderThreshold.Date -> {
-                    val dueOn = computeNextServiceDate(gregorian, serviceReminderIntervalMonths, calendar)
-                    if (dueOn == null) {
-                        errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_date_overflow
-                        null
+                    val dueOn = if (serviceReminderUseCustomDate) {
+                        val parsedDue = AppCalendar.parseDateInput(serviceReminderCustomDate, calendar)
+                        if (parsedDue == null || parsedDue < gregorian) {
+                            errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_custom_date_invalid
+                            null
+                        } else {
+                            parsedDue
+                        }
                     } else {
+                        computeNextServiceDate(gregorian, serviceReminderIntervalMonths, calendar).also {
+                            if (it == null) {
+                                errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_date_overflow
+                            }
+                        }
+                    }
+                    dueOn?.let {
                         ReminderInput(
                             title = category.defaultServiceReminderTitle(reminderPart, language),
-                            dueOn = dueOn,
+                            dueOn = it,
                             dueKilometers = null,
                         )
                     }
@@ -619,7 +721,7 @@ internal data class EntryDraft(
                 occurredOn = gregorian,
                 amountRials = rials,
                 fuelVolumeLiters = liters,
-                notes = combinePartAndNotes(category, partName, notes, language),
+                notes = combineEntryStructuredNotes(category, partName, customTitle, notes, language),
                 stationName = stationName.trim().takeIf { (isFuel || category == EntryCategory.Wash) && it.isNotBlank() },
                 isFullTank = isFullTank && category == EntryCategory.Fuel,
                 occurredAtMinute = minute,

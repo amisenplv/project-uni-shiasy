@@ -123,3 +123,30 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
         db.execSQL("ALTER TABLE `entries` ADD COLUMN `tags` TEXT")
     }
 }
+
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `entry_templates` (
+                `id` TEXT NOT NULL,
+                `title` TEXT NOT NULL,
+                `category` TEXT NOT NULL,
+                `amount_rials` INTEGER,
+                `notes` TEXT,
+                `tags` TEXT,
+                `created_at_epoch_millis` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("ALTER TABLE `reminders` ADD COLUMN `repeat_interval_months` INTEGER")
+        db.execSQL("ALTER TABLE `reminders` ADD COLUMN `repeat_interval_km` INTEGER")
+        val hadReminderTrigger = db.query(
+            "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'reminder_validate_insert'",
+        ).use { it.moveToFirst() }
+        if (hadReminderTrigger) {
+            installReminderConstraints(db)
+        }
+    }
+}

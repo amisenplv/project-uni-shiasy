@@ -12,7 +12,7 @@ import org.unishiasy.vehiclelog.domain.normalizeInputDigits
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
-internal enum class ReminderThreshold { Date, Mileage }
+internal enum class ReminderThreshold { Date, Mileage, Both }
 
 internal data class ReminderDraft(
     val id: UUID = UUID.randomUUID(),
@@ -21,12 +21,38 @@ internal data class ReminderDraft(
     val threshold: ReminderThreshold = ReminderThreshold.Date,
     val date: String = "",
     val mileage: String = "",
+    val repeatEnabled: Boolean = false,
+    val repeatMonths: Int = 6,
+    val repeatKm: Long = 5_000L,
 ) {
     fun input(calendar: CalendarSystem = CalendarSystem.JALALI): ReminderInput? {
         if (title.isBlank()) return null
         return when (threshold) {
-            ReminderThreshold.Date -> AppCalendar.parseDateInput(date, calendar)?.let { ReminderInput(title, dueOn = it) }
-            ReminderThreshold.Mileage -> parseReminderMileage(mileage)?.let { ReminderInput(title, dueKilometers = it) }
+            ReminderThreshold.Date -> AppCalendar.parseDateInput(date, calendar)?.let {
+                ReminderInput(
+                    title = title,
+                    dueOn = it,
+                    repeatIntervalMonths = repeatMonths.takeIf { repeatEnabled && it > 0 },
+                )
+            }
+            ReminderThreshold.Mileage -> parseReminderMileage(mileage)?.let {
+                ReminderInput(
+                    title = title,
+                    dueKilometers = it,
+                    repeatIntervalKm = repeatKm.takeIf { repeatEnabled && it > 0L },
+                )
+            }
+            ReminderThreshold.Both -> {
+                val parsedDate = AppCalendar.parseDateInput(date, calendar) ?: return null
+                val parsedKm = parseReminderMileage(mileage) ?: return null
+                ReminderInput(
+                    title = title,
+                    dueOn = parsedDate,
+                    dueKilometers = parsedKm,
+                    repeatIntervalMonths = repeatMonths.takeIf { repeatEnabled && it > 0 },
+                    repeatIntervalKm = repeatKm.takeIf { repeatEnabled && it > 0L },
+                )
+            }
         }
     }
 
@@ -37,23 +63,22 @@ internal data class ReminderDraft(
             language: AppLanguage = AppLanguage.PERSIAN,
         ): ReminderDraft {
             val uuid = runCatching { UUID.fromString(entity.id) }.getOrElse { UUID.randomUUID() }
-            return if (entity.dueOn != null) {
-                ReminderDraft(
-                    id = uuid,
-                    editing = true,
-                    title = entity.title,
-                    threshold = ReminderThreshold.Date,
-                    date = AppCalendar.formatDateInput(entity.dueOn, calendar, language).orEmpty(),
-                )
-            } else {
-                ReminderDraft(
-                    id = uuid,
-                    editing = true,
-                    title = entity.title,
-                    threshold = ReminderThreshold.Mileage,
-                    mileage = entity.dueKilometers?.let { AppFormatters.formatDigits(it, language) }.orEmpty(),
-                )
+            val threshold = when {
+                entity.dueOn != null && entity.dueKilometers != null -> ReminderThreshold.Both
+                entity.dueOn != null -> ReminderThreshold.Date
+                else -> ReminderThreshold.Mileage
             }
+            return ReminderDraft(
+                id = uuid,
+                editing = true,
+                title = entity.title,
+                threshold = threshold,
+                date = entity.dueOn?.let { AppCalendar.formatDateInput(it, calendar, language) }.orEmpty(),
+                mileage = entity.dueKilometers?.let { AppFormatters.formatDigits(it, language) }.orEmpty(),
+                repeatEnabled = entity.repeatIntervalMonths != null || entity.repeatIntervalKm != null,
+                repeatMonths = entity.repeatIntervalMonths ?: 6,
+                repeatKm = entity.repeatIntervalKm ?: 5_000L,
+            )
         }
     }
 }

@@ -62,7 +62,6 @@ class ReminderRulesTest {
             ReminderInput(" "),
             ReminderInput(" ", dueKilometers = 0),
             ReminderInput("Service"),
-            ReminderInput("Service", "2026-03-21", 0),
             ReminderInput("Service", "2026-02-29"),
             ReminderInput("Service", "2026-3-21"),
             ReminderInput("Service", "0000-01-01"),
@@ -70,6 +69,7 @@ class ReminderRulesTest {
         )) {
             assertFalse(input.toString(), input.isValid())
         }
+        assertTrue(ReminderInput("Service", "2026-03-21", 0).isValid())
         assertTrue(ReminderInput("Service", "2028-02-29").isValid())
         assertTrue(ReminderInput("Service", dueKilometers = Long.MAX_VALUE).isValid())
     }

@@ -50,15 +50,24 @@ internal interface ReminderDao {
     """)
     suspend fun activeRemindersWithContext(): List<ActiveReminderContext>
 
+    @Query("SELECT * FROM reminders WHERE vehicleId = :vehicleId AND id = :id LIMIT 1")
+    suspend fun findById(vehicleId: String, id: String): ReminderEntity?
+
     @Query("UPDATE reminders SET state = :state WHERE vehicleId = :vehicleId AND id = :id AND state = 'active'")
     suspend fun finish(vehicleId: String, id: String, state: String): Int
 
-    @Query("UPDATE reminders SET title = :title, dueOn = :dueOn, dueKilometers = :dueKilometers WHERE vehicleId = :vehicleId AND id = :id AND state = 'active'")
+    @Query(
+        "UPDATE reminders SET title = :title, dueOn = :dueOn, dueKilometers = :dueKilometers, " +
+            "repeat_interval_months = :repeatIntervalMonths, repeat_interval_km = :repeatIntervalKm " +
+            "WHERE vehicleId = :vehicleId AND id = :id AND state = 'active'",
+    )
     suspend fun updateActive(
         vehicleId: String,
         id: String,
         title: String,
         dueOn: String?,
         dueKilometers: Long?,
+        repeatIntervalMonths: Int? = null,
+        repeatIntervalKm: Long? = null,
     ): Int
 }

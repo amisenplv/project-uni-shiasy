@@ -90,6 +90,8 @@ data class CostStats(
     val worstCostPerKmToman: Double?,
     val dailyAverageRials: BigInteger?,
     val monthlyAverageRials: BigInteger?,
+    val totalIncomeRials: BigInteger = BigInteger.ZERO,
+    val activeMonthCount: Int = 0,
 )
 
 data class DistanceStats(
@@ -246,6 +248,7 @@ object VehicleStatisticsCalculator {
         // Monthly grouping & totals
         val monthAccumulators = mutableMapOf<JalaliMonth, MonthAccumulator>()
         var totalRials = BigInteger.ZERO
+        var totalIncomeRials = BigInteger.ZERO
         var ytdRials = BigInteger.ZERO
         var previousYearRials = BigInteger.ZERO
         var thisMonthRials = BigInteger.ZERO
@@ -270,6 +273,10 @@ object VehicleStatisticsCalculator {
         val fuelPriceEntries = mutableListOf<ParsedEntry>()
 
         for (parsed in assignedEntries) {
+            if (parsed.entry.category == "income") {
+                parsed.pricedRials?.let { totalIncomeRials += BigInteger.valueOf(it) }
+                continue
+            }
             val acc = monthAccumulators.getOrPut(parsed.month) { MonthAccumulator() }
             acc.entryCount++
 
@@ -483,6 +490,8 @@ object VehicleStatisticsCalculator {
             worstCostPerKmToman = worstCostPerKmToman,
             dailyAverageRials = dailyAverageRials,
             monthlyAverageRials = monthlyAverageRials,
+            totalIncomeRials = totalIncomeRials,
+            activeMonthCount = monthAccumulators.size,
         )
 
         // Precompute chart series once and slice across timeframes

@@ -83,6 +83,8 @@ internal class ReportExportRepository(
                     ?: if (cal == CalendarSystem.JALALI) 1405 else JalaliDates.captureDefaultDate(clock).year
                 "farmoon-annual-$year-$safeVehicle-$stamp-$safeSuffix.pdf"
             }
+            ReportExportType.CUSTOM_FILTERED_PDF ->
+                "farmoon-custom-$safeVehicle-$stamp-$safeSuffix.pdf"
             ReportExportType.FULL_LEDGER_CSV ->
                 "farmoon-ledger-$safeVehicle-$stamp-$safeSuffix.csv"
         }
@@ -166,6 +168,50 @@ internal class ReportExportRepository(
                     pdfRenderer.renderPages(pages, stream)
                 }
                 ExportOutcome.Success(ReportExportType.ANNUAL_JALALI_SUMMARY_PDF, report.entryCount)
+            }
+        }
+    }
+
+    internal suspend fun exportCustomFilteredPdf(
+        vehicleId: String,
+        range: CustomReportRange,
+        selectedCategories: Set<String>,
+        openOutput: () -> OutputStream?,
+    ): ExportOutcome {
+        return executeGuarded {
+            val (vehicle, entries, readings) = withContext(ioDispatcher) {
+                val found = vehicleRepository.findById(vehicleId) ?: return@withContext Triple(null, emptyList(), emptyList())
+                val history = ledgerRepository.observeHistoryForVehicle(vehicleId).first()
+                val allReadings = ledgerRepository.observeAllReadings(vehicleId).first()
+                Triple(found, history, allReadings)
+            }
+            if (vehicle == null) return@executeGuarded ExportOutcome.VehicleNotFound
+            currentCoroutineContext().ensureActive()
+
+            val (report, pages) = withContext(computeDispatcher) {
+                val today = JalaliDates.captureDefaultDate(clock)
+                val lang = languageProvider()
+                val cal = calendarProvider()
+                val built = VehicleReportBuilder.buildCustomFilteredReport(
+                    vehicle = vehicle,
+                    entries = entries,
+                    readings = readings,
+                    range = range,
+                    selectedCategories = selectedCategories,
+                    today = today,
+                    calendarSystem = cal,
+                    language = lang,
+                )
+                built to pdfRenderer.buildSellerPages(built, lang, cal)
+            }
+            currentCoroutineContext().ensureActive()
+
+            withContext(ioDispatcher) {
+                val out = openOutput() ?: return@withContext ExportOutcome.FileUnavailable
+                out.use { stream ->
+                    pdfRenderer.renderPages(pages, stream)
+                }
+                ExportOutcome.Success(ReportExportType.CUSTOM_FILTERED_PDF, report.totalServiceCount)
             }
         }
     }

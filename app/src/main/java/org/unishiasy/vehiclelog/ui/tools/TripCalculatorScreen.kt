@@ -291,6 +291,12 @@ fun TripCalculatorScreen(
     var budget by rememberSaveable { mutableStateOf("") }
     var fuelUsed by rememberSaveable { mutableStateOf("") }
     var isRoundTrip by rememberSaveable { mutableStateOf(false) }
+    var isConsumptionPrefilled by rememberSaveable {
+        mutableStateOf(formatInitialConsumptionInput(initialConsumption).isNotEmpty())
+    }
+    var isRatePrefilled by rememberSaveable {
+        mutableStateOf(initialRatePerLiterToman != null && initialRatePerLiterToman > 0L)
+    }
 
     val state = remember(distance, rate, consumption, mode, distanceSource, budget, fuelUsed, isRoundTrip) {
         TripCalculatorState(
@@ -308,8 +314,14 @@ fun TripCalculatorScreen(
     TripCalculatorScreen(
         state = state,
         onDistanceChange = { distance = it },
-        onRateChange = { rate = it },
-        onConsumptionChange = { consumption = it },
+        onRateChange = {
+            rate = it
+            isRatePrefilled = false
+        },
+        onConsumptionChange = {
+            consumption = it
+            isConsumptionPrefilled = false
+        },
         modifier = modifier,
         onReset = {
             distance = ""
@@ -318,6 +330,8 @@ fun TripCalculatorScreen(
             budget = ""
             fuelUsed = ""
             isRoundTrip = false
+            isConsumptionPrefilled = false
+            isRatePrefilled = false
         },
         onBack = onBack,
         onModeChange = { mode = it },
@@ -325,6 +339,8 @@ fun TripCalculatorScreen(
         onBudgetChange = { budget = it },
         onFuelUsedChange = { fuelUsed = it },
         onRoundTripChange = { isRoundTrip = it },
+        isConsumptionPrefilled = isConsumptionPrefilled,
+        isRatePrefilled = isRatePrefilled,
     )
 }
 
@@ -348,6 +364,8 @@ fun TripCalculatorScreen(
     onBudgetChange: (String) -> Unit = {},
     onFuelUsedChange: (String) -> Unit = {},
     onRoundTripChange: (Boolean) -> Unit = {},
+    isConsumptionPrefilled: Boolean = false,
+    isRatePrefilled: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val language = LocalAppLanguage.current
@@ -497,6 +515,7 @@ fun TripCalculatorScreen(
                                         state = state,
                                         onConsumptionChange = onConsumptionChange,
                                         numericTransformation = numericTransformation,
+                                        isPrefilled = isConsumptionPrefilled,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -512,6 +531,7 @@ fun TripCalculatorScreen(
                                         state = state,
                                         onConsumptionChange = onConsumptionChange,
                                         numericTransformation = numericTransformation,
+                                        isPrefilled = isConsumptionPrefilled,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -596,6 +616,7 @@ fun TripCalculatorScreen(
                             state = state,
                             onConsumptionChange = onConsumptionChange,
                             numericTransformation = numericTransformation,
+                            isPrefilled = isConsumptionPrefilled,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -622,9 +643,21 @@ fun TripCalculatorScreen(
                                 )
                             },
                             isError = state.isRateInvalid,
-                            supportingText = if (state.isRateInvalid) {
-                                { Text(stringResource(R.string.trip_rate_invalid)) }
-                            } else null,
+                            supportingText = when {
+                                state.isRateInvalid -> {
+                                    { Text(stringResource(R.string.trip_rate_invalid)) }
+                                }
+                                isRatePrefilled && state.ratePerLiterToman.isNotBlank() -> {
+                                    {
+                                        Text(
+                                            text = stringResource(R.string.trip_rate_prefill_source),
+                                            color = colors.primary,
+                                            modifier = Modifier.testTag("tripRatePrefillHint"),
+                                        )
+                                    }
+                                }
+                                else -> null
+                            },
                             singleLine = true,
                             visualTransformation = tomanTransformation,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -884,6 +917,7 @@ private fun TripConsumptionField(
     state: TripCalculatorState,
     onConsumptionChange: (String) -> Unit,
     numericTransformation: androidx.compose.ui.text.input.VisualTransformation,
+    isPrefilled: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -904,9 +938,21 @@ private fun TripConsumptionField(
             )
         },
         isError = state.isConsumptionInvalid,
-        supportingText = if (state.isConsumptionInvalid) {
-            { Text(stringResource(R.string.trip_consumption_invalid)) }
-        } else null,
+        supportingText = when {
+            state.isConsumptionInvalid -> {
+                { Text(stringResource(R.string.trip_consumption_invalid)) }
+            }
+            isPrefilled && state.consumptionL100Km.isNotBlank() -> {
+                {
+                    Text(
+                        text = stringResource(R.string.trip_consumption_prefill_source),
+                        color = colors.primary,
+                        modifier = Modifier.testTag("tripConsumptionPrefillHint"),
+                    )
+                }
+            }
+            else -> null
+        },
         singleLine = true,
         visualTransformation = numericTransformation,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

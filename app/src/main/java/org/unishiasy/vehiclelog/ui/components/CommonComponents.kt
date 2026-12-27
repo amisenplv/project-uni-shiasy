@@ -102,6 +102,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -390,6 +391,8 @@ internal fun LedgerTopBar(
     subtitle: String? = null,
     subtitleModifier: Modifier = Modifier,
     subtitleVehicle: VehicleEntity? = null,
+    onSubtitleClick: (() -> Unit)? = null,
+    subtitleClickDescription: String? = null,
     compact: Boolean = false,
     leadingBrandIcon: (@Composable () -> Unit)? = null,
     titleContent: (@Composable () -> Unit)? = null,
@@ -416,7 +419,21 @@ internal fun LedgerTopBar(
                     }
                 val subtitleText = subtitleVehicle?.displayLabel ?: subtitle
                 if (subtitleText != null) {
+                    val rowModifier = if (onSubtitleClick != null) {
+                        Modifier
+                            .clip(VehicleLogShapes.small)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = subtitleClickDescription,
+                                onClick = onSubtitleClick,
+                            )
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .then(subtitleModifier)
+                    } else {
+                        Modifier
+                    }
                     Row(
+                        modifier = rowModifier,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -440,12 +457,20 @@ internal fun LedgerTopBar(
                         }
                         Text(
                             text = subtitleText,
-                            modifier = subtitleModifier,
+                            modifier = if (onSubtitleClick == null) subtitleModifier else Modifier,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (onSubtitleClick != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (onSubtitleClick != null) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_expand_more),
+                                contentDescription = subtitleClickDescription,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
                 }
@@ -782,6 +807,7 @@ fun EntrySelectorSheet(
     onSelectFuel: () -> Unit,
     onSelectExpense: () -> Unit,
     onSelectInsurance: () -> Unit,
+    onSelectIncome: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -858,6 +884,16 @@ fun EntrySelectorSheet(
                 onClick = { select(onSelectInsurance) },
                 testTag = "selectorOption:insurance",
             )
+            if (onSelectIncome != null) {
+                SelectorOptionRow(
+                    title = stringResource(R.string.home_log_income),
+                    iconRes = R.drawable.ic_income,
+                    detail = stringResource(R.string.entry_type_income_desc),
+                    enabled = !selecting,
+                    onClick = { select(onSelectIncome) },
+                    testTag = "selectorOption:income",
+                )
+            }
 
         }
     }
@@ -1085,6 +1121,7 @@ internal fun categoryIconRes(categoryKey: String): Int = when (categoryKey) {
     "repair", "parts" -> R.drawable.ic_tool
     "insurance" -> R.drawable.ic_insurance
     "wash" -> R.drawable.ic_car_wash
+    "income" -> R.drawable.ic_income
     else -> R.drawable.ic_other_category
 }
 
@@ -1095,6 +1132,9 @@ internal fun categoryIconRes(categoryKey: String): Int = when (categoryKey) {
 @Composable
 internal fun categoryBadgeColors(categoryKey: String): Pair<Color, Color> {
     val semantic = LocalVehicleLogSemanticColors.current
+    if (categoryKey == "income") {
+        return semantic.successSurface to semantic.onSuccess
+    }
     val base = semantic.chartColor(categoryKey)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val washAlpha = if (isDark) 0.20f else 0.14f

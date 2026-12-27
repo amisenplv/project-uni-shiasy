@@ -6,6 +6,7 @@ import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import org.unishiasy.vehiclelog.data.local.ActiveReminderContext
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
@@ -46,7 +47,16 @@ class ReminderRepository internal constructor(
         if (!input.isValid()) return ReminderWriteResult.InvalidInput
         val result = write {
             dao.insert(
-                ReminderEntity(id.toString(), vehicleId, input.title.trim(), input.dueOn, input.dueKilometers, ReminderState.Active.key),
+                ReminderEntity(
+                    id = id.toString(),
+                    vehicleId = vehicleId,
+                    title = input.title.trim(),
+                    dueOn = input.dueOn,
+                    dueKilometers = input.dueKilometers,
+                    state = ReminderState.Active.key,
+                    repeatIntervalMonths = input.repeatIntervalMonths,
+                    repeatIntervalKm = input.repeatIntervalKm,
+                ),
             )
             ReminderWriteResult.Saved
         }
@@ -58,7 +68,15 @@ class ReminderRepository internal constructor(
         if (!input.isValid()) return ReminderWriteResult.InvalidInput
         val result = write {
             val changed = updateWithCleanup(id) {
-                dao.updateActive(vehicleId, id.toString(), input.title.trim(), input.dueOn, input.dueKilometers)
+                dao.updateActive(
+                    vehicleId = vehicleId,
+                    id = id.toString(),
+                    title = input.title.trim(),
+                    dueOn = input.dueOn,
+                    dueKilometers = input.dueKilometers,
+                    repeatIntervalMonths = input.repeatIntervalMonths,
+                    repeatIntervalKm = input.repeatIntervalKm,
+                )
             }
             if (changed == 1) ReminderWriteResult.Saved
             else ReminderWriteResult.NoActiveReminder
@@ -67,8 +85,39 @@ class ReminderRepository internal constructor(
         return result
     }
 
-    suspend fun complete(vehicleId: String, id: UUID): ReminderWriteResult =
-        finish(vehicleId, id, ReminderState.Completed)
+    suspend fun complete(vehicleId: String, id: UUID): ReminderWriteResult {
+        val existing = dao.findById(vehicleId, id.toString())
+        val result = finish(vehicleId, id, ReminderState.Completed)
+        if (result == ReminderWriteResult.Saved && existing != null &&
+            (existing.repeatIntervalMonths != null || existing.repeatIntervalKm != null)
+        ) {
+            val today = JalaliDates.captureDefaultDate(clock)
+            val nextDueOn = existing.repeatIntervalMonths?.takeIf { it > 0 }?.let { months ->
+                today.plusMonths(months.toLong()).toString()
+            }
+            val currentMileage = if (existing.repeatIntervalKm != null) {
+                ledgerRepository.observeCurrentMileage(vehicleId).first()
+            } else {
+                null
+            }
+            val nextDueKm = existing.repeatIntervalKm?.takeIf { it > 0L }?.let { intervalKm ->
+                (currentMileage ?: existing.dueKilometers ?: 0L) + intervalKm
+            }
+            if (nextDueOn != null || nextDueKm != null) {
+                val nextInput = ReminderInput(
+                    title = existing.title,
+                    dueOn = nextDueOn,
+                    dueKilometers = nextDueKm,
+                    repeatIntervalMonths = existing.repeatIntervalMonths,
+                    repeatIntervalKm = existing.repeatIntervalKm,
+                )
+                if (nextInput.isValid()) {
+                    create(vehicleId, UUID.randomUUID(), nextInput)
+                }
+            }
+        }
+        return result
+    }
 
     suspend fun cancel(vehicleId: String, id: UUID): ReminderWriteResult =
         finish(vehicleId, id, ReminderState.Canceled)

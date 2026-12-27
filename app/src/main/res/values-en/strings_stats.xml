@@ -50,6 +50,11 @@
     <string name="stats_daily_average_cost">Daily Average</string>
     <string name="stats_monthly_average_cost">Monthly Average</string>
     <string name="stats_unpriced_excluded_note">%1$s unpriced entries are excluded from cost totals.</string>
+    <string name="stats_cost_of_ownership_title">Total Cost of Ownership</string>
+    <string name="stats_cost_of_ownership_subtitle">Lifetime fuel &amp; maintenance from day one</string>
+    <string name="stats_ownership_total_spent">Lifetime Spend</string>
+    <string name="stats_ownership_total_income">Lifetime Vehicle Income</string>
+    <string name="stats_ownership_net_profit">Lifetime Net Profit</string>
 
     <!-- Distance Tab -->
     <string name="stats_distance_hero_title">Distance Driven</string>

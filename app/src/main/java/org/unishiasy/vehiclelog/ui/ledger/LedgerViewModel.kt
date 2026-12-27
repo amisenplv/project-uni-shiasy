@@ -61,6 +61,7 @@ internal data class LedgerUiState(
     val reportsExportOpen: Boolean = false,
     val recentFuelStations: List<String> = emptyList(),
     val recentWashStations: List<String> = emptyList(),
+    val templates: List<org.unishiasy.vehiclelog.data.local.EntryTemplateEntity> = emptyList(),
 ) {
     val recent: List<HistoryEntry>? get() = entries
 }
@@ -83,6 +84,11 @@ internal class LedgerViewModel(
     private var dashboardGeneration: Long = 0L
 
     init {
+        viewModelScope.launch {
+            repository.observeTemplates().collect { templates ->
+                mutableState.update { it.copy(templates = templates) }
+            }
+        }
         val restored = mutableState.value
         val vehicle = restored.vehicle
         if (vehicle != null) {
@@ -208,6 +214,21 @@ internal class LedgerViewModel(
         )
         if (current.vehicle == null) observe(vehicle.id)
         loadRepeatEntryHints(vehicle.id, applyLastFuelPrice = initialCategory == EntryCategory.Fuel)
+    }
+
+    fun switchDraftVehicle(newVehicle: VehicleEntity) {
+        val current = state.value
+        val draft = current.draft ?: return
+        if (draft.editing || current.saving || current.vehicle?.id == newVehicle.id) return
+        setState(
+            current.copy(
+                vehicle = newVehicle,
+                draft = draft.copy(vehicleId = newVehicle.id),
+                result = null,
+            ),
+        )
+        observe(newVehicle.id)
+        loadRepeatEntryHints(newVehicle.id, applyLastFuelPrice = false)
     }
 
     fun openDashboardForVehicle(
@@ -638,11 +659,27 @@ internal class LedgerViewModel(
     }
 
     fun changeServiceReminderIntervalKm(intervalKm: Long) = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(serviceReminderIntervalKm = intervalKm)
+        it.copy(serviceReminderIntervalKm = intervalKm, serviceReminderUseCustomKm = false)
+    }
+
+    fun selectCustomServiceReminderKm() = change(setOf(EntryField.ServiceReminder)) {
+        it.copy(serviceReminderUseCustomKm = true)
+    }
+
+    fun changeServiceReminderCustomKm(value: String) = change(setOf(EntryField.ServiceReminder)) {
+        it.copy(serviceReminderUseCustomKm = true, serviceReminderCustomKm = value)
     }
 
     fun changeServiceReminderIntervalMonths(months: Int) = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(serviceReminderIntervalMonths = months)
+        it.copy(serviceReminderIntervalMonths = months, serviceReminderUseCustomDate = false)
+    }
+
+    fun selectCustomServiceReminderDate() = change(setOf(EntryField.ServiceReminder)) {
+        it.copy(serviceReminderUseCustomDate = true)
+    }
+
+    fun changeServiceReminderCustomDate(value: String) = change(setOf(EntryField.ServiceReminder)) {
+        it.copy(serviceReminderUseCustomDate = true, serviceReminderCustomDate = value)
     }
 
     fun changeField(field: EntryField, value: String) = change(
@@ -664,6 +701,7 @@ internal class LedgerViewModel(
             EntryField.UnitPrice -> it.copy(customFuelPrice = value).withFuelAutoCalculation(EntryField.UnitPrice, appLanguage.value)
             EntryField.Mileage -> it.copy(mileage = value)
             EntryField.Notes -> it.copy(notes = value)
+            EntryField.CustomTitle -> it.copy(customTitle = value)
             EntryField.PartName -> it.copy(partName = value)
             EntryField.ServiceReminderPart -> it.copy(serviceReminderPartName = value)
             EntryField.StationName -> it.copy(stationName = value)
@@ -740,6 +778,58 @@ internal class LedgerViewModel(
         save()
     }
 
+    fun changeSaveAsTemplate(enabled: Boolean) {
+        updateState { current ->
+            val draft = current.draft ?: return@updateState current
+            if (current.saving) return@updateState current
+            current.copy(draft = draft.copy(saveAsTemplate = enabled))
+        }
+    }
+
+    fun changeTemplateName(name: String) {
+        updateState { current ->
+            val draft = current.draft ?: return@updateState current
+            if (current.saving) return@updateState current
+            current.copy(draft = draft.copy(templateName = name.take(40)))
+        }
+    }
+
+    fun applyTemplate(template: org.unishiasy.vehiclelog.data.local.EntryTemplateEntity) {
+        updateState { current ->
+            val draft = current.draft ?: return@updateState current
+            if (current.saving || draft.editing) return@updateState current
+            val category = EntryCategory.entries.firstOrNull { it.key == template.category } ?: draft.category
+            val amountText = template.amountRials?.takeIf { it > 0L }?.let {
+                org.unishiasy.vehiclelog.domain.Money.formatTomanInput(it, appLanguage.value)
+            }.orEmpty()
+            val (partName, notesAfterPart) = extractPartAndNotes(category, template.notes)
+            val (customTitle, cleanNotes) = extractCustomTitleAndNotes(category, notesAfterPart)
+            val parsedTags = template.tags
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                .orEmpty()
+            current.copy(
+                draft = draft.copy(
+                    category = category,
+                    amount = amountText,
+                    partName = partName,
+                    customTitle = customTitle,
+                    notes = cleanNotes,
+                    tags = parsedTags,
+                ),
+                draftChanged = true,
+                fieldErrors = emptyMap(),
+            )
+        }
+    }
+
+    fun deleteTemplate(id: String) {
+        viewModelScope.launch {
+            repository.deleteTemplate(id)
+        }
+    }
+
     fun save() {
         val current = state.value
         val draft = current.draft ?: return
@@ -763,6 +853,26 @@ internal class LedgerViewModel(
                             validation.input,
                             validation.kilometers,
                             validation.serviceReminder,
+                        )
+                    }
+                    if (result == EntrySaveResult.Saved && !draft.editing && draft.saveAsTemplate &&
+                        draft.category != EntryCategory.Fuel && draft.category != EntryCategory.Insurance
+                    ) {
+                        val fallbackTitle = draft.customTitle.trim()
+                            .ifBlank { draft.partName.trim() }
+                            .ifBlank { draft.notes.trim().lineSequence().firstOrNull().orEmpty().take(32) }
+                            .ifBlank { validation.input.category }
+                        val finalTitle = draft.templateName.trim().ifBlank { fallbackTitle }
+                        repository.saveTemplate(
+                            org.unishiasy.vehiclelog.data.local.EntryTemplateEntity(
+                                id = UUID.randomUUID().toString(),
+                                title = finalTitle,
+                                category = validation.input.category,
+                                amountRials = validation.input.amountRials,
+                                notes = validation.input.notes,
+                                tags = validation.input.tags,
+                                createdAtEpochMillis = clock.millis(),
+                            ),
                         )
                     }
                     if (result == EntrySaveResult.Saved && state.value.returnToHome) {
@@ -843,6 +953,7 @@ internal class LedgerViewModel(
         handle[KEY_DRAFT_ORIGINAL_MILEAGE] = draft?.originalMileage
         handle[KEY_DRAFT_OMIT_MILEAGE] = draft?.omitMileage
         handle[KEY_DRAFT_NOTES] = draft?.notes
+        handle[KEY_DRAFT_CUSTOM_TITLE] = draft?.customTitle
         handle[KEY_DRAFT_PART_NAME] = draft?.partName
         handle[KEY_SERVICE_REMINDER_PART] = draft?.serviceReminderPartName
         handle[KEY_DRAFT_STATION_NAME] = draft?.stationName
@@ -858,7 +969,11 @@ internal class LedgerViewModel(
         handle[KEY_SERVICE_REMINDER] = draft?.createServiceReminder
         handle[KEY_SERVICE_REMINDER_THRESHOLD] = draft?.serviceReminderThreshold?.name
         handle[KEY_SERVICE_REMINDER_INTERVAL_KM] = draft?.serviceReminderIntervalKm
+        handle[KEY_SERVICE_REMINDER_USE_CUSTOM_KM] = draft?.serviceReminderUseCustomKm
+        handle[KEY_SERVICE_REMINDER_CUSTOM_KM] = draft?.serviceReminderCustomKm
         handle[KEY_SERVICE_REMINDER_INTERVAL_MONTHS] = draft?.serviceReminderIntervalMonths
+        handle[KEY_SERVICE_REMINDER_USE_CUSTOM_DATE] = draft?.serviceReminderUseCustomDate
+        handle[KEY_SERVICE_REMINDER_CUSTOM_DATE] = draft?.serviceReminderCustomDate
 
         val dashboard = state.dashboard
         handle[KEY_DASHBOARD_OPEN] = dashboard != null
@@ -909,6 +1024,7 @@ internal class LedgerViewModel(
         private const val KEY_DRAFT_ORIGINAL_MILEAGE = "ledger_vm_draft_original_mileage"
         private const val KEY_DRAFT_OMIT_MILEAGE = "ledger_vm_draft_omit_mileage"
         private const val KEY_DRAFT_NOTES = "ledger_vm_draft_notes"
+        private const val KEY_DRAFT_CUSTOM_TITLE = "ledger_vm_draft_custom_title"
         private const val KEY_POLICY_TYPE = "ledger_vm_policy_type"
         private const val KEY_POLICY_INSURER = "ledger_vm_policy_insurer"
         private const val KEY_POLICY_NUMBER = "ledger_vm_policy_number"
@@ -924,7 +1040,11 @@ internal class LedgerViewModel(
         private const val KEY_SERVICE_REMINDER = "ledger_vm_service_reminder"
         private const val KEY_SERVICE_REMINDER_THRESHOLD = "ledger_vm_service_reminder_threshold"
         private const val KEY_SERVICE_REMINDER_INTERVAL_KM = "ledger_vm_service_reminder_interval_km"
+        private const val KEY_SERVICE_REMINDER_USE_CUSTOM_KM = "ledger_vm_service_reminder_use_custom_km"
+        private const val KEY_SERVICE_REMINDER_CUSTOM_KM = "ledger_vm_service_reminder_custom_km"
         private const val KEY_SERVICE_REMINDER_INTERVAL_MONTHS = "ledger_vm_service_reminder_interval_months"
+        private const val KEY_SERVICE_REMINDER_USE_CUSTOM_DATE = "ledger_vm_service_reminder_use_custom_date"
+        private const val KEY_SERVICE_REMINDER_CUSTOM_DATE = "ledger_vm_service_reminder_custom_date"
 
         private const val KEY_DASHBOARD_OPEN = "ledger_vm_dashboard_open"
         private const val KEY_DASHBOARD_CUR_YEAR = "ledger_vm_dashboard_cur_year"
@@ -994,6 +1114,7 @@ internal class LedgerViewModel(
                         originalMileage = handle.get<Long>(KEY_DRAFT_ORIGINAL_MILEAGE),
                         omitMileage = handle.get<Boolean>(KEY_DRAFT_OMIT_MILEAGE) == true,
                         notes = handle.get<String>(KEY_DRAFT_NOTES).orEmpty(),
+                        customTitle = handle.get<String>(KEY_DRAFT_CUSTOM_TITLE).orEmpty(),
                         partName = handle.get<String>(KEY_DRAFT_PART_NAME).orEmpty(),
                         serviceReminderPartName = handle.get<String>(KEY_SERVICE_REMINDER_PART).orEmpty(),
                         stationName = handle.get<String>(KEY_DRAFT_STATION_NAME).orEmpty(),
@@ -1012,8 +1133,12 @@ internal class LedgerViewModel(
                         },
                         serviceReminderIntervalKm = handle.get<Long>(KEY_SERVICE_REMINDER_INTERVAL_KM)
                             ?: DEFAULT_SERVICE_INTERVAL_KM,
+                        serviceReminderUseCustomKm = handle.get<Boolean>(KEY_SERVICE_REMINDER_USE_CUSTOM_KM) == true,
+                        serviceReminderCustomKm = handle.get<String>(KEY_SERVICE_REMINDER_CUSTOM_KM).orEmpty(),
                         serviceReminderIntervalMonths = handle.get<Int>(KEY_SERVICE_REMINDER_INTERVAL_MONTHS)
                             ?: DEFAULT_SERVICE_INTERVAL_MONTHS,
+                        serviceReminderUseCustomDate = handle.get<Boolean>(KEY_SERVICE_REMINDER_USE_CUSTOM_DATE) == true,
+                        serviceReminderCustomDate = handle.get<String>(KEY_SERVICE_REMINDER_CUSTOM_DATE).orEmpty(),
                     )
                 } else null
             } else null

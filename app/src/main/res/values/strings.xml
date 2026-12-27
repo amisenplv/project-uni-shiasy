@@ -37,6 +37,7 @@
     <string name="ledger_title">هزینه‌ها و سرویس‌ها</string>
     <string name="ledger_add">ثبت هزینه یا سرویس</string>
     <string name="ledger_close_new_entry">بستن فرم ثبت</string>
+    <string name="ledger_switch_vehicle_cd">تغییر خودروی این ثبت</string>
     <string name="ledger_edit">ویرایش ثبت</string>
     <string name="ledger_back">بازگشت به خودروها</string>
     <string name="ledger_recent">ثبت‌های اخیر</string>
@@ -52,6 +53,7 @@
     <string name="ledger_wash">کارواش</string>
     <string name="ledger_parts">تعویض قطعات</string>
     <string name="ledger_other">سایر</string>
+    <string name="ledger_income">درآمد</string>
     <string name="ledger_optional_amount">مبلغ (تومان)</string>
     <string name="ledger_discard_draft_title">از ثبت خارج می‌شوید؟</string>
     <string name="ledger_discard_draft_action">خروج بدون ذخیره</string>
@@ -68,6 +70,12 @@
     <string name="ledger_volume">حجم سوخت (لیتر)</string>
     <string name="ledger_notes">یادداشت</string>
     <string name="ledger_notes_tags_receipt">یادداشت، برچسب و عکس رسید</string>
+    <string name="ledger_templates_label">قالب‌های آماده (انتخاب سریع)</string>
+    <string name="ledger_template_delete_cd">حذف قالب</string>
+    <string name="ledger_save_as_template_title">ذخیره به‌عنوان قالب آماده</string>
+    <string name="ledger_save_as_template_subtitle">دفعهٔ بعد با یک لمس سریع پر می‌شود</string>
+    <string name="ledger_template_name_label">نام قالب (اختیاری)</string>
+    <string name="ledger_template_name_placeholder">مثلاً تعویض روغن و فیلتر</string>
     <string name="ledger_mileage">کارکرد خودرو (کیلومتر)</string>
     <string name="ledger_mileage_reference">آخرین کارکرد ثبت‌شده %1$s کیلومتر</string>
     <string name="ledger_no_recorded_mileage">کارکرد ثبت نشده</string>
@@ -104,7 +112,7 @@
     <string name="ledger_liters">%1$s لیتر</string>
     <string name="ledger_kilometers">%1$s کیلومتر</string>
     <string name="ledger_full_tank">باک پر</string>
-    <string name="ledger_full_tank_desc">اگر باک را تا لب پر کردید روشن کنید تا مصرف سوخت دقیق (لیتر در ۱۰۰ کیلومتر) محاسبه شود</string>
+    <string name="ledger_full_tank_desc">در صورت تکمیل ظرفیت باک فعال کنید تا میانگین مصرف سوخت (لیتر در ۱۰۰ کیلومتر) به‌دقت محاسبه شود</string>
     <string name="ledger_station_name">نام جایگاه</string>
     <string name="ledger_optional_station_name">نام جایگاه</string>
     <string name="ledger_station_name_hint">نمونه: جایگاه آزادی</string>
@@ -147,6 +155,12 @@
     <string name="reminder_threshold_type">نوع یادآور</string>
     <string name="reminder_date_type">بر اساس تاریخ</string>
     <string name="reminder_mileage_type">بر اساس کارکرد</string>
+    <string name="reminder_both_type">هر دو</string>
+    <string name="reminder_both_hint">هر کدام زودتر برسد (تاریخ یا کیلومتر)، یادآور فعال می‌شود.</string>
+    <string name="reminder_repeat_title">تکرار خودکار پس از انجام</string>
+    <string name="reminder_repeat_subtitle">با زدن «انجام شد»، دورهٔ بعدی خودکار ساخته می‌شود</string>
+    <string name="reminder_repeat_every_months">هر %1$s ماه</string>
+    <string name="reminder_repeat_every_km">هر %1$s کیلومتر</string>
     <string name="reminder_date_label">تاریخ سررسید (شمسی)</string>
     <string name="reminder_date_hint">نمونه: ۱۴۰۵/۰۱/۰۱</string>
     <string name="reminder_date_invalid">تاریخ شمسی معتبری بین سال‌های ۱۳۰۰ تا ۱۴۹۸ وارد کنید.</string>
@@ -211,6 +225,9 @@
     <string name="home_empty_backup_description">اگر قبلاً از فرمون فایل پشتیبان تهیه کرده‌اید، می‌توانید آن را بازیابی کنید.</string>
     <string name="home_log_fuel">ثبت سوخت‌گیری</string>
     <string name="home_log_expense">ثبت هزینه و سرویس</string>
+    <string name="home_log_income">ثبت درآمد خودرو</string>
+    <string name="home_monthly_income_label">درآمد ماه: %1$s</string>
+    <string name="home_monthly_net_profit_label">سود خالص: %1$s</string>
     <string name="home_all_history">همهٔ سوابق</string>
     <string name="home_notebook_report">گزارش ماهانه</string>
     <string name="home_notebook_reminders">یادآورها</string>
@@ -242,6 +259,7 @@
     <string name="entry_type_fuel_desc">با حجم سوخت و قیمت هر لیتر</string>
     <string name="entry_type_expense_desc">تعویض روغن، تعمیر، قطعات و سایر هزینه‌ها</string>
     <string name="entry_type_insurance_desc">بیمه شخص ثالث یا بدنه و تاریخ سررسید</string>
+    <string name="entry_type_income_desc">اسنپ، تپسی، باربری یا کرایه</string>
     <string name="entry_type_service_desc">تعویض روغن، تعمیر و تعویض قطعات</string>
     <string name="entry_type_selector_title">نوع ثبت</string>
     <string name="vehicle_select_title">انتخاب خودرو</string>
@@ -321,8 +339,10 @@
     <string name="trip_distance_hint">مثال: ۵۰۰</string>
     <string name="trip_consumption_label">مصرف سوخت (لیتر در ۱۰۰ کیلومتر)</string>
     <string name="trip_consumption_hint">مثال: ۸٫۰</string>
+    <string name="trip_consumption_prefill_source">بر اساس میانگین مصرف خودرو</string>
     <string name="trip_rate_label">قیمت هر لیتر بنزین (تومان)</string>
     <string name="trip_rate_hint">مثال: ۳۰۰۰</string>
+    <string name="trip_rate_prefill_source">بر اساس آخرین نرخ ثبت‌شده</string>
     <string name="trip_rate_presets_label">نرخ‌های متداول (تومان)</string>
     <string name="trip_budget_label">بودجه سوخت (تومان)</string>
     <string name="trip_budget_hint">مثال: ۳۰۰۰۰۰</string>
