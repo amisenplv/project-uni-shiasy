@@ -74,4 +74,14 @@
     <string name="stats_chart_consumption_title">روند مصرف سوخت</string>
     <string name="stats_chart_spending_title">هزینهٔ ماهانه (سوخت و سایر)</string>
     <string name="stats_chart_price_title">روند قیمت هر لیتر سوخت</string>
+    <string name="stats_chart_income_vs_expense_title">درآمد در برابر هزینه (ماهانه)</string>
+
+    <!-- Pro-Driver Income Analytics -->
+    <string name="stats_income_efficiency_title">بهره‌وری و سودآوری درآمد</string>
+    <string name="stats_income_per_hour">درآمد هر ساعت</string>
+    <string name="stats_income_per_km">سود خالص هر کیلومتر</string>
+    <string name="stats_income_per_trip">میانگین هر سفر</string>
+    <string name="stats_income_per_working_day">میانگین روزهای کاری</string>
+    <string name="stats_income_working_days_note">بر اساس %1$s روز کاری ثبت‌شده</string>
+    <string name="stats_income_sources_title">سهم منابع درآمد</string>
 </resources>

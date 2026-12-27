@@ -248,6 +248,48 @@ internal fun EntryDetailSheet(
                 )
             }
 
+            if (entry.category == "income") {
+                entry.incomeSource?.takeIf { it.isNotBlank() }?.let { src ->
+                    DetailFieldRow(
+                        label = stringResource(R.string.detail_income_source_label),
+                        value = stringResource(incomeSourceLabelRes(src)),
+                    )
+                }
+                if (entry.commissionRials != null && entry.commissionRials > 0L && entry.amountRials != null) {
+                    DetailFieldRow(
+                        label = stringResource(R.string.detail_income_gross_label),
+                        value = stringResource(
+                            R.string.dashboard_toman,
+                            Money.formatTomanInput(entry.amountRials + entry.commissionRials, language),
+                        ),
+                    )
+                    DetailFieldRow(
+                        label = stringResource(R.string.detail_income_commission_label),
+                        value = stringResource(
+                            R.string.dashboard_toman,
+                            Money.formatTomanInput(entry.commissionRials, language),
+                        ),
+                    )
+                }
+                entry.workMinutes?.takeIf { it > 0 }?.let { mins ->
+                    val hoursText = BigDecimal.valueOf(mins.toLong())
+                        .divide(BigDecimal.valueOf(60L), 1, java.math.RoundingMode.HALF_UP)
+                        .stripTrailingZeros()
+                        .toPlainString()
+                        .let { if (language == AppLanguage.PERSIAN) AppFormatters.formatDigits(it.replace('.', '٫'), language) else it }
+                    DetailFieldRow(
+                        label = stringResource(R.string.detail_income_hours_label),
+                        value = stringResource(R.string.income_hours_short, hoursText),
+                    )
+                }
+                entry.tripCount?.takeIf { it > 0 }?.let { trips ->
+                    DetailFieldRow(
+                        label = stringResource(R.string.detail_income_trips_label),
+                        value = stringResource(R.string.income_trips_short, AppFormatters.formatDigits(trips, language)),
+                    )
+                }
+            }
+
             extractEntryTitleAndNotes(entry.category, entry.notes).second.takeIf { it.isNotBlank() }?.let { notes ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(

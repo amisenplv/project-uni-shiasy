@@ -94,6 +94,8 @@ import org.unishiasy.vehiclelog.domain.CostStats
 import org.unishiasy.vehiclelog.domain.DistanceStats
 import org.unishiasy.vehiclelog.domain.FillUpPeriodSummary
 import org.unishiasy.vehiclelog.domain.FillUpStats
+import org.unishiasy.vehiclelog.domain.IncomeSourceBreakdown
+import org.unishiasy.vehiclelog.domain.IncomeStats
 import org.unishiasy.vehiclelog.domain.JalaliMonth
 import org.unishiasy.vehiclelog.domain.Money
 import org.unishiasy.vehiclelog.domain.StatisticsTimeframe
@@ -105,6 +107,7 @@ import org.unishiasy.vehiclelog.ui.components.ConsumptionTrendChart
 import org.unishiasy.vehiclelog.ui.components.FuelPriceTrendChart
 import org.unishiasy.vehiclelog.ui.components.LedgerFilterChip
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
+import org.unishiasy.vehiclelog.ui.components.MonthlyIncomeVsExpenseChart
 import org.unishiasy.vehiclelog.ui.components.MonthlySpendingStackedBarChart
 import org.unishiasy.vehiclelog.ui.theme.LocalVehicleLogSemanticColors
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
@@ -331,6 +334,16 @@ internal fun MonthlyDashboardScreen(
                             item(key = "costs_ownership") {
                                 CostOfOwnershipCard(costStats = costStats)
                             }
+                            if (statistics.incomeStats.totalIncomeRials > BigInteger.ZERO) {
+                                item(key = "costs_income_efficiency") {
+                                    IncomeEfficiencyCard(incomeStats = statistics.incomeStats)
+                                }
+                                if (statistics.incomeStats.sourceBreakdown.isNotEmpty()) {
+                                    item(key = "costs_income_sources") {
+                                        IncomeSourcesCard(sourceBreakdown = statistics.incomeStats.sourceBreakdown)
+                                    }
+                                }
+                            }
                             item(key = "costs_bills_averages") {
                                 CostBillsAndAveragesCard(costStats = costStats)
                             }
@@ -551,6 +564,37 @@ internal fun MonthlyDashboardScreen(
                             }
                         } else {
                             val chartData = state.activeCharts ?: statistics.chartData(state.selectedTimeframe)
+                            if (statistics.incomeStats.totalIncomeRials > BigInteger.ZERO &&
+                                statistics.incomeStats.monthlyIncomeExpenseBars.isNotEmpty()
+                            ) {
+                                item(key = "charts_income_vs_expense") {
+                                    OutlinedCard(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("dashboardIncomeExpenseChart"),
+                                        shape = VehicleLogShapes.medium,
+                                        border = BorderStroke(1.dp, semanticColors.rule),
+                                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.stats_chart_income_vs_expense_title),
+                                                modifier = Modifier.semantics { heading() },
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            MonthlyIncomeVsExpenseChart(
+                                                bars = statistics.incomeStats.monthlyIncomeExpenseBars,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             item(key = "charts_consumption") {
                                 OutlinedCard(
                                     modifier = Modifier
@@ -1150,6 +1194,140 @@ private fun CostOfOwnershipCard(costStats: CostStats) {
                     value = netLabel,
                     valueColor = if (isNetPositive) semanticColors.onSuccess else semanticColors.onDanger,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IncomeEfficiencyCard(incomeStats: IncomeStats) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
+    val perHourText = incomeStats.netPerHourRials?.let { tomanLabel(it) }
+        ?: stringResource(R.string.stats_not_recorded)
+    val perKmValue = incomeStats.netPerKmToman
+    val perKmText = when {
+        perKmValue == null -> stringResource(R.string.stats_not_recorded)
+        perKmValue >= 0.0 -> formatTomanPerKm(perKmValue) ?: stringResource(R.string.stats_not_recorded)
+        else -> {
+            val absFormatted = formatTomanPerKm(kotlin.math.abs(perKmValue))
+            if (absFormatted == null) {
+                stringResource(R.string.stats_not_recorded)
+            } else if (language == AppLanguage.PERSIAN) {
+                "− $absFormatted"
+            } else {
+                "-$absFormatted"
+            }
+        }
+    }
+    val perKmColor = when {
+        perKmValue == null -> MaterialTheme.colorScheme.onSurface
+        perKmValue >= 0.0 -> semanticColors.onSuccess
+        else -> semanticColors.onDanger
+    }
+    val perTripText = incomeStats.averagePerTripRials?.let { tomanLabel(it) }
+        ?: stringResource(R.string.stats_not_recorded)
+    val perDayText = incomeStats.averagePerWorkingDayRials?.let { tomanLabel(it) }
+        ?: stringResource(R.string.stats_not_recorded)
+
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dashboardIncomeEfficiency"),
+        shape = VehicleLogShapes.medium,
+        border = BorderStroke(1.dp, semanticColors.rule),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.stats_income_efficiency_title),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (incomeStats.workingDayCount > 0) {
+                Text(
+                    text = stringResource(
+                        R.string.stats_income_working_days_note,
+                        AppFormatters.formatDigits(incomeStats.workingDayCount, language),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            StatKeyValueRow(
+                label = stringResource(R.string.stats_income_per_working_day),
+                value = perDayText,
+                valueColor = semanticColors.onSuccess,
+            )
+            HorizontalDivider(color = semanticColors.rule)
+            StatKeyValueRow(
+                label = stringResource(R.string.stats_income_per_hour),
+                value = perHourText,
+            )
+            HorizontalDivider(color = semanticColors.rule)
+            StatKeyValueRow(
+                label = stringResource(R.string.stats_income_per_km),
+                value = perKmText,
+                valueColor = perKmColor,
+            )
+            HorizontalDivider(color = semanticColors.rule)
+            StatKeyValueRow(
+                label = stringResource(R.string.stats_income_per_trip),
+                value = perTripText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun IncomeSourcesCard(sourceBreakdown: List<IncomeSourceBreakdown>) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dashboardIncomeSources"),
+        shape = VehicleLogShapes.medium,
+        border = BorderStroke(1.dp, semanticColors.rule),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.stats_income_sources_title),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            sourceBreakdown.forEachIndexed { idx, item ->
+                if (idx > 0) HorizontalDivider(color = semanticColors.rule)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val pctSymbol = if (language == AppLanguage.PERSIAN) "٪" else "%"
+                    StatKeyValueRow(
+                        label = stringResource(incomeSourceLabelRes(item.sourceKey)),
+                        value = "${tomanLabel(item.totalRials)} (${AppFormatters.formatDigits(item.sharePercent.toInt(), language)}$pctSymbol)",
+                        valueColor = semanticColors.onSuccess,
+                    )
+                    LinearProgressIndicator(
+                        progress = { (item.sharePercent / 100.0).toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = semanticColors.onSuccess,
+                        trackColor = semanticColors.rule.copy(alpha = 0.4f),
+                    )
+                }
             }
         }
     }

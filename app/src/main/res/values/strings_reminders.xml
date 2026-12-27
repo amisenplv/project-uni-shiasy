@@ -55,4 +55,6 @@
     <string name="shortcut_log_fuel_long">ثبت سریع سوخت‌گیری جدید</string>
     <string name="shortcut_log_expense_short">ثبت هزینه</string>
     <string name="shortcut_log_expense_long">ثبت سریع هزینه یا سرویس جدید</string>
+    <string name="shortcut_log_income_short">ثبت درآمد</string>
+    <string name="shortcut_log_income_long">ثبت سریع درآمد خودرو</string>
 </resources>

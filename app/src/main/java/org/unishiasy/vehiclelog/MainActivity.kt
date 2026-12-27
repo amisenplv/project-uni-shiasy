@@ -197,6 +197,7 @@ class MainActivity : ComponentActivity() {
         val category: EntryCategory? = when (action) {
             ACTION_QUICK_LOG_FUEL -> EntryCategory.Fuel
             ACTION_QUICK_LOG_EXPENSE -> null
+            ACTION_QUICK_LOG_INCOME -> EntryCategory.Income
             else -> return
         }
         intent.action = null
@@ -222,6 +223,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_QUICK_LOG_FUEL = "org.unishiasy.vehiclelog.action.QUICK_LOG_FUEL"
         const val ACTION_QUICK_LOG_EXPENSE = "org.unishiasy.vehiclelog.action.QUICK_LOG_EXPENSE"
+        const val ACTION_QUICK_LOG_INCOME = "org.unishiasy.vehiclelog.action.QUICK_LOG_INCOME"
     }
 
     private fun handleNotificationDeepLink(intent: Intent?) {

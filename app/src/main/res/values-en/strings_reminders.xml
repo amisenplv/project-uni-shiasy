@@ -55,4 +55,6 @@
     <string name="shortcut_log_fuel_long">Quickly log a new fuel fill-up</string>
     <string name="shortcut_log_expense_short">Log expense</string>
     <string name="shortcut_log_expense_long">Quickly log a new expense or service</string>
+    <string name="shortcut_log_income_short">Log income</string>
+    <string name="shortcut_log_income_long">Quickly log vehicle income</string>
 </resources>

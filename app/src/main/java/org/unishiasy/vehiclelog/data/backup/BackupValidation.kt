@@ -4,6 +4,7 @@ import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.ReminderState
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
 import org.unishiasy.vehiclelog.data.isKnownEntryCategory
+import org.unishiasy.vehiclelog.data.isValidIncomeDetails
 import org.unishiasy.vehiclelog.data.isValidPolicy
 import org.unishiasy.vehiclelog.data.isValidPolicyDetails
 import org.unishiasy.vehiclelog.data.isValid
@@ -92,7 +93,17 @@ internal fun validateSnapshotWithLimits(
             ),
             BackupError.InvalidEntry,
         )
-        validateText(maxTextBytes, entry.notes, entry.stationName, entry.policyInsurer, entry.policyNumber, entry.tags)
+        checkSnapshot(
+            isValidIncomeDetails(
+                entry.category,
+                entry.incomeSource,
+                entry.workMinutes,
+                entry.tripCount,
+                entry.commissionRials,
+            ),
+            BackupError.InvalidEntry,
+        )
+        validateText(maxTextBytes, entry.notes, entry.stationName, entry.policyInsurer, entry.policyNumber, entry.tags, entry.incomeSource)
     }
     val entries = snapshot.entries.associateBy { it.id }
     val linkedEntries = HashSet<String>()

@@ -147,6 +147,10 @@ class LedgerRepository internal constructor(
                 policyCoverageRials = input.policyCoverageRials,
                 receiptPhotoUri = input.receiptPhotoUri?.trim()?.takeIf { VehiclePhotoStorage.isValidPhotoUri(it) },
                 tags = normalizeEntryTags(input.tags),
+                incomeSource = if (input.category == "income") input.incomeSource?.takeIf { it in INCOME_SOURCE_KEYS } else null,
+                workMinutes = if (input.category == "income") input.workMinutes?.takeIf { it in 1..1440 } else null,
+                tripCount = if (input.category == "income") input.tripCount?.takeIf { it in 1..500 } else null,
+                commissionRials = if (input.category == "income") input.commissionRials?.takeIf { it >= 0L } else null,
             )
             val existing = dao.findById(entry.id)
             if (existing != null) {
@@ -237,6 +241,10 @@ class LedgerRepository internal constructor(
             policyCoverageRials = input.policyCoverageRials,
             receiptPhotoUri = sanitizedReceiptPhoto,
             tags = normalizeEntryTags(input.tags),
+            incomeSource = if (input.category == "income") input.incomeSource?.takeIf { it in INCOME_SOURCE_KEYS } else null,
+            workMinutes = if (input.category == "income") input.workMinutes?.takeIf { it in 1..1440 } else null,
+            tripCount = if (input.category == "income") input.tripCount?.takeIf { it in 1..500 } else null,
+            commissionRials = if (input.category == "income") input.commissionRials?.takeIf { it >= 0L } else null,
         )
         if (updated == 0) return@saveEntry EntrySaveResult.NotFound
         val oldPhoto = existing.receiptPhotoUri

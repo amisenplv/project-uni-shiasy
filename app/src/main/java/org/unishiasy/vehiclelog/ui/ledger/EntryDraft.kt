@@ -62,6 +62,7 @@ internal enum class EntryField {
     ServiceReminderPart,
     PolicyType, PolicyExpiry, PolicyInsurer, PolicyNumber, PolicyDiscount, PolicyCoverage,
     ServiceReminder,
+    IncomeWorkHours, IncomeTripCount, IncomeCommission,
 }
 
 internal val commonCarPartsFa = listOf(
@@ -326,6 +327,11 @@ internal data class EntryDraft(
     val tags: List<String> = emptyList(),
     val saveAsTemplate: Boolean = false,
     val templateName: String = "",
+    val incomeSource: String? = null,
+    val incomeWorkHours: String = "",
+    val incomeTripCount: String = "",
+    val incomeCommissionPercent: Int? = null,
+    val incomeCommissionAmount: String = "",
 ) {
     companion object {
         fun create(
@@ -355,13 +361,33 @@ internal data class EntryDraft(
             val formattedDate = AppCalendar.formatDateInput(entry.occurredOn, calendar, language)
             val (parsedPartName, afterPartNotes) = extractPartAndNotes(category, entry.notes)
             val (parsedCustomTitle, parsedNotes) = extractCustomTitleAndNotes(category, afterPartNotes)
+            val hasCommission = category == EntryCategory.Income &&
+                entry.commissionRials != null &&
+                entry.commissionRials > 0L &&
+                entry.amountRials != null
+            val displayAmountRials = if (hasCommission) {
+                entry.amountRials!! + entry.commissionRials!!
+            } else {
+                entry.amountRials
+            }
+            val workHoursText = entry.workMinutes?.takeIf { it > 0 }?.let { mins ->
+                val hoursDecimal = java.math.BigDecimal.valueOf(mins.toLong())
+                    .divide(java.math.BigDecimal.valueOf(60L), 2, java.math.RoundingMode.HALF_UP)
+                    .stripTrailingZeros()
+                    .toPlainString()
+                if (language == AppLanguage.PERSIAN) {
+                    AppFormatters.formatDigits(hoursDecimal.replace('.', '٫'), language)
+                } else {
+                    hoursDecimal
+                }
+            }.orEmpty()
             return EntryDraft(
                 vehicleId = entry.vehicleId,
                 id = id,
                 createdAt = entry.createdAtEpochMillis,
                 editing = true,
                 category = category,
-                amount = Money.formatTomanInput(entry.amountRials, language),
+                amount = Money.formatTomanInput(displayAmountRials, language),
                 date = formattedDate.orEmpty(),
                 originalGregorianDate = entry.occurredOn.takeIf { formattedDate == null },
                 volume = entry.fuelVolumeMl?.let { formatFuelVolumeInput(it, language) }.orEmpty(),
@@ -390,6 +416,10 @@ internal data class EntryDraft(
                 }?.let { Money.formatTomanInput(it, language) }.orEmpty(),
                 receiptPhotoUri = entry.receiptPhotoUri,
                 tags = parseEntryTags(entry.tags),
+                incomeSource = entry.incomeSource,
+                incomeWorkHours = workHoursText,
+                incomeTripCount = entry.tripCount?.let { AppFormatters.formatDigits(it, language) }.orEmpty(),
+                incomeCommissionAmount = if (hasCommission) Money.formatTomanInput(entry.commissionRials, language) else "",
             )
         }
     }
@@ -522,6 +552,24 @@ internal data class EntryDraft(
     val derivedFuelRate: String?
         get() = derivedFuelRate(AppLanguage.PERSIAN)
 
+    /** Computes live (netRials, commissionRials) for Income entries when a commission % or custom amount is set. */
+    fun effectiveIncomeNetAndCommissionRials(): Pair<Long?, Long?> {
+        if (category != EntryCategory.Income) return null to null
+        val gross = (Money.parseToman(amount) as? TomanParseResult.Amount)?.rials ?: return null to null
+        val pct = incomeCommissionPercent
+        if (pct != null && pct > 0) {
+            val commission = ((gross * pct) + 50L) / 100L
+            val net = (gross - commission).takeIf { it > 0L }
+            return net to commission
+        }
+        if (incomeCommissionAmount.isNotBlank()) {
+            val commission = (Money.parseToman(incomeCommissionAmount) as? TomanParseResult.Amount)?.rials ?: return null to null
+            val net = (gross - commission).takeIf { it > 0L }
+            return net to commission
+        }
+        return gross to null
+    }
+
     fun parsedValidKilometers(): Long? {
         if (omitMileage || mileage.isBlank()) return null
         val digits = mileage.trim().normalizeInputDigits()
@@ -640,6 +688,63 @@ internal data class EntryDraft(
                 (expiry != null && (policyType == null || (gregorian != null && expiry < gregorian)))
             ) errors[EntryField.PolicyExpiry] = R.string.ledger_policy_expiry_invalid
         }
+        val isIncome = category == EntryCategory.Income
+        val parsedWorkMinutes = if (isIncome && incomeWorkHours.isNotBlank()) {
+            val normalized = incomeWorkHours.trim().normalizeInputDigits().replace('٫', '.').replace(',', '.')
+            val hours = normalized.toDoubleOrNull()
+            val minutes = hours?.let { kotlin.math.round(it * 60.0).toInt() }
+            if (minutes == null || minutes !in 1..1440) {
+                errors[EntryField.IncomeWorkHours] = R.string.ledger_income_hours_invalid
+                null
+            } else {
+                minutes
+            }
+        } else {
+            null
+        }
+        val parsedTripCount = if (isIncome && incomeTripCount.isNotBlank()) {
+            val normalized = incomeTripCount.trim().normalizeInputDigits()
+            val trips = normalized.takeIf { it.all { ch -> ch in '0'..'9' } }?.toIntOrNull()
+            if (trips == null || trips !in 1..500) {
+                errors[EntryField.IncomeTripCount] = R.string.ledger_income_trips_invalid
+                null
+            } else {
+                trips
+            }
+        } else {
+            null
+        }
+        var finalAmountRials = rials
+        var parsedCommissionRials: Long? = null
+        if (isIncome && rials != null) {
+            val pct = incomeCommissionPercent
+            if (pct != null && pct > 0) {
+                val commission = ((rials * pct) + 50L) / 100L
+                val net = rials - commission
+                if (net <= 0L) {
+                    errors[EntryField.IncomeCommission] = R.string.ledger_income_commission_invalid
+                } else {
+                    finalAmountRials = net
+                    parsedCommissionRials = commission
+                }
+            } else if (incomeCommissionAmount.isNotBlank()) {
+                when (val parsedComm = Money.parseToman(incomeCommissionAmount)) {
+                    is TomanParseResult.Amount -> {
+                        val net = rials - parsedComm.rials
+                        if (net <= 0L) {
+                            errors[EntryField.IncomeCommission] = R.string.ledger_income_commission_invalid
+                        } else {
+                            finalAmountRials = net
+                            parsedCommissionRials = parsedComm.rials
+                        }
+                    }
+                    TomanParseResult.Blank -> Unit
+                    TomanParseResult.Invalid -> {
+                        errors[EntryField.IncomeCommission] = R.string.ledger_income_commission_invalid
+                    }
+                }
+            }
+        }
         val requiresMileage = (category == EntryCategory.OilChange ||
             category == EntryCategory.Repair ||
             category == EntryCategory.Parts) && !(editing && originalMileage == null)
@@ -719,7 +824,7 @@ internal data class EntryDraft(
                 vehicleId = vehicleId,
                 category = category.key,
                 occurredOn = gregorian,
-                amountRials = rials,
+                amountRials = finalAmountRials,
                 fuelVolumeLiters = liters,
                 notes = combineEntryStructuredNotes(category, partName, customTitle, notes, language),
                 stationName = stationName.trim().takeIf { (isFuel || category == EntryCategory.Wash) && it.isNotBlank() },
@@ -735,6 +840,10 @@ internal data class EntryDraft(
                 policyCoverageRials = coverageRials.takeIf { isPolicy },
                 receiptPhotoUri = receiptPhotoUri?.trim()?.takeIf { it.isNotEmpty() },
                 tags = normalizeEntryTags(tags),
+                incomeSource = incomeSource.takeIf { isIncome },
+                workMinutes = parsedWorkMinutes.takeIf { isIncome },
+                tripCount = parsedTripCount.takeIf { isIncome },
+                commissionRials = parsedCommissionRials.takeIf { isIncome },
             ),
             kilometers,
             edit,

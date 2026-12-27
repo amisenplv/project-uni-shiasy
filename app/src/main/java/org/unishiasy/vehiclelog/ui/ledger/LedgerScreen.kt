@@ -30,6 +30,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -72,6 +73,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -778,13 +780,27 @@ private fun HistoryView(
                     else shiftHistoryCalendarMonth(base, calendarMonthOffset, calendarSystem) ?: base
                 }
             }
+            var selectedTypeFilter by rememberSaveable(vehicle.id) { mutableStateOf("ALL") }
+            val hasAnyIncome = remember(state.entries) {
+                state.entries?.any { it.category == "income" } == true
+            }
+            val typeFilteredEntries = remember(state.entries, selectedTypeFilter, hasAnyIncome) {
+                val list = state.entries ?: return@remember null
+                if (!hasAnyIncome || selectedTypeFilter == "ALL") {
+                    list
+                } else if (selectedTypeFilter == "INCOME") {
+                    list.filter { it.category == "income" }
+                } else {
+                    list.filter { it.category != "income" }
+                }
+            }
             val filterState = HistoryFilterState(query = searchQuery, categoryKey = selectedCategoryKey)
             val categoryLabels = EntryCategory.entries.associate { it.key to stringResource(it.label) }
             val fallbackGroupLabel = stringResource(R.string.history_month_other)
             val monthGroups = remember(
-                state.entries, searchQuery, selectedCategoryKey, categoryLabels, fallbackGroupLabel, calendarSystem, language,
+                typeFilteredEntries, searchQuery, selectedCategoryKey, categoryLabels, fallbackGroupLabel, calendarSystem, language,
             ) {
-                state.entries?.let { entries ->
+                typeFilteredEntries?.let { entries ->
                     filterAndGroupHistory(
                         entries, filterState, categoryLabels, fallbackGroupLabel, calendarSystem, language,
                     )
@@ -836,29 +852,70 @@ private fun HistoryView(
                             }
                         } else null,
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        LedgerFilterChip(
-                            selected = selectedCategoryKey == null,
-                            onClick = { selectedCategoryKey = null },
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("historyFilterAll"),
-                            shape = VehicleLogShapes.medium,
-                            label = { Text(stringResource(R.string.history_filter_all)) },
-                        )
-                        for (cat in EntryCategory.entries) {
+                    if (hasAnyIncome) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("historyTypeFilterBar"),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(
+                                "ALL" to R.string.history_type_all,
+                                "EXPENSES" to R.string.history_type_expenses,
+                                "INCOME" to R.string.history_type_income,
+                            ).forEach { (typeKey, labelRes) ->
+                                LedgerFilterChip(
+                                    selected = selectedTypeFilter == typeKey,
+                                    onClick = {
+                                        selectedTypeFilter = typeKey
+                                        if (typeKey == "INCOME") {
+                                            selectedCategoryKey = null
+                                        } else if (typeKey == "EXPENSES" && selectedCategoryKey == "income") {
+                                            selectedCategoryKey = null
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("historyTypeFilter:$typeKey"),
+                                    shape = VehicleLogShapes.medium,
+                                    label = {
+                                        Text(
+                                            text = stringResource(labelRes),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    if (!hasAnyIncome || selectedTypeFilter != "INCOME") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             LedgerFilterChip(
-                                selected = selectedCategoryKey == cat.key,
-                                onClick = {
-                                    selectedCategoryKey = if (selectedCategoryKey == cat.key) null else cat.key
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp).testTag("historyFilter:${cat.key}"),
+                                selected = selectedCategoryKey == null,
+                                onClick = { selectedCategoryKey = null },
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("historyFilterAll"),
                                 shape = VehicleLogShapes.medium,
-                                label = { Text(stringResource(cat.label)) },
+                                label = { Text(stringResource(R.string.history_filter_all)) },
                             )
+                            for (cat in EntryCategory.entries) {
+                                if (hasAnyIncome && selectedTypeFilter == "EXPENSES" && cat == EntryCategory.Income) continue
+                                LedgerFilterChip(
+                                    selected = selectedCategoryKey == cat.key,
+                                    onClick = {
+                                        selectedCategoryKey = if (selectedCategoryKey == cat.key) null else cat.key
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("historyFilter:${cat.key}"),
+                                    shape = VehicleLogShapes.medium,
+                                    label = { Text(stringResource(cat.label)) },
+                                )
+                            }
                         }
                     }
                 }
@@ -1214,14 +1271,47 @@ private fun HistoryRecordRow(entry: HistoryEntry, onClick: () -> Unit) {
                 }
             }
 
-            // Compact secondary metadata footer (liters/rate, station, full-tank pill) without stacked dividers
-            val hasMetadata = entry.fuelVolumeMl != null || !entry.stationName.isNullOrBlank() || entry.isFullTank
+            // Compact secondary metadata footer (liters/rate, station, full-tank pill, or income details)
+            val hasIncomeMetadata = isIncomeEntry && (
+                !entry.incomeSource.isNullOrBlank() ||
+                    (entry.workMinutes != null && entry.workMinutes > 0) ||
+                    (entry.tripCount != null && entry.tripCount > 0)
+                )
+            val hasMetadata = entry.fuelVolumeMl != null || !entry.stationName.isNullOrBlank() || entry.isFullTank || hasIncomeMetadata
             if (hasMetadata) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (hasIncomeMetadata) {
+                        val incomeParts = buildList {
+                            entry.incomeSource?.takeIf { it.isNotBlank() }?.let { src ->
+                                add(stringResource(incomeSourceLabelRes(src)))
+                            }
+                            entry.workMinutes?.takeIf { it > 0 }?.let { mins ->
+                                val h = java.math.BigDecimal.valueOf(mins.toLong())
+                                    .divide(java.math.BigDecimal.valueOf(60L), 1, java.math.RoundingMode.HALF_UP)
+                                    .stripTrailingZeros()
+                                    .toPlainString()
+                                val hText = if (language == AppLanguage.PERSIAN) {
+                                    AppFormatters.formatDigits(h.replace('.', '٫'), language)
+                                } else h
+                                add(stringResource(R.string.income_hours_short, hText))
+                            }
+                            entry.tripCount?.takeIf { it > 0 }?.let { trips ->
+                                add(stringResource(R.string.income_trips_short, AppFormatters.formatDigits(trips, language)))
+                            }
+                        }
+                        if (incomeParts.isNotEmpty()) {
+                            Text(
+                                text = incomeParts.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("entryIncomeMeta:${entry.id}"),
+                            )
+                        }
+                    }
                     if (entry.fuelVolumeMl != null) {
                         val plain = java.math.BigDecimal.valueOf(entry.fuelVolumeMl, 3).stripTrailingZeros().toPlainString()
                         val liters = if (language == AppLanguage.PERSIAN) {
@@ -1500,76 +1590,79 @@ private fun EntryForm(
     EntryMileageFields(draft, state, ledger)
 
     val isIncome = draft.category == EntryCategory.Income
-    if (!isPolicy && !isFuel && !isIncome) {
-        if (!draft.editing && state.templates.isNotEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().testTag("ledgerTemplateStrip"),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+    val matchingTemplates = state.templates.filter { template ->
+        if (isIncome) template.category == "income" else template.category != "income"
+    }
+    if (!draft.editing && !isPolicy && !isFuel && matchingTemplates.isNotEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().testTag("ledgerTemplateStrip"),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.ledger_templates_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val templateHaptics = rememberFarmoonHaptics()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.ledger_templates_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val templateHaptics = rememberFarmoonHaptics()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    state.templates.forEach { template ->
-                        val (bg, tint) = categoryBadgeColors(template.category)
-                        Surface(
-                            onClick = {
-                                templateHaptics.tick()
-                                ledger.applyTemplate(template)
-                            },
-                            enabled = enabled,
-                            shape = VehicleLogShapes.medium,
-                            color = bg,
-                            border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .testTag("ledgerTemplate:${template.id}"),
+                matchingTemplates.forEach { template ->
+                    val (bg, tint) = categoryBadgeColors(template.category)
+                    Surface(
+                        onClick = {
+                            templateHaptics.tick()
+                            ledger.applyTemplate(template)
+                        },
+                        enabled = enabled,
+                        shape = VehicleLogShapes.medium,
+                        color = bg,
+                        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .testTag("ledgerTemplate:${template.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Icon(
+                                painter = painterResource(categoryIconRes(template.category)),
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = template.title,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            IconButton(
+                                onClick = { ledger.deleteTemplate(template.id) },
+                                enabled = enabled,
+                                modifier = Modifier.size(32.dp).testTag("ledgerTemplateDelete:${template.id}"),
                             ) {
                                 Icon(
-                                    painter = painterResource(categoryIconRes(template.category)),
-                                    contentDescription = null,
-                                    tint = tint,
-                                    modifier = Modifier.size(16.dp),
+                                    painter = painterResource(R.drawable.ic_close),
+                                    contentDescription = stringResource(R.string.ledger_template_delete_cd),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp),
                                 )
-                                Text(
-                                    text = template.title,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                IconButton(
-                                    onClick = { ledger.deleteTemplate(template.id) },
-                                    enabled = enabled,
-                                    modifier = Modifier.size(32.dp).testTag("ledgerTemplateDelete:${template.id}"),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_close),
-                                        contentDescription = stringResource(R.string.ledger_template_delete_cd),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+    if (!isPolicy && !isFuel && !isIncome) {
         CategoryField(
             draft.category, enabled, allowFuel = draft.editing, onSelect = ledger::changeCategory,
             error = state.fieldErrors[EntryField.Category],
@@ -1669,6 +1762,14 @@ private fun EntryForm(
             keyboardActions = KeyboardActions(onDone = { ledger.save() }),
             visualTransformation = amountVisualTransformation,
         )
+        if (isIncome) {
+            IncomeDetailsSection(
+                draft = draft,
+                state = state,
+                ledger = ledger,
+                amountVisualTransformation = amountVisualTransformation,
+            )
+        }
         if (isPolicy) {
             EntryTextField(
                 draft.policyInsurer, EntryField.PolicyInsurer, R.string.ledger_policy_optional_insurer, state, ledger,
@@ -1856,7 +1957,7 @@ private fun EntryForm(
     }
 
     // Optional details disclosure
-    if (!draft.editing && !isPolicy && !isFuel && !isIncome) {
+    if (!draft.editing && !isPolicy && !isFuel) {
         val templateToggleHaptics = rememberFarmoonHaptics()
         OutlinedCard(
             modifier = Modifier.fillMaxWidth(),
@@ -3105,4 +3206,201 @@ private fun DeleteConfirmationDialog(
             }
         },
     )
+}
+
+internal fun incomeSourceLabelRes(sourceKey: String): Int = when (sourceKey) {
+    "snapp" -> R.string.income_source_snapp
+    "tapsi" -> R.string.income_source_tapsi
+    "maxim" -> R.string.income_source_maxim
+    "taxi" -> R.string.income_source_taxi
+    "delivery" -> R.string.income_source_delivery
+    "charter" -> R.string.income_source_charter
+    else -> R.string.income_source_other
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IncomeDetailsSection(
+    draft: EntryDraft,
+    state: LedgerUiState,
+    ledger: LedgerViewModel,
+    amountVisualTransformation: VisualTransformation,
+) {
+    val enabled = !state.saving
+    val language = LocalAppLanguage.current
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val haptics = rememberFarmoonHaptics()
+    val fontScale = LocalDensity.current.fontScale
+
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("incomeDetailsSection"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // 1. Income source chips
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.income_source_label),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                for (sourceKey in org.unishiasy.vehiclelog.data.INCOME_SOURCE_KEYS) {
+                    FilterChip(
+                        selected = draft.incomeSource == sourceKey,
+                        onClick = {
+                            haptics.tick()
+                            ledger.selectIncomeSource(sourceKey)
+                        },
+                        enabled = enabled,
+                        label = { Text(stringResource(incomeSourceLabelRes(sourceKey))) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("incomeSource:$sourceKey"),
+                    )
+                }
+            }
+        }
+
+        // 2. Optional commission quick-deduct & custom amount
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.income_commission_label),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val noCommissionSelected = draft.incomeCommissionPercent == null && draft.incomeCommissionAmount.isBlank()
+                FilterChip(
+                    selected = noCommissionSelected,
+                    onClick = {
+                        haptics.tick()
+                        ledger.selectIncomeCommissionPercent(0)
+                    },
+                    enabled = enabled,
+                    label = { Text(stringResource(R.string.income_commission_none)) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("incomeCommissionPct:0"),
+                )
+                for (pct in listOf(15, 20)) {
+                    FilterChip(
+                        selected = draft.incomeCommissionPercent == pct,
+                        onClick = {
+                            haptics.tick()
+                            ledger.selectIncomeCommissionPercent(pct)
+                        },
+                        enabled = enabled,
+                        label = {
+                            Text(
+                                stringResource(
+                                    R.string.income_commission_pct,
+                                    AppFormatters.formatDigits(pct, language),
+                                ),
+                            )
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("incomeCommissionPct:$pct"),
+                    )
+                }
+            }
+            EntryTextField(
+                value = draft.incomeCommissionAmount,
+                field = EntryField.IncomeCommission,
+                label = R.string.income_commission_custom_label,
+                state = state,
+                ledger = ledger,
+                keyboard = KeyboardType.Decimal,
+                placeholder = R.string.ledger_placeholder_amount,
+                imeAction = ImeAction.Next,
+                visualTransformation = amountVisualTransformation,
+            )
+            val (netPreviewRials, commPreviewRials) = draft.effectiveIncomeNetAndCommissionRials()
+            if (netPreviewRials != null && commPreviewRials != null && commPreviewRials > 0L) {
+                val netFormatted = Money.formatTomanInput(netPreviewRials, language)
+                Surface(
+                    modifier = Modifier.fillMaxWidth().testTag("incomeNetPreview"),
+                    shape = VehicleLogShapes.medium,
+                    color = semanticColors.successSurface,
+                ) {
+                    Text(
+                        text = stringResource(R.string.income_net_preview, netFormatted),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            textDirection = if (language == AppLanguage.PERSIAN) TextDirection.Rtl else TextDirection.Ltr,
+                        ),
+                        color = semanticColors.onSuccess,
+                    )
+                }
+            }
+        }
+
+        // 3. Optional shift hours & trip count (responsive row / stack)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stackVertically = maxWidth < 360.dp || fontScale >= 1.35f
+            if (stackVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EntryTextField(
+                        value = draft.incomeWorkHours,
+                        field = EntryField.IncomeWorkHours,
+                        label = R.string.income_work_hours_label,
+                        state = state,
+                        ledger = ledger,
+                        keyboard = KeyboardType.Decimal,
+                        placeholder = R.string.income_work_hours_placeholder,
+                        imeAction = ImeAction.Next,
+                    )
+                    EntryTextField(
+                        value = draft.incomeTripCount,
+                        field = EntryField.IncomeTripCount,
+                        label = R.string.income_trip_count_label,
+                        state = state,
+                        ledger = ledger,
+                        keyboard = KeyboardType.Number,
+                        placeholder = R.string.income_trip_count_placeholder,
+                        imeAction = ImeAction.Next,
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        EntryTextField(
+                            value = draft.incomeWorkHours,
+                            field = EntryField.IncomeWorkHours,
+                            label = R.string.income_work_hours_label,
+                            state = state,
+                            ledger = ledger,
+                            keyboard = KeyboardType.Decimal,
+                            placeholder = R.string.income_work_hours_placeholder,
+                            imeAction = ImeAction.Next,
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        EntryTextField(
+                            value = draft.incomeTripCount,
+                            field = EntryField.IncomeTripCount,
+                            label = R.string.income_trip_count_label,
+                            state = state,
+                            ledger = ledger,
+                            keyboard = KeyboardType.Number,
+                            placeholder = R.string.income_trip_count_placeholder,
+                            imeAction = ImeAction.Next,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

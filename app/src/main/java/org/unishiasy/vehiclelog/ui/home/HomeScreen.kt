@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -121,6 +122,7 @@ import org.unishiasy.vehiclelog.domain.MonthCostBreakdown
 import org.unishiasy.vehiclelog.domain.MonthlyCostComparison
 import org.unishiasy.vehiclelog.domain.TomanParseResult
 import org.unishiasy.vehiclelog.domain.VehicleStatisticsCalculator
+import org.unishiasy.vehiclelog.domain.normalizeInputDigits
 import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
 import org.unishiasy.vehiclelog.ui.settings.BudgetPreferences
@@ -191,6 +193,7 @@ internal fun HomeScreen(
     val context = LocalContext.current
     val budgetStore = budgetPreferences ?: remember(context) { BudgetPreferences(context) }
     val budgetsByVehicle by budgetStore.budgetsByVehicle.collectAsStateWithLifecycle()
+    val incomeGoalsByVehicle by budgetStore.incomeGoalsByVehicle.collectAsStateWithLifecycle()
     val haptics = rememberFarmoonHaptics()
     val language = LocalAppLanguage.current
     val calendarSystem = LocalCalendarSystem.current
@@ -201,7 +204,9 @@ internal fun HomeScreen(
     val selectedVehicle = state.selectedVehicle
     var selectedMonthOffset by rememberSaveable(selectedVehicle?.id, calendarSystem) { mutableIntStateOf(0) }
     var showBudgetDialog by rememberSaveable(selectedVehicle?.id) { mutableStateOf(false) }
+    var showIncomeGoalDialog by rememberSaveable(selectedVehicle?.id) { mutableStateOf(false) }
     val selectedVehicleBudgetRials = selectedVehicle?.id?.let { budgetsByVehicle[it] }
+    val selectedVehicleIncomeGoalRials = selectedVehicle?.id?.let { incomeGoalsByVehicle[it] }
     val semanticColors = LocalVehicleLogSemanticColors.current
     var showVehicleSwitcher by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -296,6 +301,21 @@ internal fun HomeScreen(
                 showBudgetDialog = false
             },
             onDismiss = { showBudgetDialog = false },
+        )
+    }
+
+    if (showIncomeGoalDialog && selectedVehicle != null) {
+        MonthlyIncomeGoalDialog(
+            currentGoalRials = selectedVehicleIncomeGoalRials,
+            onSave = { rials ->
+                budgetStore.setIncomeGoalRials(selectedVehicle.id, rials)
+                showIncomeGoalDialog = false
+            },
+            onClear = {
+                budgetStore.clearIncomeGoal(selectedVehicle.id)
+                showIncomeGoalDialog = false
+            },
+            onDismiss = { showIncomeGoalDialog = false },
         )
     }
 
@@ -753,6 +773,7 @@ internal fun HomeScreen(
                     currentMonthTotalRials = currentMonthTotal ?: BigInteger.ZERO,
                     currentMonthIncomeRials = currentMonthIncomeTotal,
                     budgetRials = selectedVehicleBudgetRials,
+                    incomeGoalRials = selectedVehicleIncomeGoalRials,
                     canGoPrevMonth = canGoPrevMonth,
                     canGoNextMonth = canGoNextMonth,
                     onPrevMonth = {
@@ -766,6 +787,7 @@ internal fun HomeScreen(
                         }
                     },
                     onEditBudget = { showBudgetDialog = true },
+                    onEditIncomeGoal = { showIncomeGoalDialog = true },
                     onRetry = viewModel::retryMonthlyReport,
                     onOpenReport = { onOpenDashboard(selectedVehicle, displayedMonth) },
                 )
@@ -1971,11 +1993,13 @@ private fun HomeMonthlyCostCard(
     currentMonthTotalRials: BigInteger = BigInteger.ZERO,
     currentMonthIncomeRials: BigInteger = BigInteger.ZERO,
     budgetRials: Long? = null,
+    incomeGoalRials: Long? = null,
     canGoPrevMonth: Boolean = false,
     canGoNextMonth: Boolean = false,
     onPrevMonth: () -> Unit = {},
     onNextMonth: () -> Unit = {},
     onEditBudget: () -> Unit = {},
+    onEditIncomeGoal: () -> Unit = {},
     onRetry: () -> Unit,
     onOpenReport: () -> Unit,
 ) {
@@ -2115,29 +2139,119 @@ private fun HomeMonthlyCostCard(
                         .padding(top = 8.dp)
                         .testTag("homeMonthlyIncomeNet"),
                 ) {
-                    FlowRow(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.home_monthly_income_label, incomeText),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                textDirection = dir,
-                            ),
-                            color = semanticColors.onSuccess,
-                        )
-                        Text(
-                            text = stringResource(R.string.home_monthly_net_profit_label, netText),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                textDirection = dir,
-                            ),
-                            color = if (netRials >= BigInteger.ZERO) semanticColors.onSuccess else MaterialTheme.colorScheme.error,
-                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_monthly_income_label, incomeText),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    textDirection = dir,
+                                ),
+                                color = semanticColors.onSuccess,
+                            )
+                            Text(
+                                text = stringResource(R.string.home_monthly_net_profit_label, netText),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    textDirection = dir,
+                                ),
+                                color = if (netRials >= BigInteger.ZERO) semanticColors.onSuccess else MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        if (incomeGoalRials != null && incomeGoalRials > 0L) {
+                            val goalBig = BigInteger.valueOf(incomeGoalRials)
+                            val pct = ((currentMonthIncomeRials.toDouble() / goalBig.toDouble()) * 100.0).toInt().coerceAtLeast(0)
+                            val progress = (currentMonthIncomeRials.toFloat() / goalBig.toFloat()).coerceIn(0f, 1f)
+                            val remaining = goalBig.subtract(currentMonthIncomeRials)
+                            HorizontalDivider(color = contentColor.copy(alpha = 0.12f))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(VehicleLogShapes.small)
+                                    .clickable(onClick = onEditIncomeGoal)
+                                    .padding(vertical = 2.dp)
+                                    .testTag("homeIncomeGoalProgress"),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.home_income_goal_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = contentColor.copy(alpha = 0.8f),
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.home_income_goal_progress,
+                                            AppFormatters.formatDigits(pct, lang),
+                                            Money.formatTomanInput(incomeGoalRials, lang),
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            textDirection = dir,
+                                        ),
+                                        color = semanticColors.onSuccess,
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                    color = semanticColors.onSuccess,
+                                    trackColor = contentColor.copy(alpha = 0.15f),
+                                )
+                                Text(
+                                    text = if (remaining <= BigInteger.ZERO) {
+                                        stringResource(R.string.home_income_goal_reached)
+                                    } else {
+                                        stringResource(
+                                            R.string.home_income_goal_remaining,
+                                            Money.formatTomanTotal(remaining, lang),
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(textDirection = dir),
+                                    color = contentColor.copy(alpha = 0.8f),
+                                )
+                            }
+                        } else {
+                            HorizontalDivider(color = contentColor.copy(alpha = 0.12f))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(VehicleLogShapes.small)
+                                    .clickable(onClick = onEditIncomeGoal)
+                                    .testTag("homeIncomeGoalSetAction"),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_plus),
+                                    contentDescription = null,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.home_income_goal_set),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = contentColor,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -2646,4 +2760,138 @@ private fun buildComparisonForMonth(
         deltaRials = deltaRials,
         deltaPercent = deltaPercent,
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun MonthlyIncomeGoalDialog(
+    currentGoalRials: Long?,
+    onSave: (Long) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val language = LocalAppLanguage.current
+    val haptics = rememberFarmoonHaptics()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var input by rememberSaveable {
+        mutableStateOf(
+            currentGoalRials?.takeIf { it > 0L }?.let { (it / 10L).toString() }.orEmpty(),
+        )
+    }
+    var hasError by rememberSaveable { mutableStateOf(false) }
+    val amountVisualTransformation = remember(language) {
+        TomanVisualTransformation(language)
+    }
+    val presetsToman = listOf(20_000_000L, 40_000_000L, 60_000_000L, 80_000_000L)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp)
+                .testTag("homeIncomeGoalSheet"),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.home_income_goal_sheet_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.home_income_goal_sheet_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (preset in presetsToman) {
+                    val selected = input == preset.toString()
+                    Surface(
+                        onClick = {
+                            haptics.tick()
+                            input = preset.toString()
+                            hasError = false
+                        },
+                        shape = VehicleLogShapes.medium,
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("incomeGoalPreset:$preset"),
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.dashboard_toman,
+                                    Money.formatTomanInput(preset * 10L, language),
+                                ),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    textDirection = if (language == AppLanguage.PERSIAN) TextDirection.Rtl else TextDirection.Ltr,
+                                ),
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = input,
+                onValueChange = { raw ->
+                    input = raw.normalizeInputDigits().filter { it in '0'..'9' }.take(12)
+                    hasError = false
+                },
+                label = { Text(stringResource(R.string.home_income_goal_amount_label)) },
+                singleLine = true,
+                isError = hasError,
+                visualTransformation = amountVisualTransformation,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = VehicleLogShapes.medium,
+                modifier = Modifier.fillMaxWidth().testTag("homeIncomeGoalInput"),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (currentGoalRials != null && currentGoalRials > 0L) {
+                    OutlinedButton(
+                        onClick = onClear,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("homeIncomeGoalClear"),
+                        shape = VehicleLogShapes.medium,
+                    ) {
+                        Text(stringResource(R.string.home_income_goal_clear))
+                    }
+                }
+                Button(
+                    onClick = {
+                        when (val parsed = Money.parseToman(input)) {
+                            is TomanParseResult.Amount -> onSave(parsed.rials)
+                            else -> hasError = true
+                        }
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("homeIncomeGoalSave"),
+                    shape = VehicleLogShapes.medium,
+                ) {
+                    Text(stringResource(R.string.ledger_save))
+                }
+            }
+        }
+    }
 }

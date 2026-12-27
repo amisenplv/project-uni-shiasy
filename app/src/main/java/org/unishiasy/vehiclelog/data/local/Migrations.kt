@@ -150,3 +150,12 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
         }
     }
 }
+
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `income_source` TEXT")
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `work_minutes` INTEGER")
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `trip_count` INTEGER")
+        db.execSQL("ALTER TABLE `entries` ADD COLUMN `commission_rials` INTEGER")
+    }
+}

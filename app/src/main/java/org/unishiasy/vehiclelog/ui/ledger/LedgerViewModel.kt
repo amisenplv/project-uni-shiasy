@@ -713,7 +713,19 @@ internal class LedgerViewModel(
             EntryField.PolicyDiscount -> it.copy(policyDiscountPercent = value)
             EntryField.PolicyCoverage -> it.copy(policyCoverage = value)
             EntryField.ServiceReminder -> it
+            EntryField.IncomeWorkHours -> it.copy(incomeWorkHours = value)
+            EntryField.IncomeTripCount -> it.copy(incomeTripCount = value)
+            EntryField.IncomeCommission -> it.copy(incomeCommissionAmount = value, incomeCommissionPercent = null)
         }
+    }
+
+    fun selectIncomeSource(sourceKey: String?) = change(emptySet()) {
+        it.copy(incomeSource = if (it.incomeSource == sourceKey) null else sourceKey)
+    }
+
+    fun selectIncomeCommissionPercent(percent: Int?) = change(setOf(EntryField.IncomeCommission)) {
+        val next = if (percent == 0 || it.incomeCommissionPercent == percent) null else percent
+        it.copy(incomeCommissionPercent = next, incomeCommissionAmount = "")
     }
 
     fun selectFuelPrice(price: FuelPrice) = change(

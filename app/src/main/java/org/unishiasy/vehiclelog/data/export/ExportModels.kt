@@ -59,6 +59,7 @@ data class SellerHistoryReport(
     val totalServiceCount: Int,
     val totalServiceSpentRials: BigInteger,
     val serviceLogs: List<SellerServiceLogItem>,
+    val totalIncomeRials: BigInteger = BigInteger.ZERO,
 )
 
 data class AnnualCategoryBreakdown(
@@ -100,6 +101,7 @@ data class AnnualJalaliSummaryReport(
     val monthlyTotals: List<AnnualMonthSummary>,
     val highestSpendingMonth: AnnualMonthSummary?,
     val lowestSpendingMonth: AnnualMonthSummary?,
+    val totalIncomeRials: BigInteger = BigInteger.ZERO,
 )
 
 internal object VehicleReportBuilder {
@@ -188,10 +190,15 @@ internal object VehicleReportBuilder {
         )
 
         var totalSpent = BigInteger.ZERO
+        var totalIncome = BigInteger.ZERO
         val logs = filteredEntries.map { entry ->
             val rials = entry.amountRials?.takeIf { it > 0L }
-            if (rials != null && !entry.category.equals("income", ignoreCase = true)) {
-                totalSpent = totalSpent.add(BigInteger.valueOf(rials))
+            if (rials != null) {
+                if (entry.category.equals("income", ignoreCase = true)) {
+                    totalIncome = totalIncome.add(BigInteger.valueOf(rials))
+                } else {
+                    totalSpent = totalSpent.add(BigInteger.valueOf(rials))
+                }
             }
             SellerServiceLogItem(
                 id = entry.id,
@@ -219,6 +226,7 @@ internal object VehicleReportBuilder {
             totalServiceCount = logs.size,
             totalServiceSpentRials = totalSpent,
             serviceLogs = logs,
+            totalIncomeRials = totalIncome,
         )
     }
 
@@ -343,6 +351,7 @@ internal object VehicleReportBuilder {
         val yearRange = AppCalendar.yearRange(jalaliYear, calendarSystem)
 
         var totalSpentRials = BigInteger.ZERO
+        var totalIncomeRials = BigInteger.ZERO
         var fuelSpentRials = BigInteger.ZERO
         var otherSpentRials = BigInteger.ZERO
         var totalFuelVolumeMl = BigInteger.ZERO
@@ -371,11 +380,14 @@ internal object VehicleReportBuilder {
         val monthAccs = (1..12).associateWith { MonthAcc() }
 
         for (entry in vehicleEntries) {
-            if (entry.category.equals("income", ignoreCase = true)) continue
             val date = JalaliDates.parseGregorian(entry.occurredOn) ?: continue
             if (yearRange == null || date !in yearRange) continue
             val jMonth = AppCalendar.monthOf(date, calendarSystem) ?: continue
             if (jMonth.year != jalaliYear) continue
+            if (entry.category.equals("income", ignoreCase = true)) {
+                entry.amountRials?.takeIf { it > 0L }?.let { totalIncomeRials = totalIncomeRials.add(BigInteger.valueOf(it)) }
+                continue
+            }
 
             entryCount++
             val isFuel = entry.category.equals("fuel", ignoreCase = true)
@@ -481,6 +493,7 @@ internal object VehicleReportBuilder {
             monthlyTotals = monthlyTotals,
             highestSpendingMonth = highestMonth,
             lowestSpendingMonth = lowestMonth,
+            totalIncomeRials = totalIncomeRials,
         )
     }
 

@@ -138,6 +138,60 @@ data class ChartSeriesData(
     val fuelPricePoints: List<FuelPricePoint>,
 )
 
+data class IncomeSourceBreakdown(
+    val sourceKey: String,
+    val totalRials: BigInteger,
+    val entryCount: Int,
+    val sharePercent: Double,
+)
+
+data class MonthlyIncomeExpenseBar(
+    val month: JalaliMonth,
+    val monthLabel: String,
+    val incomeRials: BigInteger,
+    val expenseRials: BigInteger,
+) {
+    val netRials: BigInteger get() = incomeRials - expenseRials
+}
+
+data class IncomeStats(
+    val totalIncomeRials: BigInteger,
+    val thisMonthIncomeRials: BigInteger,
+    val previousMonthIncomeRials: BigInteger,
+    val ytdIncomeRials: BigInteger,
+    val entryCount: Int,
+    val workingDayCount: Int,
+    val totalWorkMinutes: Long,
+    val totalTrips: Long,
+    val totalCommissionRials: BigInteger,
+    val averagePerWorkingDayRials: BigInteger?,
+    val netPerHourRials: BigInteger?,
+    val netPerKmToman: Double?,
+    val averagePerTripRials: BigInteger?,
+    val sourceBreakdown: List<IncomeSourceBreakdown>,
+    val monthlyIncomeExpenseBars: List<MonthlyIncomeExpenseBar>,
+) {
+    companion object {
+        val EMPTY = IncomeStats(
+            totalIncomeRials = BigInteger.ZERO,
+            thisMonthIncomeRials = BigInteger.ZERO,
+            previousMonthIncomeRials = BigInteger.ZERO,
+            ytdIncomeRials = BigInteger.ZERO,
+            entryCount = 0,
+            workingDayCount = 0,
+            totalWorkMinutes = 0L,
+            totalTrips = 0L,
+            totalCommissionRials = BigInteger.ZERO,
+            averagePerWorkingDayRials = null,
+            netPerHourRials = null,
+            netPerKmToman = null,
+            averagePerTripRials = null,
+            sourceBreakdown = emptyList(),
+            monthlyIncomeExpenseBars = emptyList(),
+        )
+    }
+}
+
 data class VehicleStatistics(
     val homeFuelSummary: HomeFuelSummary,
     val monthlyComparison: MonthlyCostComparison,
@@ -146,6 +200,7 @@ data class VehicleStatistics(
     val distanceStats: DistanceStats,
     val unassignedEntryCount: Int,
     private val chartsByTimeframe: Map<StatisticsTimeframe, ChartSeriesData>,
+    val incomeStats: IncomeStats = IncomeStats.EMPTY,
 ) {
     fun chartData(timeframe: StatisticsTimeframe): ChartSeriesData =
         chartsByTimeframe.getValue(timeframe)
@@ -247,8 +302,18 @@ object VehicleStatisticsCalculator {
 
         // Monthly grouping & totals
         val monthAccumulators = mutableMapOf<JalaliMonth, MonthAccumulator>()
+        val monthlyIncomeByMonth = mutableMapOf<JalaliMonth, BigInteger>()
+        val incomeSourceTotals = mutableMapOf<String, Pair<BigInteger, Int>>()
+        val incomeWorkingDays = mutableSetOf<LocalDate>()
         var totalRials = BigInteger.ZERO
         var totalIncomeRials = BigInteger.ZERO
+        var thisMonthIncomeRials = BigInteger.ZERO
+        var previousMonthIncomeRials = BigInteger.ZERO
+        var ytdIncomeRials = BigInteger.ZERO
+        var incomeEntryCount = 0
+        var totalWorkMinutes = 0L
+        var totalTrips = 0L
+        var totalCommissionRials = BigInteger.ZERO
         var ytdRials = BigInteger.ZERO
         var previousYearRials = BigInteger.ZERO
         var thisMonthRials = BigInteger.ZERO
@@ -274,7 +339,22 @@ object VehicleStatisticsCalculator {
 
         for (parsed in assignedEntries) {
             if (parsed.entry.category == "income") {
-                parsed.pricedRials?.let { totalIncomeRials += BigInteger.valueOf(it) }
+                incomeEntryCount++
+                incomeWorkingDays.add(parsed.date)
+                parsed.entry.workMinutes?.takeIf { it > 0 }?.let { totalWorkMinutes += it.toLong() }
+                parsed.entry.tripCount?.takeIf { it > 0 }?.let { totalTrips += it.toLong() }
+                parsed.entry.commissionRials?.takeIf { it > 0L }?.let { totalCommissionRials += BigInteger.valueOf(it) }
+                parsed.pricedRials?.let { amount ->
+                    val bigAmount = BigInteger.valueOf(amount)
+                    totalIncomeRials += bigAmount
+                    monthlyIncomeByMonth[parsed.month] = (monthlyIncomeByMonth[parsed.month] ?: BigInteger.ZERO) + bigAmount
+                    if (currentYearRange != null && parsed.date in currentYearRange) ytdIncomeRials += bigAmount
+                    if (thisMonthRange != null && parsed.date in thisMonthRange) thisMonthIncomeRials += bigAmount
+                    if (previousMonthRange != null && parsed.date in previousMonthRange) previousMonthIncomeRials += bigAmount
+                    val sourceKey = parsed.entry.incomeSource?.takeIf { it.isNotBlank() } ?: "other_income"
+                    val prev = incomeSourceTotals[sourceKey] ?: (BigInteger.ZERO to 0)
+                    incomeSourceTotals[sourceKey] = (prev.first + bigAmount) to (prev.second + 1)
+                }
                 continue
             }
             val acc = monthAccumulators.getOrPut(parsed.month) { MonthAccumulator() }
@@ -594,6 +674,86 @@ object VehicleStatisticsCalculator {
             ),
         )
 
+        val allPnlMonths = (monthBreakdowns.keys + monthlyIncomeByMonth.keys)
+            .toSortedSet(compareBy<JalaliMonth> { it.year }.thenBy { it.month })
+        val monthlyIncomeExpenseBars = allPnlMonths.map { month ->
+            MonthlyIncomeExpenseBar(
+                month = month,
+                monthLabel = AppCalendar.formatMonth(
+                    CalendarMonth(month.year, month.month),
+                    calendarSystem,
+                    appLanguage,
+                ),
+                incomeRials = monthlyIncomeByMonth[month] ?: BigInteger.ZERO,
+                expenseRials = monthBreakdowns[month]?.totalRials ?: BigInteger.ZERO,
+            )
+        }
+        val sourceBreakdown = if (totalIncomeRials > BigInteger.ZERO) {
+            incomeSourceTotals.entries
+                .sortedByDescending { it.value.first }
+                .map { (key, pair) ->
+                    val share = BigDecimal(pair.first)
+                        .multiply(BigDecimal.valueOf(100L))
+                        .divide(BigDecimal(totalIncomeRials), 1, RoundingMode.HALF_UP)
+                        .toDouble()
+                    IncomeSourceBreakdown(
+                        sourceKey = key,
+                        totalRials = pair.first,
+                        entryCount = pair.second,
+                        sharePercent = share,
+                    )
+                }
+        } else {
+            emptyList()
+        }
+        fun roundToWholeTomanRials(value: BigDecimal): BigInteger =
+            value.divide(BigDecimal.TEN, 0, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.TEN)
+                .toBigInteger()
+
+        val workingDayCount = incomeWorkingDays.size
+        val averagePerWorkingDayRials = if (workingDayCount > 0 && totalIncomeRials > BigInteger.ZERO) {
+            roundToWholeTomanRials(
+                BigDecimal(totalIncomeRials).divide(BigDecimal.valueOf(workingDayCount.toLong()), 2, RoundingMode.HALF_EVEN),
+            )
+        } else null
+        val netPerHourRials = if (totalWorkMinutes > 0L && totalIncomeRials > BigInteger.ZERO) {
+            roundToWholeTomanRials(
+                BigDecimal(totalIncomeRials)
+                    .multiply(BigDecimal.valueOf(60L))
+                    .divide(BigDecimal.valueOf(totalWorkMinutes), 2, RoundingMode.HALF_EVEN),
+            )
+        } else null
+        val averagePerTripRials = if (totalTrips > 0L && totalIncomeRials > BigInteger.ZERO) {
+            roundToWholeTomanRials(
+                BigDecimal(totalIncomeRials).divide(BigDecimal.valueOf(totalTrips), 2, RoundingMode.HALF_EVEN),
+            )
+        } else null
+        val netTotalRials = totalIncomeRials - totalRials
+        val netPerKmToman = if (totalIncomeRials > BigInteger.ZERO && distanceStats.totalTrackedDistanceKm != null && distanceStats.totalTrackedDistanceKm > 0L) {
+            BigDecimal(netTotalRials)
+                .divide(BigDecimal.valueOf(distanceStats.totalTrackedDistanceKm * 10L), 1, RoundingMode.HALF_UP)
+                .toDouble()
+        } else null
+
+        val incomeStats = IncomeStats(
+            totalIncomeRials = totalIncomeRials,
+            thisMonthIncomeRials = thisMonthIncomeRials,
+            previousMonthIncomeRials = previousMonthIncomeRials,
+            ytdIncomeRials = ytdIncomeRials,
+            entryCount = incomeEntryCount,
+            workingDayCount = workingDayCount,
+            totalWorkMinutes = totalWorkMinutes,
+            totalTrips = totalTrips,
+            totalCommissionRials = totalCommissionRials,
+            averagePerWorkingDayRials = averagePerWorkingDayRials,
+            netPerHourRials = netPerHourRials,
+            netPerKmToman = netPerKmToman,
+            averagePerTripRials = averagePerTripRials,
+            sourceBreakdown = sourceBreakdown,
+            monthlyIncomeExpenseBars = monthlyIncomeExpenseBars,
+        )
+
         return VehicleStatistics(
             homeFuelSummary = homeFuelSummary,
             monthlyComparison = monthlyComparison,
@@ -602,6 +762,7 @@ object VehicleStatisticsCalculator {
             distanceStats = distanceStats,
             unassignedEntryCount = unassignedEntryCount,
             chartsByTimeframe = chartsByTimeframe,
+            incomeStats = incomeStats,
         )
     }
 

@@ -656,4 +656,47 @@
     <!-- Splash Screen -->
     <string name="splash_tagline">دفترچهٔ هوشمند هزینه‌ها و سرویس خودرو</string>
     <string name="splash_loading">در حال آماده‌سازی…</string>
+
+    <!-- Pro-Driver Income Details -->
+    <string name="income_source_label">منبع درآمد (اختیاری)</string>
+    <string name="income_source_snapp">اسنپ</string>
+    <string name="income_source_tapsi">تپسی</string>
+    <string name="income_source_maxim">ماکسیم</string>
+    <string name="income_source_taxi">تاکسی / خطی</string>
+    <string name="income_source_delivery">پیک / بار</string>
+    <string name="income_source_charter">دربستی / بین‌شهری</string>
+    <string name="income_source_other">سایر</string>
+    <string name="income_commission_label">کمیسیون / کسورات (اختیاری)</string>
+    <string name="income_commission_none">بدون کسر</string>
+    <string name="income_commission_pct">%1$s٪</string>
+    <string name="income_commission_custom_label">مبلغ کسورات (تومان)</string>
+    <string name="income_net_preview">خالص دریافتی: %1$s تومان</string>
+    <string name="income_work_hours_label">مدت شیفت (ساعت)</string>
+    <string name="income_work_hours_placeholder">مثلاً ۶٫۵</string>
+    <string name="income_trip_count_label">تعداد سفر</string>
+    <string name="income_trip_count_placeholder">مثلاً ۱۴</string>
+    <string name="ledger_income_hours_invalid">مدت شیفت باید بین \u2066۰٫۱\u2069 تا ۲۴ ساعت باشد.</string>
+    <string name="ledger_income_trips_invalid">تعداد سفر باید بین ۱ تا ۵۰۰ باشد.</string>
+    <string name="ledger_income_commission_invalid">مبلغ کسورات باید کمتر از کل درآمد باشد.</string>
+    <string name="history_type_all">همه</string>
+    <string name="history_type_expenses">هزینه‌ها</string>
+    <string name="history_type_income">درآمدها</string>
+    <string name="income_hours_short">%1$s ساعت</string>
+    <string name="income_trips_short">%1$s سفر</string>
+    <string name="detail_income_source_label">منبع درآمد</string>
+    <string name="detail_income_gross_label">درآمد ناخالص</string>
+    <string name="detail_income_commission_label">کمیسیون / کسورات</string>
+    <string name="detail_income_hours_label">مدت کارکرد</string>
+    <string name="detail_income_trips_label">تعداد سفر</string>
+
+    <!-- Monthly Income Goal -->
+    <string name="home_income_goal_set">تعیین هدف درآمد</string>
+    <string name="home_income_goal_label">هدف درآمد ماهانه</string>
+    <string name="home_income_goal_progress">%1$s٪ از %2$s تومان</string>
+    <string name="home_income_goal_remaining">مانده تا هدف: %1$s تومان</string>
+    <string name="home_income_goal_reached">هدف درآمد این ماه محقق شد</string>
+    <string name="home_income_goal_sheet_title">هدف درآمد ماهانه</string>
+    <string name="home_income_goal_sheet_subtitle">تعیین هدف کمک می‌کند پیشرفت درآمد ماهانهٔ خود را دنبال کنید.</string>
+    <string name="home_income_goal_amount_label">مبلغ هدف ماهانه (تومان)</string>
+    <string name="home_income_goal_clear">حذف هدف</string>
 </resources>

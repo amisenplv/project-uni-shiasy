@@ -11,7 +11,7 @@ import androidx.room.RoomDatabase
         ReminderEntity::class,
         EntryTemplateEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 abstract class VehicleDatabase : RoomDatabase() {

@@ -83,6 +83,10 @@ internal object BackupCodec {
                     it.policyDiscountPercent?.let { put("policyDiscountPercent", JsonPrimitive(it)) }
                     it.policyCoverageRials?.let { put("policyCoverageRials", JsonPrimitive(it)) }
                     it.tags?.let { put("tags", JsonPrimitive(it)) }
+                    it.incomeSource?.let { put("incomeSource", JsonPrimitive(it)) }
+                    it.workMinutes?.let { put("workMinutes", JsonPrimitive(it)) }
+                    it.tripCount?.let { put("tripCount", JsonPrimitive(it)) }
+                    it.commissionRials?.let { put("commissionRials", JsonPrimitive(it)) }
                 }
                 if (extras.isEmpty()) fields else JsonObject(fields + extras)
             }
@@ -128,13 +132,19 @@ internal object BackupCodec {
             optional = setOf(
                 "stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn",
                 "policyReminder", "policyInsurer", "policyNumber", "policyDiscountPercent", "policyCoverageRials",
-                "tags",
+                "tags", "incomeSource", "workMinutes", "tripCount", "commissionRials",
             ),
         )
         val minute = f.optionalInteger("occurredAtMinute")
         checkSnapshot(minute == null || minute in 0L..1439L, BackupError.InvalidEntry)
         val discount = f.optionalInteger("policyDiscountPercent")
         checkSnapshot(discount == null || discount in 0L..100L, BackupError.InvalidEntry)
+        val workMinutes = f.optionalInteger("workMinutes")
+        checkSnapshot(workMinutes == null || workMinutes in 1L..1440L, BackupError.InvalidEntry)
+        val tripCount = f.optionalInteger("tripCount")
+        checkSnapshot(tripCount == null || tripCount in 1L..500L, BackupError.InvalidEntry)
+        val commissionRials = f.optionalInteger("commissionRials")
+        checkSnapshot(commissionRials == null || commissionRials >= 0L, BackupError.InvalidEntry)
         return EntryEntity(
             f.text("id"), f.text("vehicleId"), f.text("category"), f.text("occurredOn"),
             f.integer("createdAtEpochMillis"), f.optionalText("notes"), f.optionalInteger("amountRials"), f.optionalInteger("fuelVolumeMl"),
@@ -147,6 +157,10 @@ internal object BackupCodec {
             f.optionalInteger("policyCoverageRials"),
             receiptPhotoUri = null,
             tags = org.unishiasy.vehiclelog.data.normalizeEntryTags(f.optionalText("tags")),
+            incomeSource = f.optionalText("incomeSource"),
+            workMinutes = workMinutes?.toInt(),
+            tripCount = tripCount?.toInt(),
+            commissionRials = commissionRials,
         )
     }
 

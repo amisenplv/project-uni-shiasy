@@ -24,7 +24,41 @@ data class EntryInput(
     val policyCoverageRials: Long? = null,
     val receiptPhotoUri: String? = null,
     val tags: String? = null,
+    val incomeSource: String? = null,
+    val workMinutes: Int? = null,
+    val tripCount: Int? = null,
+    val commissionRials: Long? = null,
 )
+
+val INCOME_SOURCE_KEYS: List<String> = listOf(
+    "snapp",
+    "tapsi",
+    "maxim",
+    "taxi",
+    "delivery",
+    "charter",
+    "other_income",
+)
+
+internal fun isValidIncomeDetails(
+    category: String,
+    incomeSource: String?,
+    workMinutes: Int?,
+    tripCount: Int?,
+    commissionRials: Long?,
+): Boolean {
+    if (category != "income") {
+        return incomeSource.isNullOrBlank() &&
+            workMinutes == null &&
+            tripCount == null &&
+            commissionRials == null
+    }
+    if (incomeSource != null && incomeSource !in INCOME_SOURCE_KEYS) return false
+    if (workMinutes != null && workMinutes !in 1..1440) return false
+    if (tripCount != null && tripCount !in 1..500) return false
+    if (commissionRials != null && commissionRials < 0L) return false
+    return true
+}
 
 private const val MAX_ENTRY_TAGS = 6
 private const val MAX_ENTRY_TAG_LENGTH = 32

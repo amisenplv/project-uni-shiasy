@@ -239,20 +239,32 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         }
         val yearText = report.vehicle.productionYear?.let { AppFormatters.formatDigits(it, language) } ?: notRecorded
 
-        val kpiLines = if (isFa) {
-            listOf(
-                "نام خودرو: ${report.vehicle.displayLabel}  |  سال ساخت: $yearText",
-                "آخرین کارکرد: $odometerText  |  مسافت پایش‌شده: $trackedDistanceText",
-                "میانگین مصرف سوخت: $consumptionText",
-                "تعداد سرویس و هزینه غیرسوخت: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)} مورد  |  جمع هزینه: $serviceSpentText",
-            )
-        } else {
-            listOf(
-                "Vehicle: ${report.vehicle.displayLabel}  |  Model year: $yearText",
-                "Latest odometer: $odometerText  |  Tracked distance: $trackedDistanceText",
-                "Average fuel economy: $consumptionText",
-                "Service & non-fuel entries: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)}  |  Total spend: $serviceSpentText",
-            )
+        val kpiLines = buildList {
+            if (isFa) {
+                add("نام خودرو: ${report.vehicle.displayLabel}  |  سال ساخت: $yearText")
+                add("آخرین کارکرد: $odometerText  |  مسافت پایش‌شده: $trackedDistanceText")
+                add("میانگین مصرف سوخت: $consumptionText")
+                add("تعداد سرویس و هزینه غیرسوخت: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)} مورد  |  جمع هزینه: $serviceSpentText")
+                if (report.totalIncomeRials > BigInteger.ZERO) {
+                    val incomeStr = "${Money.formatTomanTotal(report.totalIncomeRials, language)} تومان"
+                    val netRials = report.totalIncomeRials.subtract(report.totalServiceSpentRials)
+                    val netStr = "${Money.formatTomanTotal(netRials.abs(), language)} تومان"
+                    val netSigned = if (netRials >= BigInteger.ZERO) netStr else "− $netStr"
+                    add("جمع درآمد: $incomeStr  |  سود خالص: $netSigned")
+                }
+            } else {
+                add("Vehicle: ${report.vehicle.displayLabel}  |  Model year: $yearText")
+                add("Latest odometer: $odometerText  |  Tracked distance: $trackedDistanceText")
+                add("Average fuel economy: $consumptionText")
+                add("Service & non-fuel entries: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)}  |  Total spend: $serviceSpentText")
+                if (report.totalIncomeRials > BigInteger.ZERO) {
+                    val incomeStr = "${Money.formatTomanTotal(report.totalIncomeRials, language)} Toman"
+                    val netRials = report.totalIncomeRials.subtract(report.totalServiceSpentRials)
+                    val netStr = "${Money.formatTomanTotal(netRials.abs(), language)} Toman"
+                    val netSigned = if (netRials >= BigInteger.ZERO) netStr else "-$netStr"
+                    add("Total income: $incomeStr  |  Net profit: $netSigned")
+                }
+            }
         }
         val kpiLayouts = kpiLines.map { createLayout(it, bodyPaint, CONTENT_WIDTH - 20, language) }
         val kpiHeight = kpiLayouts.sumOf { it.height } + (kpiLayouts.size - 1) * 5f + 20f
@@ -497,6 +509,24 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
                 "Cost per km: $costPerKmText",
                 "Highest month: $highestText  |  Lowest month: $lowestText",
             )
+        }.let { baseLines ->
+            if (report.totalIncomeRials > BigInteger.ZERO) {
+                val netRials = report.totalIncomeRials.subtract(report.totalSpentRials)
+                val pnlLine = if (isFa) {
+                    val incStr = "${Money.formatTomanTotal(report.totalIncomeRials, language)} تومان"
+                    val netAbs = "${Money.formatTomanTotal(netRials.abs(), language)} تومان"
+                    val netSigned = if (netRials >= BigInteger.ZERO) netAbs else "− $netAbs"
+                    "جمع درآمد سال: $incStr  |  سود خالص سال: $netSigned"
+                } else {
+                    val incStr = "${Money.formatTomanTotal(report.totalIncomeRials, language)} Toman"
+                    val netAbs = "${Money.formatTomanTotal(netRials.abs(), language)} Toman"
+                    val netSigned = if (netRials >= BigInteger.ZERO) netAbs else "-$netAbs"
+                    "Annual income: $incStr  |  Annual net profit: $netSigned"
+                }
+                baseLines + pnlLine
+            } else {
+                baseLines
+            }
         }
         val summaryLayouts = summaryLines.map { createLayout(it, bodyPaint, CONTENT_WIDTH - 20, language) }
         val summaryHeight = summaryLayouts.sumOf { it.height } + (summaryLayouts.size - 1) * 5f + 20f

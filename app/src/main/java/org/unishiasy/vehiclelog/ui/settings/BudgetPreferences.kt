@@ -12,8 +12,11 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class BudgetPreferences(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val _budgetsByVehicle = MutableStateFlow(readAll())
+    private val _budgetsByVehicle = MutableStateFlow(readAll(KEY_PREFIX))
     val budgetsByVehicle: StateFlow<Map<String, Long>> = _budgetsByVehicle.asStateFlow()
+
+    private val _incomeGoalsByVehicle = MutableStateFlow(readAll(INCOME_GOAL_KEY_PREFIX))
+    val incomeGoalsByVehicle: StateFlow<Map<String, Long>> = _incomeGoalsByVehicle.asStateFlow()
 
     fun budgetRialsFor(vehicleId: String): Long? = _budgetsByVehicle.value[vehicleId]
 
@@ -32,11 +35,28 @@ class BudgetPreferences(context: Context) {
         setBudgetRials(vehicleId, null)
     }
 
-    private fun readAll(): Map<String, Long> {
+    fun incomeGoalRialsFor(vehicleId: String): Long? = _incomeGoalsByVehicle.value[vehicleId]
+
+    fun setIncomeGoalRials(vehicleId: String, rials: Long?) {
+        val key = incomeGoalKeyFor(vehicleId)
+        if (rials == null || rials <= 0L) {
+            prefs.edit { remove(key) }
+            _incomeGoalsByVehicle.value = _incomeGoalsByVehicle.value - vehicleId
+        } else {
+            prefs.edit { putLong(key, rials) }
+            _incomeGoalsByVehicle.value = _incomeGoalsByVehicle.value + (vehicleId to rials)
+        }
+    }
+
+    fun clearIncomeGoal(vehicleId: String) {
+        setIncomeGoalRials(vehicleId, null)
+    }
+
+    private fun readAll(prefix: String): Map<String, Long> {
         val result = mutableMapOf<String, Long>()
         for ((k, v) in prefs.all) {
-            if (k.startsWith(KEY_PREFIX) && v is Long && v > 0L) {
-                val id = k.removePrefix(KEY_PREFIX)
+            if (k.startsWith(prefix) && v is Long && v > 0L) {
+                val id = k.removePrefix(prefix)
                 if (id.isNotBlank()) result[id] = v
             }
         }
@@ -46,6 +66,8 @@ class BudgetPreferences(context: Context) {
     companion object {
         const val PREFS_NAME = "vehicle_log_budget"
         private const val KEY_PREFIX = "monthly_budget_rials:"
+        private const val INCOME_GOAL_KEY_PREFIX = "monthly_income_goal_rials:"
         private fun keyFor(vehicleId: String): String = "$KEY_PREFIX$vehicleId"
+        private fun incomeGoalKeyFor(vehicleId: String): String = "$INCOME_GOAL_KEY_PREFIX$vehicleId"
     }
 }

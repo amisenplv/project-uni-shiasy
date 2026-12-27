@@ -655,4 +655,47 @@
     <!-- Splash Screen -->
     <string name="splash_tagline">Smart vehicle expense &amp; service ledger</string>
     <string name="splash_loading">Preparing…</string>
+
+    <!-- Pro-Driver Income Details -->
+    <string name="income_source_label">Income source (optional)</string>
+    <string name="income_source_snapp">Snapp</string>
+    <string name="income_source_tapsi">Tapsi</string>
+    <string name="income_source_maxim">Maxim</string>
+    <string name="income_source_taxi">Taxi / Line</string>
+    <string name="income_source_delivery">Delivery / Cargo</string>
+    <string name="income_source_charter">Charter / Intercity</string>
+    <string name="income_source_other">Other</string>
+    <string name="income_commission_label">Commission / deductions (optional)</string>
+    <string name="income_commission_none">No deduction</string>
+    <string name="income_commission_pct">%1$s%%</string>
+    <string name="income_commission_custom_label">Deduction amount (Toman)</string>
+    <string name="income_net_preview">Net received: %1$s Toman</string>
+    <string name="income_work_hours_label">Shift duration (hours)</string>
+    <string name="income_work_hours_placeholder">e.g. 6.5</string>
+    <string name="income_trip_count_label">Trip count</string>
+    <string name="income_trip_count_placeholder">e.g. 14</string>
+    <string name="ledger_income_hours_invalid">Shift duration must be between 0.1 and 24 hours.</string>
+    <string name="ledger_income_trips_invalid">Trip count must be between 1 and 500.</string>
+    <string name="ledger_income_commission_invalid">Deduction must be less than total income.</string>
+    <string name="history_type_all">All</string>
+    <string name="history_type_expenses">Expenses</string>
+    <string name="history_type_income">Income</string>
+    <string name="income_hours_short">%1$s h</string>
+    <string name="income_trips_short">%1$s trips</string>
+    <string name="detail_income_source_label">Income source</string>
+    <string name="detail_income_gross_label">Gross income</string>
+    <string name="detail_income_commission_label">Commission / deductions</string>
+    <string name="detail_income_hours_label">Work duration</string>
+    <string name="detail_income_trips_label">Trip count</string>
+
+    <!-- Monthly Income Goal -->
+    <string name="home_income_goal_set">Set income goal</string>
+    <string name="home_income_goal_label">Monthly income goal</string>
+    <string name="home_income_goal_progress">%1$s%% of %2$s Toman</string>
+    <string name="home_income_goal_remaining">Remaining to goal: %1$s Toman</string>
+    <string name="home_income_goal_reached">Monthly income goal reached</string>
+    <string name="home_income_goal_sheet_title">Monthly income goal</string>
+    <string name="home_income_goal_sheet_subtitle">Setting a goal helps track your monthly earning pace.</string>
+    <string name="home_income_goal_amount_label">Monthly goal amount (Toman)</string>
+    <string name="home_income_goal_clear">Clear goal</string>
 </resources>

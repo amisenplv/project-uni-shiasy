@@ -40,4 +40,8 @@ data class EntryEntity(
     val policyCoverageRials: Long? = null,
     @ColumnInfo(name = "receipt_photo_uri") val receiptPhotoUri: String? = null,
     @ColumnInfo(name = "tags") val tags: String? = null,
+    @ColumnInfo(name = "income_source") val incomeSource: String? = null,
+    @ColumnInfo(name = "work_minutes") val workMinutes: Int? = null,
+    @ColumnInfo(name = "trip_count") val tripCount: Int? = null,
+    @ColumnInfo(name = "commission_rials") val commissionRials: Long? = null,
 )

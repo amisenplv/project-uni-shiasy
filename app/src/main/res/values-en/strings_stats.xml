@@ -74,4 +74,14 @@
     <string name="stats_chart_consumption_title">Fuel Consumption Trend</string>
     <string name="stats_chart_spending_title">Monthly Spending (Fuel &amp; Other)</string>
     <string name="stats_chart_price_title">Fuel Price per Liter Trend</string>
+    <string name="stats_chart_income_vs_expense_title">Monthly Income vs. Expense</string>
+
+    <!-- Pro-Driver Income Analytics -->
+    <string name="stats_income_efficiency_title">Earnings &amp; Efficiency</string>
+    <string name="stats_income_per_hour">Income per Hour</string>
+    <string name="stats_income_per_km">Net Profit per km</string>
+    <string name="stats_income_per_trip">Average per Trip</string>
+    <string name="stats_income_per_working_day">Working-Day Average</string>
+    <string name="stats_income_working_days_note">Based on %1$s logged working days</string>
+    <string name="stats_income_sources_title">Income by Source</string>
 </resources>

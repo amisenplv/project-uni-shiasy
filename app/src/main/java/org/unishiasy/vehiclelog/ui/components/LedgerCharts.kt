@@ -83,6 +83,7 @@ import org.unishiasy.vehiclelog.domain.AppFormatters
 import org.unishiasy.vehiclelog.domain.ConsumptionChartPoint
 import org.unishiasy.vehiclelog.domain.FuelPricePoint
 import org.unishiasy.vehiclelog.domain.Money
+import org.unishiasy.vehiclelog.domain.MonthlyIncomeExpenseBar
 import org.unishiasy.vehiclelog.domain.MonthlySpendingBar
 import org.unishiasy.vehiclelog.domain.toLocaleGroupedDigits
 import org.unishiasy.vehiclelog.domain.withLocaleDigits
@@ -1716,6 +1717,312 @@ private fun ChartEmptyStateCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MonthlyIncomeVsExpenseChart(
+    bars: List<MonthlyIncomeExpenseBar>,
+    modifier: Modifier = Modifier,
+) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val incomeColor = semanticColors.onSuccess
+    val expenseColor = semanticColors.chartColor("repair")
+    val gridColor = semanticColors.rule
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val textMeasurer = rememberTextMeasurer()
+    val language = LocalAppLanguage.current
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (bars.isEmpty()) {
+            ChartEmptyStateCard(
+                message = if (language == AppLanguage.PERSIAN) {
+                    "دادهٔ کافی برای نمایش نمودار درآمد در برابر هزینه وجود ندارد."
+                } else {
+                    "Not enough data to display income vs. expense chart."
+                },
+                accessibilitySummary = if (language == AppLanguage.PERSIAN) {
+                    "نمودار درآمد در برابر هزینه: دادهٔ کافی وجود ندارد."
+                } else {
+                    "Income vs. expense chart: not enough data."
+                },
+            )
+            return@Column
+        }
+
+        val maxRials = remember(bars) {
+            bars.maxOf { maxOf(it.incomeRials, it.expenseRials) }.coerceAtLeast(BigInteger.ONE)
+        }
+        val midRials = remember(maxRials) { maxRials.divide(BigInteger.valueOf(2L)) }
+        val yTopLayout = remember(maxRials, labelStyle, textMeasurer, language) {
+            textMeasurer.measure(formatCompactTomanFromRials(maxRials, language), style = labelStyle, maxLines = 1, softWrap = false)
+        }
+        val yMidLayout = remember(midRials, labelStyle, textMeasurer, language) {
+            textMeasurer.measure(formatCompactTomanFromRials(midRials, language), style = labelStyle, maxLines = 1, softWrap = false)
+        }
+        val yBotLayout = remember(labelStyle, textMeasurer, language) {
+            textMeasurer.measure(AppFormatters.formatDigits(0, language), style = labelStyle, maxLines = 1, softWrap = false)
+        }
+
+        val count = bars.size
+        val firstLabel = bars.first().monthLabel
+        val midLabel = if (count >= 3) bars[count / 2].monthLabel else null
+        val lastLabel = if (count >= 2) bars.last().monthLabel else null
+
+        val xFirstLayout = remember(firstLabel, labelStyle, textMeasurer) {
+            textMeasurer.measure(firstLabel, style = labelStyle, maxLines = 1, softWrap = false)
+        }
+        val xMidLayout = remember(midLabel, labelStyle, textMeasurer) {
+            midLabel?.let { textMeasurer.measure(it, style = labelStyle, maxLines = 1, softWrap = false) }
+        }
+        val xLastLayout = remember(lastLabel, labelStyle, textMeasurer) {
+            lastLabel?.let { textMeasurer.measure(it, style = labelStyle, maxLines = 1, softWrap = false) }
+        }
+
+        val summary = remember(bars, language) {
+            val countStr = AppFormatters.formatDigits(count, language)
+            if (language == AppLanguage.PERSIAN) {
+                "نمودار درآمد در برابر هزینه برای $countStr ماه از ${bars.first().monthLabel} تا ${bars.last().monthLabel}"
+            } else {
+                "Income vs. expense chart for $countStr months from ${bars.first().monthLabel} to ${bars.last().monthLabel}"
+            }
+        }
+
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            ChartLegendSwatch(
+                color = incomeColor,
+                label = if (language == AppLanguage.PERSIAN) "درآمد" else "Income",
+                isDashed = false,
+            )
+            ChartLegendSwatch(
+                color = expenseColor,
+                label = if (language == AppLanguage.PERSIAN) "هزینه" else "Expense",
+                isDashed = false,
+            )
+        }
+
+        val animationsEnabled = rememberAnimationsEnabled()
+        val haptics = rememberFarmoonHaptics()
+        val revealProgress = remember(bars) { Animatable(if (animationsEnabled) 0f else 1f) }
+        LaunchedEffect(bars, animationsEnabled) {
+            if (animationsEnabled) {
+                revealProgress.snapTo(0f)
+                revealProgress.animateTo(1f, tween(durationMillis = 340, easing = FarmoonEaseOut))
+            } else {
+                revealProgress.snapTo(1f)
+            }
+        }
+        var selectedIndex by remember(bars) { mutableStateOf<Int?>(null) }
+        var containerWidthPx by remember { mutableIntStateOf(0) }
+        val maxYTickWidth = maxOf(
+            yTopLayout.size.width.toFloat(),
+            yMidLayout.size.width.toFloat(),
+            yBotLayout.size.width.toFloat(),
+        )
+        val yTickGapPx = with(density) { 8.dp.toPx() }
+        val edgePadPx = with(density) { 4.dp.toPx() }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { containerWidthPx = it.width },
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(196.dp)
+                    .testTag("chartIncomeVsExpense")
+                    .pointerInput(count, isRtl, maxYTickWidth, containerWidthPx) {
+                        detectTapGestures { offset ->
+                            val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                canvasWidth = size.width.toFloat(),
+                                maxYTickWidth = maxYTickWidth,
+                                yTickGapPx = yTickGapPx,
+                                edgePadPx = edgePadPx,
+                                isRtl = isRtl,
+                            )
+                            val hit = resolveBarChartIndex(offset.x, plotLeft, plotRight, count)
+                            selectedIndex = if (selectedIndex == hit) null else hit
+                            if (selectedIndex != null) haptics.tick()
+                        }
+                    }
+                    .pointerInput(count, isRtl, maxYTickWidth, containerWidthPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                    canvasWidth = size.width.toFloat(),
+                                    maxYTickWidth = maxYTickWidth,
+                                    yTickGapPx = yTickGapPx,
+                                    edgePadPx = edgePadPx,
+                                    isRtl = isRtl,
+                                )
+                                val hit = resolveBarChartIndex(offset.x, plotLeft, plotRight, count)
+                                if (hit != null && hit != selectedIndex) {
+                                    selectedIndex = hit
+                                    haptics.tick()
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                                    canvasWidth = size.width.toFloat(),
+                                    maxYTickWidth = maxYTickWidth,
+                                    yTickGapPx = yTickGapPx,
+                                    edgePadPx = edgePadPx,
+                                    isRtl = isRtl,
+                                )
+                                val hit = resolveBarChartIndex(change.position.x, plotLeft, plotRight, count)
+                                if (hit != null && hit != selectedIndex) {
+                                    selectedIndex = hit
+                                    haptics.tick()
+                                }
+                            },
+                        )
+                    }
+                    .semantics { contentDescription = summary },
+            ) {
+                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                    canvasWidth = size.width,
+                    maxYTickWidth = maxYTickWidth,
+                    yTickGapPx = yTickGapPx,
+                    edgePadPx = edgePadPx,
+                    isRtl = isRtl,
+                )
+                val xLabelHeight = maxOf(
+                    xFirstLayout.size.height.toFloat(),
+                    xLastLayout?.size?.height?.toFloat() ?: 0f,
+                )
+                val topPad = (yTopLayout.size.height * 0.5f).coerceAtLeast(6.dp.toPx())
+                val bottomPad = xLabelHeight + 10.dp.toPx()
+
+                val plotTop = topPad
+                val plotBottom = size.height - bottomPad
+                val plotWidth = plotRight - plotLeft
+                val plotHeight = plotBottom - plotTop
+                if (plotWidth <= 4f || plotHeight <= 4f) return@Canvas
+
+                drawHorizontalGridAndYAxis(
+                    plotLeft = plotLeft,
+                    plotRight = plotRight,
+                    plotTop = plotTop,
+                    plotBottom = plotBottom,
+                    canvasWidth = size.width,
+                    isRtl = isRtl,
+                    yTickGapPx = yTickGapPx,
+                    gridColor = gridColor,
+                    labelColor = labelColor,
+                    yTopLayout = yTopLayout,
+                    yMidLayout = yMidLayout,
+                    yBotLayout = yBotLayout,
+                )
+
+                val slotWidth = plotWidth / count.toFloat()
+                val pairGap = 2.dp.toPx()
+                val singleBarWidth = ((slotWidth * 0.68f - pairGap) * 0.5f).coerceIn(2.dp.toPx(), 18.dp.toPx())
+                val radiusPx = 3.dp.toPx()
+                val progress = revealProgress.value.coerceIn(0f, 1f)
+                val maxDouble = maxRials.toDouble()
+
+                for (i in 0 until count) {
+                    val bar = bars[i]
+                    val slotCenterX = plotLeft + (i + 0.5f) * slotWidth
+                    val alphaMultiplier = if (selectedIndex != null && selectedIndex != i) 0.45f else 1f
+                    if (selectedIndex == i) {
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(slotCenterX, plotTop),
+                            end = Offset(slotCenterX, plotBottom),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                    }
+                    val incFraction = (bar.incomeRials.toDouble() / maxDouble).toFloat().coerceIn(0f, 1f)
+                    val expFraction = (bar.expenseRials.toDouble() / maxDouble).toFloat().coerceIn(0f, 1f)
+                    val incHeight = incFraction * plotHeight * progress
+                    val expHeight = expFraction * plotHeight * progress
+
+                    val leftBarX = (slotCenterX - pairGap * 0.5f - singleBarWidth).coerceAtLeast(plotLeft)
+                    val rightBarX = (slotCenterX + pairGap * 0.5f).coerceAtMost((plotRight - singleBarWidth).coerceAtLeast(plotLeft))
+
+                    if (incHeight > 0.5f) {
+                        val top = (plotBottom - incHeight).coerceIn(plotTop, plotBottom)
+                        drawRoundRect(
+                            color = incomeColor.copy(alpha = alphaMultiplier),
+                            topLeft = Offset(leftBarX, top),
+                            size = Size(singleBarWidth, plotBottom - top),
+                            cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        )
+                    }
+                    if (expHeight > 0.5f) {
+                        val top = (plotBottom - expHeight).coerceIn(plotTop, plotBottom)
+                        drawRoundRect(
+                            color = expenseColor.copy(alpha = alphaMultiplier),
+                            topLeft = Offset(rightBarX, top),
+                            size = Size(singleBarWidth, plotBottom - top),
+                            cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        )
+                    }
+                }
+
+                drawXAxisLabels(
+                    count = count,
+                    plotLeft = plotLeft,
+                    plotRight = plotRight,
+                    plotBottom = plotBottom,
+                    canvasWidth = size.width,
+                    canvasHeight = size.height,
+                    labelColor = labelColor,
+                    xFirstLayout = xFirstLayout,
+                    xMidLayout = xMidLayout,
+                    xLastLayout = xLastLayout,
+                    gapPx = 8.dp.toPx(),
+                )
+            }
+
+            selectedIndex?.takeIf { it in 0 until count }?.let { idx ->
+                val rawBar = bars[idx]
+                val (plotLeft, plotRight) = computePlotHorizontalBounds(
+                    canvasWidth = containerWidthPx.toFloat(),
+                    maxYTickWidth = maxYTickWidth,
+                    yTickGapPx = yTickGapPx,
+                    edgePadPx = edgePadPx,
+                    isRtl = isRtl,
+                )
+                val slotWidth = (plotRight - plotLeft) / count.toFloat()
+                val anchorX = plotLeft + (idx + 0.5f) * slotWidth
+                val net = rawBar.netRials
+                val detailLine = if (language == AppLanguage.PERSIAN) {
+                    val incStr = Money.formatTomanTotal(rawBar.incomeRials, language)
+                    val expStr = Money.formatTomanTotal(rawBar.expenseRials, language)
+                    val netStr = Money.formatTomanTotal(net.abs(), language)
+                    val netSigned = if (net >= BigInteger.ZERO) netStr else "− $netStr"
+                    "درآمد: $incStr تومان\nهزینه: $expStr تومان\nسود خالص: $netSigned تومان"
+                } else {
+                    val incStr = Money.formatTomanTotal(rawBar.incomeRials, language)
+                    val expStr = Money.formatTomanTotal(rawBar.expenseRials, language)
+                    val netStr = Money.formatTomanTotal(net.abs(), language)
+                    val netSigned = if (net >= BigInteger.ZERO) netStr else "-$netStr"
+                    "Income: $incStr Toman\nExpense: $expStr Toman\nNet: $netSigned Toman"
+                }
+                ChartTooltipBubble(
+                    title = rawBar.monthLabel,
+                    detail = detailLine,
+                    anchorXPx = anchorX,
+                    containerWidthPx = containerWidthPx,
+                    testTag = "chartIncomeVsExpenseTooltip",
+                    onDismiss = { selectedIndex = null },
+                    modifier = Modifier.align(BiasAbsoluteAlignment(-1f, -1f)),
+                )
+            }
         }
     }
 }

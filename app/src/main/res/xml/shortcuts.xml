@@ -22,4 +22,15 @@
             android:targetPackage="ir.farmoon.vehiclelog"
             android:targetClass="org.unishiasy.vehiclelog.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="quick_log_income"
+        android:enabled="true"
+        android:icon="@drawable/ic_income"
+        android:shortcutShortLabel="@string/shortcut_log_income_short"
+        android:shortcutLongLabel="@string/shortcut_log_income_long">
+        <intent
+            android:action="org.unishiasy.vehiclelog.action.QUICK_LOG_INCOME"
+            android:targetPackage="ir.farmoon.vehiclelog"
+            android:targetClass="org.unishiasy.vehiclelog.MainActivity" />
+    </shortcut>
 </shortcuts>
