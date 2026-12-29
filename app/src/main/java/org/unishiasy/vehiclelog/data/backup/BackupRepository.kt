@@ -163,6 +163,11 @@ internal class BackupRepository(
                 dao.deleteAllReadings()
                 dao.deleteAllReminders()
                 dao.deleteAllEntries()
+                // trips holds an FK RESTRICT to vehicles: deleting vehicles
+                // first fails whenever any trip exists. Templates have no FK
+                // but are user data, so a full wipe must clear them too.
+                dao.deleteAllTrips()
+                dao.deleteAllTemplates()
                 dao.deleteAllVehicles()
             }
             onAfterDbWipe()

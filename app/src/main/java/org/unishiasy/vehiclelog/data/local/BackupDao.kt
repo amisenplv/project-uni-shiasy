@@ -10,6 +10,8 @@ internal interface BackupDao {
            AND NOT EXISTS (SELECT 1 FROM entries)
            AND NOT EXISTS (SELECT 1 FROM odometer_readings)
            AND NOT EXISTS (SELECT 1 FROM reminders)
+           AND NOT EXISTS (SELECT 1 FROM trips)
+           AND NOT EXISTS (SELECT 1 FROM entry_templates)
     """)
     suspend fun isEmpty(): Boolean
 
@@ -48,6 +50,12 @@ internal interface BackupDao {
 
     @Query("DELETE FROM entries")
     suspend fun deleteAllEntries()
+
+    @Query("DELETE FROM trips")
+    suspend fun deleteAllTrips()
+
+    @Query("DELETE FROM entry_templates")
+    suspend fun deleteAllTemplates()
 
     @Query("DELETE FROM vehicles")
     suspend fun deleteAllVehicles()

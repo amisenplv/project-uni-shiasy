@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,8 +42,10 @@ import org.unishiasy.vehiclelog.data.backup.BackupRepository
 import org.unishiasy.vehiclelog.data.backup.BackupSnapshot
 import org.unishiasy.vehiclelog.data.export.ShareExportHelper
 import org.unishiasy.vehiclelog.data.local.EntryEntity
+import org.unishiasy.vehiclelog.data.local.EntryTemplateEntity
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
+import org.unishiasy.vehiclelog.data.local.TripEntity
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 import org.unishiasy.vehiclelog.reminders.ReminderDeliveryStore
@@ -167,6 +170,11 @@ class TrackAReleaseReadinessRobolectricTest {
         db.ledgerDao().insert(EntryEntity(UUID.randomUUID().toString(), "veh-wipe-1", "wash", "2026-03-21", 10L, null, 200_000L, null))
         db.odometerDao().insert(OdometerReadingEntity(UUID.randomUUID().toString(), "veh-wipe-1", "2026-03-21", 40_000L, null))
         db.reminderDao().insert(ReminderEntity(UUID.randomUUID().toString(), "veh-wipe-1", "بیمه", "2026-12-01", null, "active"))
+        // Regression: trips (FK RESTRICT to vehicles) used to make wipe fail
+        // outright, and entry_templates survived a "full" wipe.
+        db.tripDao().upsert(TripEntity(UUID.randomUUID().toString(), "veh-wipe-1", "2026-03-21", "اصفهان", "تهران", 450L, "work", null, null, 1_700_000_000_000L))
+        db.entryTemplateDao().insert(EntryTemplateEntity(UUID.randomUUID().toString(), "بنزین", "fuel", 500_000L, null, null, 1_700_000_000_000L))
+        assertFalse(db.backupDao().isEmpty())
 
         val deliveryDir = File(context.cacheDir, "delivery-track-a-wipe")
         val notifications = ReminderNotifications(context, activeDateReminders = { emptyList() }, deliveryDirectory = deliveryDir)
@@ -183,6 +191,8 @@ class TrackAReleaseReadinessRobolectricTest {
         )
         assertEquals(BackupOutcome.Wiped, wipeOutcome)
         assertTrue(db.backupDao().isEmpty())
+        assertTrue(db.tripDao().observeForVehicle("veh-wipe-1").first().isEmpty())
+        assertTrue(db.entryTemplateDao().observeAll().first().isEmpty())
         assertFalse(photoFile.exists())
         assertFalse(tempShare.exists())
         assertNull(selectedPrefs.getSelectedVehicleId())
