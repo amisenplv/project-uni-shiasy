@@ -33,6 +33,8 @@ internal class VehicleCatalog(entries: List<VehicleCatalogEntry>) {
 
     val isEmpty: Boolean get() = index.isEmpty()
 
+    fun byKey(key: String): VehicleCatalogEntry? = orderedEntries.firstOrNull { it.key == key }
+
     fun search(query: String, manufacturer: String? = null): List<VehicleCatalogEntry> {
         val normalized = normalizeVehicleSearch(query)
         val filtered = if (manufacturer == null) {

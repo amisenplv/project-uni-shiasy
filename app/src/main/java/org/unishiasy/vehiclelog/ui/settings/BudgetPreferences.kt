@@ -52,6 +52,12 @@ class BudgetPreferences(context: Context) {
         setIncomeGoalRials(vehicleId, null)
     }
 
+    fun clearAll() {
+        prefs.edit { clear() }
+        _budgetsByVehicle.value = emptyMap()
+        _incomeGoalsByVehicle.value = emptyMap()
+    }
+
     private fun readAll(prefix: String): Map<String, Long> {
         val result = mutableMapOf<String, Long>()
         for ((k, v) in prefs.all) {

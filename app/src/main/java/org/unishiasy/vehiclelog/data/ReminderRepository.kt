@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.first
 import org.unishiasy.vehiclelog.data.local.ActiveReminderContext
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
 import org.unishiasy.vehiclelog.data.local.VehicleDatabase
+import org.unishiasy.vehiclelog.domain.AppCalendar
 import org.unishiasy.vehiclelog.domain.JalaliDates
+import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
 
 enum class ReminderWriteResult {
     Saved,
@@ -27,6 +29,7 @@ class ReminderRepository internal constructor(
     private val onDateCreated: () -> Unit = {},
     private val finishWithCleanup: suspend (UUID, suspend () -> Int) -> Int = { _, finish -> finish() },
     private val updateWithCleanup: suspend (UUID, suspend () -> Int) -> Int = { _, update -> update() },
+    private val calendarProvider: () -> CalendarSystem = { CalendarSystem.JALALI },
 ) {
     private val dao = database.reminderDao()
 
@@ -93,7 +96,8 @@ class ReminderRepository internal constructor(
         ) {
             val today = JalaliDates.captureDefaultDate(clock)
             val nextDueOn = existing.repeatIntervalMonths?.takeIf { it > 0 }?.let { months ->
-                today.plusMonths(months.toLong()).toString()
+                AppCalendar.addMonths(today.toString(), months, calendarProvider())
+                    ?: today.plusMonths(months.toLong()).toString()
             }
             val currentMileage = if (existing.repeatIntervalKm != null) {
                 ledgerRepository.observeCurrentMileage(vehicleId).first()

@@ -290,10 +290,11 @@ internal class RemindersViewModel(
         val current = state.value
         val vehicle = current.vehicle ?: return
         val target = current.list?.rows?.firstOrNull { it.id == id.toString() }
+        val autoRepeats = target != null && (target.repeatIntervalMonths != null || target.repeatIntervalKm != null)
         write(
             success = if (complete) ReminderMessage.Completed else ReminderMessage.Canceled,
             actionId = id,
-            completedTarget = target.takeIf { complete },
+            completedTarget = target.takeIf { complete && !autoRepeats },
         ) {
             if (complete) repository.complete(vehicle.id, id) else repository.cancel(vehicle.id, id)
         }
@@ -362,6 +363,9 @@ internal class RemindersViewModel(
         handle[KEY_DRAFT_THRESHOLD] = state.draft.threshold.name
         handle[KEY_DRAFT_DATE] = state.draft.date
         handle[KEY_DRAFT_MILEAGE] = state.draft.mileage
+        handle[KEY_DRAFT_REPEAT_ENABLED] = state.draft.repeatEnabled
+        handle[KEY_DRAFT_REPEAT_MONTHS] = state.draft.repeatMonths
+        handle[KEY_DRAFT_REPEAT_KM] = state.draft.repeatKm
         handle[KEY_SHOW_VALIDATION] = state.showValidation
     }
 
@@ -379,6 +383,9 @@ internal class RemindersViewModel(
         private const val KEY_DRAFT_THRESHOLD = "reminders_vm_draft_threshold"
         private const val KEY_DRAFT_DATE = "reminders_vm_draft_date"
         private const val KEY_DRAFT_MILEAGE = "reminders_vm_draft_mileage"
+        private const val KEY_DRAFT_REPEAT_ENABLED = "reminders_vm_draft_repeat_enabled"
+        private const val KEY_DRAFT_REPEAT_MONTHS = "reminders_vm_draft_repeat_months"
+        private const val KEY_DRAFT_REPEAT_KM = "reminders_vm_draft_repeat_km"
         private const val KEY_SHOW_VALIDATION = "reminders_vm_show_validation"
 
         private fun restoreInitialState(handle: SavedStateHandle?): RemindersUiState {
@@ -411,6 +418,9 @@ internal class RemindersViewModel(
                 threshold = threshold,
                 date = handle.get<String>(KEY_DRAFT_DATE).orEmpty(),
                 mileage = handle.get<String>(KEY_DRAFT_MILEAGE).orEmpty(),
+                repeatEnabled = handle.get<Boolean>(KEY_DRAFT_REPEAT_ENABLED) == true,
+                repeatMonths = handle.get<Int>(KEY_DRAFT_REPEAT_MONTHS) ?: 6,
+                repeatKm = handle.get<Long>(KEY_DRAFT_REPEAT_KM) ?: 5_000L,
             )
             val showValidation = handle.get<Boolean>(KEY_SHOW_VALIDATION) == true
             return RemindersUiState(vehicle = vehicle, draft = draft, showValidation = showValidation)

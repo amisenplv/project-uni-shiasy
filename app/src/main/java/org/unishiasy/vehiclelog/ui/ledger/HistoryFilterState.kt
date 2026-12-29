@@ -21,8 +21,12 @@ internal data class HistoryMonthGroup(
     val monthKey: String,
     val headerLabel: String,
     val entries: List<HistoryEntry>,
-    val totalRials: BigInteger = entries.fold(BigInteger.ZERO) { sum, entry ->
-        entry.amountRials?.let { sum + BigInteger.valueOf(it) } ?: sum
+    val totalRials: BigInteger = run {
+        val hasNonIncome = entries.any { it.category != "income" }
+        entries.fold(BigInteger.ZERO) { sum, entry ->
+            if (hasNonIncome && entry.category == "income") sum
+            else entry.amountRials?.let { sum + BigInteger.valueOf(it) } ?: sum
+        }
     },
 )
 
@@ -57,6 +61,9 @@ internal fun filterAndGroupHistory(
         val notes = entry.notes.orEmpty()
         val station = entry.stationName.orEmpty()
         val tagsText = entry.tags.orEmpty()
+        val incomeSourceText = entry.incomeSource.orEmpty()
+        val fuelTypeText = entry.fuelType.orEmpty()
+        val insurerText = entry.policyInsurer.orEmpty()
         val dateLabel = AppCalendar.formatDate(entry.occurredOn, calendarSystem, appLanguage).orEmpty()
         val dateSlash = AppCalendar.formatDateInput(entry.occurredOn, calendarSystem, appLanguage).orEmpty()
         val amountText = entry.amountRials?.let { Money.formatTomanInput(it, appLanguage) }.orEmpty()
@@ -65,7 +72,9 @@ internal fun filterAndGroupHistory(
             java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString()
         }.orEmpty()
 
-        val haystack = normalizeSearchText("$label $notes $station $tagsText $dateLabel $dateSlash $amountText $kmText $litersText")
+        val haystack = normalizeSearchText(
+            "$label $notes $station $tagsText $incomeSourceText $fuelTypeText $insurerText $dateLabel $dateSlash $amountText $kmText $litersText",
+        )
         normalizedQuery in haystack
     }
 

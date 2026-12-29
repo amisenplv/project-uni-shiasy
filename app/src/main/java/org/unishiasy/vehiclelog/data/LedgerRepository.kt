@@ -208,6 +208,7 @@ class LedgerRepository internal constructor(
         input: EntryInput,
         readingEdit: LinkedReadingEdit = LinkedReadingEdit.Keep,
     ): EntrySaveResult {
+        var obsoletePhoto: String? = null
         val result = saveEntry(id, input) { notes, fuelVolumeMl ->
         val entryId = id.toString()
         val existing = dao.findById(entryId) ?: return@saveEntry EntrySaveResult.NotFound
@@ -257,7 +258,7 @@ class LedgerRepository internal constructor(
         if (updated == 0) return@saveEntry EntrySaveResult.NotFound
         val oldPhoto = existing.receiptPhotoUri
         if (oldPhoto != null && oldPhoto != sanitizedReceiptPhoto) {
-            onManagedPhotoObsolete(oldPhoto)
+            obsoletePhoto = oldPhoto
         }
         syncPolicyReminder(id, existing, input)
         when {
@@ -268,8 +269,11 @@ class LedgerRepository internal constructor(
         }
         EntrySaveResult.Saved
     }
-        if (result == EntrySaveResult.Saved && readingEdit is LinkedReadingEdit.Set) {
-            onPolicyReminderChanged()
+        if (result == EntrySaveResult.Saved) {
+            obsoletePhoto?.let(onManagedPhotoObsolete)
+            if (readingEdit is LinkedReadingEdit.Set) {
+                onPolicyReminderChanged()
+            }
         }
         return result
     }
@@ -278,15 +282,21 @@ class LedgerRepository internal constructor(
 
     suspend fun deleteEntry(vehicleId: String, id: UUID): EntrySaveResult = deleteEntryInternal(vehicleId, id)
 
-    private suspend fun deleteEntryInternal(vehicleId: String?, id: UUID): EntrySaveResult =
-        withPolicyReminder(id) {
+    private suspend fun deleteEntryInternal(vehicleId: String?, id: UUID): EntrySaveResult {
+        var obsoletePhoto: String? = null
+        val result = withPolicyReminder(id) {
             val existing = dao.findById(id.toString()) ?: return@withPolicyReminder EntrySaveResult.NotFound
             if (vehicleId != null && existing.vehicleId != vehicleId) return@withPolicyReminder EntrySaveResult.NotFound
             dao.delete(id.toString())
             if (existing.policyReminder) reminders.deletePolicyReminder(policyReminderId(id).toString(), existing.vehicleId)
-            existing.receiptPhotoUri?.let(onManagedPhotoObsolete)
+            obsoletePhoto = existing.receiptPhotoUri
             EntrySaveResult.Saved
         }
+        if (result == EntrySaveResult.Saved) {
+            obsoletePhoto?.let(onManagedPhotoObsolete)
+        }
+        return result
+    }
 
     private suspend fun syncPolicyReminder(id: UUID, old: EntryEntity?, input: EntryInput) {
         if (old?.policyReminder == true && input.policyReminder &&

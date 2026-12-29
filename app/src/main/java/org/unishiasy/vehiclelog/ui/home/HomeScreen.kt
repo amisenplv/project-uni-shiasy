@@ -1766,12 +1766,12 @@ private fun HomeTrendsSparklineCard(
 }
 
 private fun formatConsumptionL100Km(value: Double, language: AppLanguage): String {
-    if (!value.isFinite()) return AppFormatters.formatDigits(0, language)
+    if (!value.isFinite()) return "—"
     return AppFormatters.formatDecimal(value, 1, language)
 }
 
 private fun formatDeltaFromAverage(deltaL100Km: Double, language: AppLanguage): String {
-    if (!deltaL100Km.isFinite()) return AppFormatters.formatDigits(0, language)
+    if (!deltaL100Km.isFinite()) return "—"
     val minus = if (language == AppLanguage.PERSIAN) "−" else "-"
     val sign = if (deltaL100Km < 0.0) minus else "+"
     return "\u2066$sign${formatConsumptionL100Km(abs(deltaL100Km), language)}\u2069"
@@ -1804,6 +1804,9 @@ private fun formatSignedPercent(percent: Double, language: AppLanguage): String 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val language = LocalAppLanguage.current
+    val isIncome = entry.category == "income"
     val categoryLabelRes = when (entry.category) {
         "fuel" -> R.string.ledger_fuel
         "oil_change" -> R.string.ledger_oil_change
@@ -1811,6 +1814,7 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
         "insurance" -> R.string.ledger_insurance
         "wash" -> R.string.ledger_wash
         "parts" -> R.string.ledger_parts
+        "income" -> R.string.ledger_income
         else -> R.string.ledger_other
     }
     val (badgeBg, badgeTint) = categoryBadgeColors(entry.category)
@@ -1844,12 +1848,14 @@ private fun RecentEntryRow(entry: HistoryEntry, onClick: () -> Unit) {
                         modifier = Modifier.padding(end = 12.dp),
                         style = MaterialTheme.typography.titleSmall,
                     )
+                    val amountText = entry.amountRials?.let {
+                        val base = stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
+                        if (isIncome) "+$base" else base
+                    } ?: stringResource(R.string.ledger_unpriced)
                     Text(
-                        entry.amountRials?.let {
-                            stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, LocalAppLanguage.current))
-                        } ?: stringResource(R.string.ledger_unpriced),
+                        amountText,
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (isIncome) semanticColors.onSuccess else MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Text(

@@ -192,7 +192,13 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         }
 
         // Page 1 header block
-        val titleText = if (isFa) {
+        val titleText = if (report.isCustomFiltered) {
+            if (isFa) {
+                "فرمون | گزارش سفارشی هزینه‌ها و ثبت‌ها"
+            } else {
+                "Farmoon | Custom Expense & Activity Report"
+            }
+        } else if (isFa) {
             "فرمون | گزارش سوابق فنی و سرویس خودرو"
         } else {
             "Farmoon | Vehicle Service & Maintenance Report"
@@ -244,7 +250,12 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
                 add("نام خودرو: ${report.vehicle.displayLabel}  |  سال ساخت: $yearText")
                 add("آخرین کارکرد: $odometerText  |  مسافت پایش‌شده: $trackedDistanceText")
                 add("میانگین مصرف سوخت: $consumptionText")
-                add("تعداد سرویس و هزینه غیرسوخت: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)} مورد  |  جمع هزینه: $serviceSpentText")
+                val countLabelFa = if (report.isCustomFiltered) {
+                    "تعداد ثبت‌های انتخاب‌شده"
+                } else {
+                    "تعداد سرویس و هزینه غیرسوخت"
+                }
+                add("$countLabelFa: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)} مورد  |  جمع هزینه: $serviceSpentText")
                 if (report.totalIncomeRials > BigInteger.ZERO) {
                     val incomeStr = "${Money.formatTomanTotal(report.totalIncomeRials, language)} تومان"
                     val netRials = report.totalIncomeRials.subtract(report.totalServiceSpentRials)
@@ -256,7 +267,12 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
                 add("Vehicle: ${report.vehicle.displayLabel}  |  Model year: $yearText")
                 add("Latest odometer: $odometerText  |  Tracked distance: $trackedDistanceText")
                 add("Average fuel economy: $consumptionText")
-                add("Service & non-fuel entries: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)}  |  Total spend: $serviceSpentText")
+                val countLabelEn = if (report.isCustomFiltered) {
+                    "Selected entries"
+                } else {
+                    "Service & non-fuel entries"
+                }
+                add("$countLabelEn: ${report.totalServiceCount.toLong().toLocaleGroupedDigits(language)}  |  Total spend: $serviceSpentText")
                 if (report.totalIncomeRials > BigInteger.ZERO) {
                     val incomeStr = "${Money.formatTomanTotal(report.totalIncomeRials, language)} Toman"
                     val netRials = report.totalIncomeRials.subtract(report.totalServiceSpentRials)
@@ -288,7 +304,13 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
         current.cursorY += kpiHeight + 14f
 
         // Service table section title
-        val sectionTitle = if (isFa) "فهرست زمانی سرویس‌ها و تعمیرات" else "Chronological Service & Repair Log"
+        val sectionTitle = if (report.isCustomFiltered) {
+            if (isFa) "فهرست زمانی ثبت‌های انتخاب‌شده" else "Chronological Selected Entries"
+        } else if (isFa) {
+            "فهرست زمانی سرویس‌ها و تعمیرات"
+        } else {
+            "Chronological Service & Repair Log"
+        }
         val sectionLayout = createLayout(sectionTitle, sectionPaint, CONTENT_WIDTH, language)
         current.addText(sectionLayout, MARGIN_HORIZONTAL, current.cursorY, sectionTitle)
         current.cursorY += sectionLayout.height + 8f
@@ -352,6 +374,18 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
                 val detailParts = listOfNotNull(item.policySummary, item.notes)
                 val detailLine = detailParts.joinToString(" | ")
 
+                val contTitle = if (report.isCustomFiltered) {
+                    if (isFa) {
+                        "ادامه گزارش سفارشی: ${report.vehicle.displayLabel}"
+                    } else {
+                        "Custom report continued: ${report.vehicle.displayLabel}"
+                    }
+                } else if (isFa) {
+                    "ادامه سوابق سرویس خودرو: ${report.vehicle.displayLabel}"
+                } else {
+                    "Service log continued: ${report.vehicle.displayLabel}"
+                }
+
                 val line1Layout = createLayout(line1, bodyBoldPaint, CONTENT_WIDTH - 12, language)
                 val detailLayout = if (detailLine.isNotEmpty()) {
                     createLayout(detailLine, captionPaint, CONTENT_WIDTH - 16, language)
@@ -359,43 +393,109 @@ internal class VehiclePdfReportRenderer(private val context: Context) {
                     null
                 }
                 val rowHeight = line1Layout.height + (detailLayout?.let { it.height + 3f } ?: 0f) + 12f
+                val maxSinglePageHeight = CONTENT_BOTTOM_LIMIT - (MARGIN_TOP + 48f)
 
-                if (current.cursorY + rowHeight > CONTENT_BOTTOM_LIMIT) {
-                    val contTitle = if (isFa) {
-                        "ادامه سوابق سرویس خودرو: ${report.vehicle.displayLabel}"
-                    } else {
-                        "Service log continued: ${report.vehicle.displayLabel}"
+                if (detailLayout != null && rowHeight > maxSinglePageHeight) {
+                    // Paginate extra-long detail rows line-by-line so nothing clips past the footer.
+                    val headerOnlyHeight = line1Layout.height + 10f
+                    if (current.cursorY + headerOnlyHeight > CONTENT_BOTTOM_LIMIT) {
+                        startNewPage(contTitle)
+                        drawServiceTableHeader()
                     }
-                    startNewPage(contTitle)
-                    drawServiceTableHeader()
-                }
+                    if (index % 2 == 1) {
+                        current.addCommand(
+                            PdfDrawCommand.Rect(
+                                left = MARGIN_HORIZONTAL,
+                                top = current.cursorY,
+                                right = PAGE_WIDTH - MARGIN_HORIZONTAL,
+                                bottom = current.cursorY + headerOnlyHeight,
+                                fillColor = COLOR_ROW_ALT,
+                            ),
+                        )
+                    }
+                    current.addText(line1Layout, MARGIN_HORIZONTAL + 6f, current.cursorY + 5f, line1)
+                    current.cursorY += headerOnlyHeight
 
-                if (index % 2 == 1) {
+                    var startLine = 0
+                    val totalLines = detailLayout.lineCount
+                    while (startLine < totalLines) {
+                        val available = CONTENT_BOTTOM_LIMIT - current.cursorY - 8f
+                        val firstLineHeight = (detailLayout.getLineBottom(startLine) - detailLayout.getLineTop(startLine)).toFloat()
+                        if (available < firstLineHeight) {
+                            startNewPage(contTitle)
+                            drawServiceTableHeader()
+                        }
+                        val pageAvailable = (CONTENT_BOTTOM_LIMIT - current.cursorY - 8f).coerceAtLeast(firstLineHeight)
+                        var endLine = startLine
+                        val topOfChunk = detailLayout.getLineTop(startLine)
+                        while (endLine < totalLines) {
+                            val chunkH = (detailLayout.getLineBottom(endLine) - topOfChunk).toFloat()
+                            if (chunkH > pageAvailable && endLine > startLine) break
+                            endLine++
+                        }
+                        val charStart = detailLayout.getLineStart(startLine)
+                        val charEnd = detailLayout.getLineEnd(endLine - 1)
+                        val chunkText = detailLine.substring(charStart, charEnd).trimEnd('\n')
+                        val chunkLayout = createLayout(chunkText, captionPaint, CONTENT_WIDTH - 16, language)
+                        val chunkBoxH = chunkLayout.height + 6f
+                        if (index % 2 == 1) {
+                            current.addCommand(
+                                PdfDrawCommand.Rect(
+                                    left = MARGIN_HORIZONTAL,
+                                    top = current.cursorY,
+                                    right = PAGE_WIDTH - MARGIN_HORIZONTAL,
+                                    bottom = current.cursorY + chunkBoxH,
+                                    fillColor = COLOR_ROW_ALT,
+                                ),
+                            )
+                        }
+                        current.addText(chunkLayout, MARGIN_HORIZONTAL + 8f, current.cursorY + 2f, chunkText)
+                        current.cursorY += chunkBoxH
+                        startLine = endLine
+                    }
                     current.addCommand(
-                        PdfDrawCommand.Rect(
-                            left = MARGIN_HORIZONTAL,
-                            top = current.cursorY,
-                            right = PAGE_WIDTH - MARGIN_HORIZONTAL,
-                            bottom = current.cursorY + rowHeight,
-                            fillColor = COLOR_ROW_ALT,
+                        PdfDrawCommand.Line(
+                            MARGIN_HORIZONTAL,
+                            current.cursorY,
+                            PAGE_WIDTH - MARGIN_HORIZONTAL,
+                            current.cursorY,
+                            COLOR_BORDER,
+                            0.5f,
                         ),
                     )
+                } else {
+                    if (current.cursorY + rowHeight > CONTENT_BOTTOM_LIMIT) {
+                        startNewPage(contTitle)
+                        drawServiceTableHeader()
+                    }
+
+                    if (index % 2 == 1) {
+                        current.addCommand(
+                            PdfDrawCommand.Rect(
+                                left = MARGIN_HORIZONTAL,
+                                top = current.cursorY,
+                                right = PAGE_WIDTH - MARGIN_HORIZONTAL,
+                                bottom = current.cursorY + rowHeight,
+                                fillColor = COLOR_ROW_ALT,
+                            ),
+                        )
+                    }
+                    current.addText(line1Layout, MARGIN_HORIZONTAL + 6f, current.cursorY + 5f, line1)
+                    if (detailLayout != null) {
+                        current.addText(detailLayout, MARGIN_HORIZONTAL + 8f, current.cursorY + 5f + line1Layout.height + 3f, detailLine)
+                    }
+                    current.addCommand(
+                        PdfDrawCommand.Line(
+                            MARGIN_HORIZONTAL,
+                            current.cursorY + rowHeight,
+                            PAGE_WIDTH - MARGIN_HORIZONTAL,
+                            current.cursorY + rowHeight,
+                            COLOR_BORDER,
+                            0.5f,
+                        ),
+                    )
+                    current.cursorY += rowHeight
                 }
-                current.addText(line1Layout, MARGIN_HORIZONTAL + 6f, current.cursorY + 5f, line1)
-                if (detailLayout != null) {
-                    current.addText(detailLayout, MARGIN_HORIZONTAL + 8f, current.cursorY + 5f + line1Layout.height + 3f, detailLine)
-                }
-                current.addCommand(
-                    PdfDrawCommand.Line(
-                        MARGIN_HORIZONTAL,
-                        current.cursorY + rowHeight,
-                        PAGE_WIDTH - MARGIN_HORIZONTAL,
-                        current.cursorY + rowHeight,
-                        COLOR_BORDER,
-                        0.5f,
-                    ),
-                )
-                current.cursorY += rowHeight
             }
         }
 

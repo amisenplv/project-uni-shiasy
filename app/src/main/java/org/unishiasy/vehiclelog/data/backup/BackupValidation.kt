@@ -2,6 +2,7 @@ package org.unishiasy.vehiclelog.data.backup
 
 import org.unishiasy.vehiclelog.data.ReminderInput
 import org.unishiasy.vehiclelog.data.ReminderState
+import org.unishiasy.vehiclelog.data.TRIP_PURPOSE_KEYS
 import org.unishiasy.vehiclelog.data.allowsUnpricedEntry
 import org.unishiasy.vehiclelog.data.isKnownEntryCategory
 import org.unishiasy.vehiclelog.data.isValidIncomeDetails
@@ -24,6 +25,8 @@ internal fun validateSnapshot(
     maxEntries = BackupCodec.MAX_ENTRIES,
     maxReadings = BackupCodec.MAX_READINGS,
     maxReminders = BackupCodec.MAX_REMINDERS,
+    maxTrips = BackupCodec.MAX_TRIPS,
+    maxTemplates = BackupCodec.MAX_TEMPLATES,
     maxTextBytes = BackupCodec.MAX_BYTES,
 )
 
@@ -34,17 +37,22 @@ internal fun validateSnapshotWithLimits(
     maxEntries: Int,
     maxReadings: Int,
     maxReminders: Int,
+    maxTrips: Int = BackupCodec.MAX_TRIPS,
+    maxTemplates: Int = BackupCodec.MAX_TEMPLATES,
     maxTextBytes: Int,
 ) {
     checkSnapshot(
         snapshot.vehicles.size <= maxVehicles && snapshot.entries.size <= maxEntries &&
-            snapshot.readings.size <= maxReadings && snapshot.reminders.size <= maxReminders,
+            snapshot.readings.size <= maxReadings && snapshot.reminders.size <= maxReminders &&
+            snapshot.trips.size <= maxTrips && snapshot.templates.size <= maxTemplates,
         BackupError.CollectionLimit,
     )
     val vehicles = rowIds(snapshot.vehicles) { it.id }
     rowIds(snapshot.entries) { it.id }
     rowIds(snapshot.readings) { it.id }
     rowIds(snapshot.reminders) { it.id }
+    rowIds(snapshot.trips) { it.id }
+    rowIds(snapshot.templates) { it.id }
 
     for (vehicle in snapshot.vehicles) {
         val year = vehicle.productionYear
@@ -123,10 +131,40 @@ internal fun validateSnapshotWithLimits(
         checkReference(reminder.vehicleId, vehicles)
         checkSnapshot(
             ReminderState.entries.any { it.key == reminder.state } &&
-                ReminderInput(reminder.title, reminder.dueOn, reminder.dueKilometers).isValid(),
+                ReminderInput(
+                    title = reminder.title,
+                    dueOn = reminder.dueOn,
+                    dueKilometers = reminder.dueKilometers,
+                    repeatIntervalMonths = reminder.repeatIntervalMonths,
+                    repeatIntervalKm = reminder.repeatIntervalKm,
+                ).isValid() &&
+                (reminder.repeatIntervalMonths == null || reminder.repeatIntervalMonths in 1..120) &&
+                (reminder.repeatIntervalKm == null || reminder.repeatIntervalKm > 0L),
             BackupError.InvalidReminder,
         )
         validateText(maxTextBytes, reminder.title)
+    }
+    for (trip in snapshot.trips) {
+        checkReference(trip.vehicleId, vehicles)
+        checkSnapshot(
+            isValidOccurrenceDate(trip.occurredOn) &&
+                trip.origin.isNotBlank() &&
+                trip.destination.isNotBlank() &&
+                trip.distanceKm > 0L &&
+                trip.purpose in TRIP_PURPOSE_KEYS &&
+                (trip.estimatedFuelCostRials == null || trip.estimatedFuelCostRials >= 0L),
+            BackupError.InvalidTrip,
+        )
+        validateText(maxTextBytes, trip.origin, trip.destination, trip.notes)
+    }
+    for (template in snapshot.templates) {
+        checkSnapshot(
+            template.title.isNotBlank() &&
+                isKnownEntryCategory(template.category) &&
+                (template.amountRials == null || template.amountRials > 0L),
+            BackupError.InvalidTemplate,
+        )
+        validateText(maxTextBytes, template.title, template.notes, template.tags)
     }
     val reminders = snapshot.reminders.associateBy { it.id }
     for (entry in snapshot.entries) {

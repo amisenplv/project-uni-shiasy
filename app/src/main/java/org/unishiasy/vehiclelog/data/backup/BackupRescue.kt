@@ -19,8 +19,10 @@ import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipException
 import kotlinx.serialization.json.JsonPrimitive
 import org.unishiasy.vehiclelog.data.local.EntryEntity
+import org.unishiasy.vehiclelog.data.local.EntryTemplateEntity
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
+import org.unishiasy.vehiclelog.data.local.TripEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 
 internal object BackupRescue {
@@ -30,7 +32,9 @@ internal object BackupRescue {
     const val MAX_ENTRIES = 250_000
     const val MAX_READINGS = 250_000
     const val MAX_REMINDERS = 50_000
-    private const val MAX_OBJECT_FIELDS = 24
+    const val MAX_TRIPS = 250_000
+    const val MAX_TEMPLATES = 2_000
+    private const val MAX_OBJECT_FIELDS = 32
     private const val CURRENCY = "legacy_irr"
 
     fun validate(snapshot: BackupSnapshot): BackupResult<Unit> = try {
@@ -41,6 +45,8 @@ internal object BackupRescue {
             maxEntries = MAX_ENTRIES,
             maxReadings = MAX_READINGS,
             maxReminders = MAX_REMINDERS,
+            maxTrips = MAX_TRIPS,
+            maxTemplates = MAX_TEMPLATES,
             maxTextBytes = MAX_DECOMPRESSED_BYTES.toInt(),
         )
         BackupResult.Success(Unit)
@@ -56,6 +62,8 @@ internal object BackupRescue {
             maxEntries = MAX_ENTRIES,
             maxReadings = MAX_READINGS,
             maxReminders = MAX_REMINDERS,
+            maxTrips = MAX_TRIPS,
+            maxTemplates = MAX_TEMPLATES,
             maxTextBytes = MAX_DECOMPRESSED_BYTES.toInt(),
         )
         GZIPOutputStream(output).use { gzip ->
@@ -73,6 +81,9 @@ internal object BackupRescue {
                     writer.write(",\"productionYear\":"); writer.write(JsonPrimitive(v.productionYear).toString())
                     writer.write(",\"productionYearCalendar\":"); writer.write(JsonPrimitive(v.productionYearCalendar).toString())
                     writer.write(",\"tankCapacityMl\":"); writer.write(JsonPrimitive(v.tankCapacityMl).toString())
+                    if (v.isBiFuel) {
+                        writer.write(",\"isBiFuel\":true")
+                    }
                     writer.write("}")
                 }
 
@@ -104,6 +115,27 @@ internal object BackupRescue {
                     e.policyCoverageRials?.let { coverage ->
                         writer.write(",\"policyCoverageRials\":"); writer.write(JsonPrimitive(coverage).toString())
                     }
+                    e.tags?.let { tags ->
+                        writer.write(",\"tags\":"); writer.write(JsonPrimitive(tags).toString())
+                    }
+                    e.incomeSource?.let { source ->
+                        writer.write(",\"incomeSource\":"); writer.write(JsonPrimitive(source).toString())
+                    }
+                    e.workMinutes?.let { minutes ->
+                        writer.write(",\"workMinutes\":"); writer.write(JsonPrimitive(minutes).toString())
+                    }
+                    e.tripCount?.let { count ->
+                        writer.write(",\"tripCount\":"); writer.write(JsonPrimitive(count).toString())
+                    }
+                    e.commissionRials?.let { commission ->
+                        writer.write(",\"commissionRials\":"); writer.write(JsonPrimitive(commission).toString())
+                    }
+                    e.fuelType?.let { fuelType ->
+                        writer.write(",\"fuelType\":"); writer.write(JsonPrimitive(fuelType).toString())
+                    }
+                    if (e.missedPreviousFillUp) {
+                        writer.write(",\"missedPreviousFillUp\":true")
+                    }
                     writer.write("}")
                 }
 
@@ -123,7 +155,52 @@ internal object BackupRescue {
                     writer.write(",\"dueOn\":"); writer.write(JsonPrimitive(rem.dueOn).toString())
                     writer.write(",\"dueKilometers\":"); writer.write(JsonPrimitive(rem.dueKilometers).toString())
                     writer.write(",\"state\":"); writer.write(JsonPrimitive(rem.state).toString())
+                    rem.repeatIntervalMonths?.let { months ->
+                        writer.write(",\"repeatIntervalMonths\":"); writer.write(JsonPrimitive(months).toString())
+                    }
+                    rem.repeatIntervalKm?.let { km ->
+                        writer.write(",\"repeatIntervalKm\":"); writer.write(JsonPrimitive(km).toString())
+                    }
                     writer.write("}")
+                }
+
+                if (snapshot.trips.isNotEmpty()) {
+                    writeRows(writer, "trips", snapshot.trips.sortedBy { it.id }) { trip ->
+                        writer.write("{\"id\":"); writer.write(JsonPrimitive(trip.id).toString())
+                        writer.write(",\"vehicleId\":"); writer.write(JsonPrimitive(trip.vehicleId).toString())
+                        writer.write(",\"occurredOn\":"); writer.write(JsonPrimitive(trip.occurredOn).toString())
+                        writer.write(",\"origin\":"); writer.write(JsonPrimitive(trip.origin).toString())
+                        writer.write(",\"destination\":"); writer.write(JsonPrimitive(trip.destination).toString())
+                        writer.write(",\"distanceKm\":"); writer.write(JsonPrimitive(trip.distanceKm).toString())
+                        writer.write(",\"purpose\":"); writer.write(JsonPrimitive(trip.purpose).toString())
+                        writer.write(",\"createdAtEpochMillis\":"); writer.write(JsonPrimitive(trip.createdAtEpochMillis).toString())
+                        trip.estimatedFuelCostRials?.let { cost ->
+                            writer.write(",\"estimatedFuelCostRials\":"); writer.write(JsonPrimitive(cost).toString())
+                        }
+                        trip.notes?.let { notes ->
+                            writer.write(",\"notes\":"); writer.write(JsonPrimitive(notes).toString())
+                        }
+                        writer.write("}")
+                    }
+                }
+
+                if (snapshot.templates.isNotEmpty()) {
+                    writeRows(writer, "templates", snapshot.templates.sortedBy { it.id }) { tmpl ->
+                        writer.write("{\"id\":"); writer.write(JsonPrimitive(tmpl.id).toString())
+                        writer.write(",\"title\":"); writer.write(JsonPrimitive(tmpl.title).toString())
+                        writer.write(",\"category\":"); writer.write(JsonPrimitive(tmpl.category).toString())
+                        writer.write(",\"createdAtEpochMillis\":"); writer.write(JsonPrimitive(tmpl.createdAtEpochMillis).toString())
+                        tmpl.amountRials?.let { amount ->
+                            writer.write(",\"amountRials\":"); writer.write(JsonPrimitive(amount).toString())
+                        }
+                        tmpl.notes?.let { notes ->
+                            writer.write(",\"notes\":"); writer.write(JsonPrimitive(notes).toString())
+                        }
+                        tmpl.tags?.let { tags ->
+                            writer.write(",\"tags\":"); writer.write(JsonPrimitive(tags).toString())
+                        }
+                        writer.write("}")
+                    }
                 }
 
                 writer.write("}")
@@ -152,6 +229,8 @@ internal object BackupRescue {
         var entriesMapList: List<Map<String, Any?>>? = null
         var readings: List<OdometerReadingEntity>? = null
         var reminders: List<ReminderEntity>? = null
+        var trips: List<TripEntity>? = null
+        var templates: List<EntryTemplateEntity>? = null
 
         val topKeys = HashSet<String>()
         reader.beginObject()
@@ -167,6 +246,8 @@ internal object BackupRescue {
                 "entries" -> entriesMapList = readArray(reader, MAX_ENTRIES) { readObjectMap(it) }
                 "readings" -> readings = readArray(reader, MAX_READINGS) { readReading(it) }
                 "reminders" -> reminders = readArray(reader, MAX_REMINDERS) { readReminder(it) }
+                "trips" -> trips = readArray(reader, MAX_TRIPS) { readTrip(it) }
+                "templates" -> templates = readArray(reader, MAX_TEMPLATES) { readTemplate(it) }
                 else -> throw InvalidSnapshot(BackupError.UnknownField)
             }
         }
@@ -185,11 +266,13 @@ internal object BackupRescue {
             .sortedBy { it.id }
 
         val snapshot = BackupSnapshot(
-            exportedAt,
-            (vehicles ?: throw InvalidSnapshot(BackupError.MissingField)).sortedBy { it.id },
-            entries,
-            (readings ?: throw InvalidSnapshot(BackupError.MissingField)).sortedBy { it.id },
-            (reminders ?: throw InvalidSnapshot(BackupError.MissingField)).sortedBy { it.id },
+            exportedAt = exportedAt,
+            vehicles = (vehicles ?: throw InvalidSnapshot(BackupError.MissingField)).sortedBy { it.id },
+            entries = entries,
+            readings = (readings ?: throw InvalidSnapshot(BackupError.MissingField)).sortedBy { it.id },
+            reminders = (reminders ?: throw InvalidSnapshot(BackupError.MissingField)).sortedBy { it.id },
+            trips = trips?.sortedBy { it.id }.orEmpty(),
+            templates = templates?.sortedBy { it.id }.orEmpty(),
         )
         validateSnapshotWithLimits(
             snapshot,
@@ -198,6 +281,8 @@ internal object BackupRescue {
             maxEntries = MAX_ENTRIES,
             maxReadings = MAX_READINGS,
             maxReminders = MAX_REMINDERS,
+            maxTrips = MAX_TRIPS,
+            maxTemplates = MAX_TEMPLATES,
             maxTextBytes = MAX_DECOMPRESSED_BYTES.toInt(),
         )
         BackupResult.Success(snapshot)
@@ -263,13 +348,14 @@ internal object BackupRescue {
     private fun readVehicle(reader: JsonReader): VehicleEntity {
         val map = readObjectMap(reader)
         val required = setOf("id", "kind", "displayLabel", "catalogKey", "productionYear", "productionYearCalendar")
-        val allowed = required + setOf("tankCapacityMl")
+        val allowed = required + setOf("tankCapacityMl", "isBiFuel")
         checkKeys(map, required, allowed)
         val year = map.optLong("productionYear")
         checkSnapshot(year == null || year in 1..9999, BackupError.InvalidVehicle)
         return VehicleEntity(
             map.reqText("id"), map.reqText("kind"), map.reqText("displayLabel"), map.optText("catalogKey"),
             year?.toInt(), map.optText("productionYearCalendar"), map.optLong("tankCapacityMl"),
+            isBiFuel = map.optBool("isBiFuel", false),
         )
     }
 
@@ -282,12 +368,20 @@ internal object BackupRescue {
         val allowed = required + setOf(
             "stationName", "isFullTank", "occurredAtMinute", "policyType", "policyExpiresOn",
             "policyReminder", "policyInsurer", "policyNumber", "policyDiscountPercent", "policyCoverageRials",
+            "tags", "incomeSource", "workMinutes", "tripCount", "commissionRials",
+            "fuelType", "missedPreviousFillUp",
         )
         checkKeys(map, required, allowed)
         val minute = map.optLong("occurredAtMinute")
         checkSnapshot(minute == null || minute in 0L..1439L, BackupError.InvalidEntry)
         val discount = map.optLong("policyDiscountPercent")
         checkSnapshot(discount == null || discount in 0L..100L, BackupError.InvalidEntry)
+        val workMinutes = map.optLong("workMinutes")
+        checkSnapshot(workMinutes == null || workMinutes in 1L..1440L, BackupError.InvalidEntry)
+        val tripCount = map.optLong("tripCount")
+        checkSnapshot(tripCount == null || tripCount in 1L..500L, BackupError.InvalidEntry)
+        val commissionRials = map.optLong("commissionRials")
+        checkSnapshot(commissionRials == null || commissionRials >= 0L, BackupError.InvalidEntry)
         return EntryEntity(
             map.reqText("id"), map.reqText("vehicleId"), map.reqText("category"), map.reqText("occurredOn"),
             map.reqLong("createdAtEpochMillis"), map.optText("notes"), map.optLong("amountRials"), map.optLong("fuelVolumeMl"),
@@ -298,6 +392,14 @@ internal object BackupRescue {
             map.optText("policyNumber"),
             discount?.toInt(),
             map.optLong("policyCoverageRials"),
+            receiptPhotoUri = null,
+            tags = org.unishiasy.vehiclelog.data.normalizeEntryTags(map.optText("tags")),
+            incomeSource = map.optText("incomeSource"),
+            workMinutes = workMinutes?.toInt(),
+            tripCount = tripCount?.toInt(),
+            commissionRials = commissionRials,
+            fuelType = map.optText("fuelType"),
+            missedPreviousFillUp = map.optBool("missedPreviousFillUp", false),
         )
     }
 
@@ -311,8 +413,57 @@ internal object BackupRescue {
     private fun readReminder(reader: JsonReader): ReminderEntity {
         val map = readObjectMap(reader)
         val required = setOf("id", "vehicleId", "title", "dueOn", "dueKilometers", "state")
-        checkKeys(map, required, required)
-        return ReminderEntity(map.reqText("id"), map.reqText("vehicleId"), map.reqText("title"), map.optText("dueOn"), map.optLong("dueKilometers"), map.reqText("state"))
+        val allowed = required + setOf("repeatIntervalMonths", "repeatIntervalKm")
+        checkKeys(map, required, allowed)
+        val repeatMonths = map.optLong("repeatIntervalMonths")
+        checkSnapshot(repeatMonths == null || repeatMonths in 1L..120L, BackupError.InvalidReminder)
+        val repeatKm = map.optLong("repeatIntervalKm")
+        checkSnapshot(repeatKm == null || repeatKm > 0L, BackupError.InvalidReminder)
+        return ReminderEntity(
+            id = map.reqText("id"),
+            vehicleId = map.reqText("vehicleId"),
+            title = map.reqText("title"),
+            dueOn = map.optText("dueOn"),
+            dueKilometers = map.optLong("dueKilometers"),
+            state = map.reqText("state"),
+            repeatIntervalMonths = repeatMonths?.toInt(),
+            repeatIntervalKm = repeatKm,
+        )
+    }
+
+    private fun readTrip(reader: JsonReader): TripEntity {
+        val map = readObjectMap(reader)
+        val required = setOf("id", "vehicleId", "occurredOn", "origin", "destination", "distanceKm", "purpose", "createdAtEpochMillis")
+        val allowed = required + setOf("estimatedFuelCostRials", "notes")
+        checkKeys(map, required, allowed)
+        return TripEntity(
+            id = map.reqText("id"),
+            vehicleId = map.reqText("vehicleId"),
+            occurredOn = map.reqText("occurredOn"),
+            origin = map.reqText("origin"),
+            destination = map.reqText("destination"),
+            distanceKm = map.reqLong("distanceKm"),
+            purpose = map.reqText("purpose"),
+            estimatedFuelCostRials = map.optLong("estimatedFuelCostRials"),
+            notes = map.optText("notes"),
+            createdAtEpochMillis = map.reqLong("createdAtEpochMillis"),
+        )
+    }
+
+    private fun readTemplate(reader: JsonReader): EntryTemplateEntity {
+        val map = readObjectMap(reader)
+        val required = setOf("id", "title", "category", "createdAtEpochMillis")
+        val allowed = required + setOf("amountRials", "notes", "tags")
+        checkKeys(map, required, allowed)
+        return EntryTemplateEntity(
+            id = map.reqText("id"),
+            title = map.reqText("title"),
+            category = map.reqText("category"),
+            amountRials = map.optLong("amountRials"),
+            notes = map.optText("notes"),
+            tags = org.unishiasy.vehiclelog.data.normalizeEntryTags(map.optText("tags")),
+            createdAtEpochMillis = map.reqLong("createdAtEpochMillis"),
+        )
     }
 
     private fun checkKeys(map: Map<String, Any?>, required: Set<String>, allowed: Set<String>) {

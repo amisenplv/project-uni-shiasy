@@ -110,16 +110,34 @@ internal class VehicleViewModel(
         val current = mutableState.value
         if (current.saving || current.importingPhoto) return
         cleanupPendingDraftPhotos()
+        val tankText = vehicle.tankCapacityMl?.let {
+            java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString()
+        }.orEmpty()
+        val catalogTankText = vehicle.catalogKey?.let { key ->
+            current.catalog?.byKey(key)?.tankCapacityLiters?.let {
+                java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()
+            }
+        }
         val input = VehicleInput(
             displayLabel = vehicle.displayLabel,
             catalogKey = vehicle.catalogKey,
             productionYear = vehicle.productionYear?.toLocaleYear(appLanguage.value),
             productionYearCalendar = vehicle.productionYearCalendar,
             photoUri = vehicle.photoUri,
-            tankCapacityLiters = vehicle.tankCapacityMl?.let { java.math.BigDecimal.valueOf(it, 3).stripTrailingZeros().toPlainString() }.orEmpty(),
+            tankCapacityLiters = tankText,
             isBiFuel = vehicle.isBiFuel,
         )
-        updateState { it.copy(draft = VehicleDraft(vehicle.id, input), photoError = false, saveResult = null) }
+        updateState {
+            it.copy(
+                draft = VehicleDraft(
+                    id = vehicle.id,
+                    input = input,
+                    autoFilledTankCapacity = tankText.takeIf { it.isNotBlank() && (catalogTankText == null || it == catalogTankText) },
+                ),
+                photoError = false,
+                saveResult = null,
+            )
+        }
     }
 
     fun changeInput(change: (VehicleInput) -> VehicleInput) {
@@ -292,13 +310,17 @@ internal class VehicleViewModel(
             if (saved) {
                 cleanupPendingDraftPhotos(keepUri = draft.input.photoUri)
                 if (result is VehicleSaveResult.Created && onVehicleCreatedWithOdometer != null) {
-                    val digits = draft.input.initialOdometerKm.trim().map { ch ->
-                        when (ch) {
-                            in '۰'..'۹' -> '0' + (ch - '۰')
-                            in '٠'..'٩' -> '0' + (ch - '٠')
-                            else -> ch
-                        }
-                    }.joinToString("")
+                    val digits = draft.input.initialOdometerKm.trim()
+                        .replace(",", "")
+                        .replace("٬", "")
+                        .replace(" ", "")
+                        .map { ch ->
+                            when (ch) {
+                                in '۰'..'۹' -> '0' + (ch - '۰')
+                                in '٠'..'٩' -> '0' + (ch - '٠')
+                                else -> ch
+                            }
+                        }.joinToString("")
                     val km = digits.takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toLongOrNull()
                     if (km != null && km >= 0L) {
                         runCatching { onVehicleCreatedWithOdometer(result.id, km) }
@@ -337,6 +359,8 @@ internal class VehicleViewModel(
         handle[KEY_DRAFT_PHOTO] = draft?.input?.photoUri
         handle[KEY_DRAFT_CAPACITY] = draft?.input?.tankCapacityLiters
         handle[KEY_DRAFT_AUTO_FILLED_CAPACITY] = draft?.autoFilledTankCapacity
+        handle[KEY_DRAFT_IS_BI_FUEL] = draft?.input?.isBiFuel
+        handle[KEY_DRAFT_INITIAL_ODOMETER] = draft?.input?.initialOdometerKm
     }
 
     companion object {
@@ -349,6 +373,8 @@ internal class VehicleViewModel(
         private const val KEY_DRAFT_PHOTO = "vehicle_vm_draft_photo"
         private const val KEY_DRAFT_CAPACITY = "vehicle_vm_draft_capacity"
         private const val KEY_DRAFT_AUTO_FILLED_CAPACITY = "vehicle_vm_draft_auto_filled_capacity"
+        private const val KEY_DRAFT_IS_BI_FUEL = "vehicle_vm_draft_is_bi_fuel"
+        private const val KEY_DRAFT_INITIAL_ODOMETER = "vehicle_vm_draft_initial_odometer"
         private const val KEY_DRAFT_CALENDAR = "vehicle_vm_draft_calendar"
         private const val KEY_PENDING_PHOTOS = "vehicle_vm_pending_photos"
 
@@ -365,6 +391,8 @@ internal class VehicleViewModel(
                         productionYearCalendar = handle.get<String>(KEY_DRAFT_CALENDAR),
                         photoUri = handle.get<String>(KEY_DRAFT_PHOTO),
                         tankCapacityLiters = handle.get<String>(KEY_DRAFT_CAPACITY).orEmpty(),
+                        isBiFuel = handle.get<Boolean>(KEY_DRAFT_IS_BI_FUEL) == true,
+                        initialOdometerKm = handle.get<String>(KEY_DRAFT_INITIAL_ODOMETER).orEmpty(),
                     ),
                     autoFilledTankCapacity = handle.get<String>(KEY_DRAFT_AUTO_FILLED_CAPACITY),
                 )

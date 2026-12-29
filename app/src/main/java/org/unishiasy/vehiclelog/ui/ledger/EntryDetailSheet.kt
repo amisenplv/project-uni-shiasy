@@ -211,7 +211,7 @@ internal fun EntryDetailSheet(
             formatEntryTime(entry.occurredAtMinute)?.let { time ->
                 DetailFieldRow(stringResource(R.string.ledger_time), "\u2066${time.withLocaleDigits(language)}\u2069")
             }
-            entry.fuelVolumeMl?.let { volumeMl ->
+            if (entry.category == "fuel") {
                 if (!entry.fuelType.isNullOrBlank() && entry.fuelType != "regular") {
                     DetailFieldRow(
                         label = stringResource(R.string.fuel_type_label),
@@ -224,6 +224,8 @@ internal fun EntryDetailSheet(
                         value = stringResource(R.string.detail_missed_previous_note),
                     )
                 }
+            }
+            entry.fuelVolumeMl?.let { volumeMl ->
                 val plain = BigDecimal.valueOf(volumeMl, 3).stripTrailingZeros().toPlainString()
                 val liters = if (language == AppLanguage.PERSIAN) {
                     AppFormatters.formatDigits(plain.replace('.', '٫'), language)

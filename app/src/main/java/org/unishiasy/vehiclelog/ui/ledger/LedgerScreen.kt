@@ -1228,6 +1228,7 @@ private fun HistoryView(
                                         onClick = {
                                             searchQuery = ""
                                             selectedCategoryKey = null
+                                            selectedTypeFilter = "ALL"
                                         },
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("historyClearFilters"),
                                         shape = VehicleLogShapes.medium,
@@ -1810,7 +1811,7 @@ private fun EntryForm(
                             IconButton(
                                 onClick = { ledger.deleteTemplate(template.id) },
                                 enabled = enabled,
-                                modifier = Modifier.size(32.dp).testTag("ledgerTemplateDelete:${template.id}"),
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("ledgerTemplateDelete:${template.id}"),
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_close),
@@ -3315,7 +3316,7 @@ private fun ServiceReminderSection(
                     }
 
                     if (effectiveThreshold == ReminderThreshold.Mileage) {
-                        val baseKm = draft.parsedValidKilometers() ?: state.latestMileage
+                        val baseKm = draft.parsedValidKilometers(state.latestMileage) ?: state.latestMileage
                         val intervalKm = draft.effectiveServiceReminderIntervalKm()
                         if (baseKm != null && intervalKm != null) {
                             val targetKm = saturatingAddKilometers(baseKm, intervalKm)
@@ -3353,7 +3354,7 @@ private fun ServiceReminderSection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (draft.serviceReminderThreshold == null && draft.parsedValidKilometers() == null) {
+                        if (draft.serviceReminderThreshold == null && draft.parsedValidKilometers(state.latestMileage) == null) {
                             Text(
                                 text = stringResource(R.string.entry_service_reminder_date_fallback_note),
                                 style = MaterialTheme.typography.bodySmall,

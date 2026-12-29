@@ -1,6 +1,7 @@
 package org.unishiasy.vehiclelog.reminders
 
 import android.content.Context
+import android.provider.Settings
 import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
@@ -70,6 +71,7 @@ internal class ReminderNotifications(
                 channels.ensureChannels()
             } else {
                 channels.cancelAll()
+                runCatching { delivery.reset() }
             }
             onPreferenceChanged()
             true
@@ -174,8 +176,10 @@ internal class ReminderNotifications(
         mutex.withLock {
             if (!optedIn() || !channels.anyChannelAvailable()) {
                 channels.cancelAll()
+                runCatching { delivery.reset() }
                 return@withLock
             }
+            resetDeliveryIfDeviceRebooted()
             val today = JalaliDates.captureDefaultDate(clock)
             val thresholds = thresholdsProvider()
             val candidates = activeRemindersWithContext?.invoke()
@@ -262,6 +266,20 @@ internal class ReminderNotifications(
         }
     }
 
+    private fun resetDeliveryIfDeviceRebooted() {
+        val currentBoot = runCatching {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        }.getOrDefault(-1)
+        if (currentBoot <= 0) return
+        val lastBoot = preferences.getInt(KEY_LAST_BOOT_COUNT, -1)
+        if (lastBoot > 0 && lastBoot != currentBoot) {
+            runCatching { delivery.reset() }
+        }
+        if (lastBoot != currentBoot) {
+            preferences.edit { putInt(KEY_LAST_BOOT_COUNT, currentBoot) }
+        }
+    }
+
     private fun isQuietHours(): Boolean {
         val tehranHour = JalaliDates.currentTehranTime(clock).hour
         return tehranHour !in QUIET_HOURS_END_HOUR until QUIET_HOURS_START_HOUR
@@ -276,7 +294,30 @@ internal class ReminderNotifications(
         val calendar = calendarProvider()
         val loc = LocaleContextWrapper.wrap(context, language)
         val reminder = item.reminder
-        val isDate = reminder.dueOn != null
+        val thresholds = thresholdsProvider()
+        val dateUrgency = reminder.dueOn?.let { JalaliDates.parseGregorian(it) }?.let { dueDate ->
+            val diff = ChronoUnit.DAYS.between(today, dueDate)
+            when {
+                diff <= 0L -> ReminderUrgency.DUE
+                thresholds.earlyWarningDays > 0 && diff <= thresholds.earlyWarningDays -> ReminderUrgency.APPROACHING
+                else -> ReminderUrgency.NORMAL
+            }
+        }
+        val kmUrgency = reminder.dueKilometers?.takeIf { it >= 0L }?.let { targetKm ->
+            item.currentMileageKm?.takeIf { it >= 0L }?.let { mileage ->
+                val rem = targetKm - mileage
+                when {
+                    rem <= 0L -> ReminderUrgency.DUE
+                    thresholds.earlyWarningKm > 0L && rem <= thresholds.earlyWarningKm -> ReminderUrgency.APPROACHING
+                    else -> ReminderUrgency.NORMAL
+                }
+            }
+        }
+        val isDate = when {
+            reminder.dueOn != null && reminder.dueKilometers != null ->
+                (dateUrgency?.ordinal ?: -1) >= (kmUrgency?.ordinal ?: -1)
+            else -> reminder.dueOn != null
+        }
         val contentTitle = when {
             isDate && urgency == ReminderUrgency.DUE -> loc.getString(R.string.reminder_notification_due)
             isDate -> loc.getString(R.string.reminder_notification_approaching_title)
@@ -353,5 +394,6 @@ internal class ReminderNotifications(
     companion object {
         internal const val QUIET_HOURS_END_HOUR = 9
         internal const val QUIET_HOURS_START_HOUR = 21
+        private const val KEY_LAST_BOOT_COUNT = "last_boot_count"
     }
 }

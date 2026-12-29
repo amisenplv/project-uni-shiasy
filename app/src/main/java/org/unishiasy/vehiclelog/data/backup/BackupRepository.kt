@@ -40,18 +40,24 @@ internal class BackupRepository(
             stats.vehicleCount * 8L +
             stats.entryCount * 16L +
             stats.readingCount * 6L +
-            stats.reminderCount * 7L
+            stats.reminderCount * 9L +
+            stats.tripCount * 10L +
+            stats.templateCount * 7L
         // Conservative UTF-8 upper bound (2 bytes/char for Persian text + per-row fixed JSON structure).
         val estimatedBytes = 140L +
             stats.vehicleCount * 220L +
             stats.entryCount * 380L +
             stats.readingCount * 160L +
-            stats.reminderCount * 190L +
+            stats.reminderCount * 220L +
+            stats.tripCount * 260L +
+            stats.templateCount * 180L +
             stats.totalTextChars * 2L
         val nearLimit = stats.vehicleCount >= (BackupCodec.MAX_VEHICLES * 4) / 5 ||
             stats.entryCount >= (BackupCodec.MAX_ENTRIES * 4) / 5 ||
             stats.readingCount >= (BackupCodec.MAX_READINGS * 4) / 5 ||
             stats.reminderCount >= (BackupCodec.MAX_REMINDERS * 4) / 5 ||
+            stats.tripCount >= (BackupCodec.MAX_TRIPS * 4) / 5 ||
+            stats.templateCount >= (BackupCodec.MAX_TEMPLATES * 4) / 5 ||
             estimatedJsonValues >= 800_000L ||
             estimatedBytes >= (BackupCodec.MAX_BYTES.toLong() * 4L) / 5L
         BackupCapacityWarning(nearLimit, estimatedBytes, estimatedJsonValues)
@@ -75,11 +81,13 @@ internal class BackupRepository(
         return backupOperation {
             val snapshot = database.withTransaction {
                 BackupSnapshot(
-                    clock.instant(),
-                    dao.vehicles(BackupRescue.MAX_VEHICLES + 1),
-                    dao.entries(BackupRescue.MAX_ENTRIES + 1),
-                    dao.readings(BackupRescue.MAX_READINGS + 1),
-                    dao.reminders(BackupRescue.MAX_REMINDERS + 1),
+                    exportedAt = clock.instant(),
+                    vehicles = dao.vehicles(BackupRescue.MAX_VEHICLES + 1),
+                    entries = dao.entries(BackupRescue.MAX_ENTRIES + 1),
+                    readings = dao.readings(BackupRescue.MAX_READINGS + 1),
+                    reminders = dao.reminders(BackupRescue.MAX_REMINDERS + 1),
+                    trips = dao.trips(BackupRescue.MAX_TRIPS + 1),
+                    templates = dao.templates(BackupRescue.MAX_TEMPLATES + 1),
                 )
             }
             when (val validation = BackupRescue.validate(snapshot)) {
@@ -99,11 +107,13 @@ internal class BackupRepository(
     internal suspend fun captureSnapshot(): BackupResult<ByteArray> = withContext(Dispatchers.IO) {
         val snapshot = database.withTransaction {
             BackupSnapshot(
-                clock.instant(),
-                dao.vehicles(BackupCodec.MAX_VEHICLES + 1),
-                dao.entries(BackupCodec.MAX_ENTRIES + 1),
-                dao.readings(BackupCodec.MAX_READINGS + 1),
-                dao.reminders(BackupCodec.MAX_REMINDERS + 1),
+                exportedAt = clock.instant(),
+                vehicles = dao.vehicles(BackupCodec.MAX_VEHICLES + 1),
+                entries = dao.entries(BackupCodec.MAX_ENTRIES + 1),
+                readings = dao.readings(BackupCodec.MAX_READINGS + 1),
+                reminders = dao.reminders(BackupCodec.MAX_REMINDERS + 1),
+                trips = dao.trips(BackupCodec.MAX_TRIPS + 1),
+                templates = dao.templates(BackupCodec.MAX_TEMPLATES + 1),
             )
         }
         BackupCodec.encode(snapshot)
@@ -193,6 +203,8 @@ internal class BackupRepository(
                 snapshot.entries.forEach { database.ledgerDao().insert(it) }
                 snapshot.readings.forEach { database.odometerDao().insert(it) }
                 snapshot.reminders.forEach { database.reminderDao().insert(it) }
+                snapshot.trips.forEach { database.tripDao().upsert(it) }
+                snapshot.templates.forEach { database.entryTemplateDao().insert(it) }
                 true
             }
         }) {

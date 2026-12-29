@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,9 +40,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,8 +110,12 @@ internal fun TripLogScreen(
     val deletedMsg = stringResource(R.string.trip_log_deleted)
 
     var selectedPurpose by rememberSaveable(vehicle.id) { mutableStateOf("ALL") }
-    var editingTrip by remember { mutableStateOf<TripEntity?>(null) }
-    var showEditor by rememberSaveable { mutableStateOf(false) }
+    var editingTripId by rememberSaveable(vehicle.id) { mutableStateOf<String?>(null) }
+    var showEditor by rememberSaveable(vehicle.id) { mutableStateOf(false) }
+    var pendingDeleteTripId by rememberSaveable(vehicle.id) { mutableStateOf<String?>(null) }
+    val editingTrip = remember(trips, editingTripId) {
+        editingTripId?.let { id -> trips.firstOrNull { it.id == id } }
+    }
 
     val filteredTrips = remember(trips, selectedPurpose) {
         if (selectedPurpose == "ALL") trips else trips.filter { it.purpose == selectedPurpose }
@@ -136,7 +143,7 @@ internal fun TripLogScreen(
             ExtendedFloatingActionButton(
                 onClick = {
                     haptics.tick()
-                    editingTrip = null
+                    editingTripId = null
                     showEditor = true
                 },
                 modifier = Modifier.testTag("tripLogAddFab"),
@@ -259,7 +266,7 @@ internal fun TripLogScreen(
                             )
                             Button(
                                 onClick = {
-                                    editingTrip = null
+                                    editingTripId = null
                                     showEditor = true
                                 },
                                 modifier = Modifier.heightIn(min = 48.dp),
@@ -274,7 +281,7 @@ internal fun TripLogScreen(
                 items(filteredTrips, key = { it.id }) { trip ->
                     OutlinedCard(
                         onClick = {
-                            editingTrip = trip
+                            editingTripId = trip.id
                             showEditor = true
                         },
                         modifier = Modifier.fillMaxWidth().testTag("tripLogItem:${trip.id}"),
@@ -291,8 +298,9 @@ internal fun TripLogScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                val routeArrow = if (language == AppLanguage.PERSIAN) "←" else "→"
                                 Text(
-                                    text = "${trip.origin} ← ${trip.destination}",
+                                    text = "${trip.origin} $routeArrow ${trip.destination}",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
                                         textDirection = if (language == AppLanguage.PERSIAN) TextDirection.Rtl else TextDirection.Ltr,
@@ -352,28 +360,58 @@ internal fun TripLogScreen(
     }
 
     if (showEditor) {
-        TripEditorSheet(
-            vehicleId = vehicle.id,
-            existing = editingTrip,
-            averageConsumptionL100Km = averageConsumptionL100Km,
-            latestUnitPriceRialsPerLiter = latestUnitPriceRialsPerLiter,
-            onSave = { trip ->
-                showEditor = false
-                scope.launch {
-                    if (onSaveTrip(trip)) {
-                        snackbarHostState.showSnackbar(savedMsg, duration = SnackbarDuration.Short)
+        key(editingTrip?.id ?: "new") {
+            TripEditorSheet(
+                vehicleId = vehicle.id,
+                existing = editingTrip,
+                averageConsumptionL100Km = averageConsumptionL100Km,
+                latestUnitPriceRialsPerLiter = latestUnitPriceRialsPerLiter,
+                onSave = { trip ->
+                    showEditor = false
+                    editingTripId = null
+                    scope.launch {
+                        if (onSaveTrip(trip)) {
+                            snackbarHostState.showSnackbar(savedMsg, duration = SnackbarDuration.Short)
+                        }
                     }
+                },
+                onDelete = { id ->
+                    pendingDeleteTripId = id
+                },
+                onDismiss = {
+                    showEditor = false
+                    editingTripId = null
+                },
+            )
+        }
+    }
+
+    pendingDeleteTripId?.let { targetId ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteTripId = null },
+            title = { Text(stringResource(R.string.trip_log_delete)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteTripId = null
+                        showEditor = false
+                        editingTripId = null
+                        scope.launch {
+                            if (onDeleteTrip(targetId)) {
+                                snackbarHostState.showSnackbar(deletedMsg, duration = SnackbarDuration.Short)
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("tripDeleteConfirmButton"),
+                ) {
+                    Text(stringResource(R.string.trip_log_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            onDelete = { id ->
-                showEditor = false
-                scope.launch {
-                    if (onDeleteTrip(id)) {
-                        snackbarHostState.showSnackbar(deletedMsg, duration = SnackbarDuration.Short)
-                    }
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteTripId = null }) {
+                    Text(stringResource(R.string.app_close))
                 }
             },
-            onDismiss = { showEditor = false },
         )
     }
 }
@@ -391,12 +429,13 @@ private fun TripEditorSheet(
 ) {
     val language = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var origin by rememberSaveable { mutableStateOf(existing?.origin.orEmpty()) }
-    var destination by rememberSaveable { mutableStateOf(existing?.destination.orEmpty()) }
-    var distance by rememberSaveable { mutableStateOf(existing?.distanceKm?.toString().orEmpty()) }
-    var purpose by rememberSaveable { mutableStateOf(existing?.purpose ?: "work") }
-    var notes by rememberSaveable { mutableStateOf(existing?.notes.orEmpty()) }
-    var hasError by rememberSaveable { mutableStateOf(false) }
+    val stateKey = existing?.id ?: "new"
+    var origin by rememberSaveable(stateKey) { mutableStateOf(existing?.origin.orEmpty()) }
+    var destination by rememberSaveable(stateKey) { mutableStateOf(existing?.destination.orEmpty()) }
+    var distance by rememberSaveable(stateKey) { mutableStateOf(existing?.distanceKm?.toString().orEmpty()) }
+    var purpose by rememberSaveable(stateKey) { mutableStateOf(existing?.purpose ?: "work") }
+    var notes by rememberSaveable(stateKey) { mutableStateOf(existing?.notes.orEmpty()) }
+    var hasError by rememberSaveable(stateKey) { mutableStateOf(false) }
 
     val parsedDistanceKm = distance.trim().normalizeInputDigits().toLongOrNull()?.takeIf { it > 0L }
     val estimatedCostRials = remember(parsedDistanceKm, averageConsumptionL100Km, latestUnitPriceRialsPerLiter) {
@@ -441,6 +480,7 @@ private fun TripEditorSheet(
                     label = { Text(stringResource(R.string.trip_log_origin_label)) },
                     placeholder = { Text(stringResource(R.string.trip_log_origin_placeholder)) },
                     singleLine = true,
+                    isError = hasError && origin.isBlank(),
                     shape = VehicleLogShapes.medium,
                     modifier = Modifier.weight(1f).testTag("tripOriginInput"),
                 )
@@ -450,6 +490,7 @@ private fun TripEditorSheet(
                     label = { Text(stringResource(R.string.trip_log_destination_label)) },
                     placeholder = { Text(stringResource(R.string.trip_log_destination_placeholder)) },
                     singleLine = true,
+                    isError = hasError && destination.isBlank(),
                     shape = VehicleLogShapes.medium,
                     modifier = Modifier.weight(1f).testTag("tripDestinationInput"),
                 )

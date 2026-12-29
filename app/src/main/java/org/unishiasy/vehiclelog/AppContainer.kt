@@ -110,6 +110,7 @@ class AppContainer(context: Context) {
             onDateCreated = { if (reminderNotifications.optedIn()) reconcileReminderSchedule() },
             finishWithCleanup = { id, finish -> reminderNotifications.finishAndCancel(id, finish) },
             updateWithCleanup = { id, update -> reminderNotifications.updateAndResetDelivery(id, update) },
+            calendarProvider = { appearancePreferences.calendarSystem.value },
         )
     }
     internal val reminderNotifications: ReminderNotifications by lazy {

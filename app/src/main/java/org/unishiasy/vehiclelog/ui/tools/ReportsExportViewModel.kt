@@ -164,7 +164,9 @@ internal class ReportsExportViewModel(
                     targetVehicleId = vehicleId,
                     calendarSystem = activeCalendar,
                 )
-                val serviceCount = vehicleEntries.count { !it.category.equals("fuel", ignoreCase = true) }
+                val serviceCount = vehicleEntries.count {
+                    !it.category.equals("fuel", ignoreCase = true) && !it.category.equals("income", ignoreCase = true)
+                }
                 ObservedVehicleSnapshot(
                     vehicle = vehicle,
                     entryCount = vehicleEntries.size,

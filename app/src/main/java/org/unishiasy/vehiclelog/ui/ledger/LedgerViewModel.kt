@@ -664,7 +664,14 @@ internal class LedgerViewModel(
     }
 
     fun changeServiceReminder(enabled: Boolean) = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(createServiceReminder = enabled)
+        it.copy(
+            createServiceReminder = enabled,
+            serviceReminderThreshold = if (enabled) {
+                it.serviceReminderThreshold ?: it.effectiveServiceReminderThreshold()
+            } else {
+                it.serviceReminderThreshold
+            },
+        )
     }
 
     fun changeServiceReminderThreshold(threshold: ReminderThreshold?) = change(setOf(EntryField.ServiceReminder)) {
@@ -672,27 +679,49 @@ internal class LedgerViewModel(
     }
 
     fun changeServiceReminderIntervalKm(intervalKm: Long) = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(serviceReminderIntervalKm = intervalKm, serviceReminderUseCustomKm = false)
+        it.copy(
+            serviceReminderThreshold = it.serviceReminderThreshold ?: ReminderThreshold.Mileage,
+            serviceReminderIntervalKm = intervalKm,
+            serviceReminderUseCustomKm = false,
+        )
     }
 
     fun selectCustomServiceReminderKm() = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(serviceReminderUseCustomKm = true)
+        it.copy(
+            serviceReminderThreshold = it.serviceReminderThreshold ?: ReminderThreshold.Mileage,
+            serviceReminderUseCustomKm = true,
+        )
     }
 
     fun changeServiceReminderCustomKm(value: String) = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(serviceReminderUseCustomKm = true, serviceReminderCustomKm = value)
+        it.copy(
+            serviceReminderThreshold = it.serviceReminderThreshold ?: ReminderThreshold.Mileage,
+            serviceReminderUseCustomKm = true,
+            serviceReminderCustomKm = value,
+        )
     }
 
     fun changeServiceReminderIntervalMonths(months: Int) = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(serviceReminderIntervalMonths = months, serviceReminderUseCustomDate = false)
+        it.copy(
+            serviceReminderThreshold = it.serviceReminderThreshold ?: ReminderThreshold.Date,
+            serviceReminderIntervalMonths = months,
+            serviceReminderUseCustomDate = false,
+        )
     }
 
     fun selectCustomServiceReminderDate() = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(serviceReminderUseCustomDate = true)
+        it.copy(
+            serviceReminderThreshold = it.serviceReminderThreshold ?: ReminderThreshold.Date,
+            serviceReminderUseCustomDate = true,
+        )
     }
 
     fun changeServiceReminderCustomDate(value: String) = change(setOf(EntryField.ServiceReminder)) {
-        it.copy(serviceReminderUseCustomDate = true, serviceReminderCustomDate = value)
+        it.copy(
+            serviceReminderThreshold = it.serviceReminderThreshold ?: ReminderThreshold.Date,
+            serviceReminderUseCustomDate = true,
+            serviceReminderCustomDate = value,
+        )
     }
 
     fun changeField(field: EntryField, value: String) = change(
@@ -880,6 +909,26 @@ internal class LedgerViewModel(
                     customTitle = customTitle,
                     notes = cleanNotes,
                     tags = parsedTags,
+                    volume = "",
+                    fuelPrice = null,
+                    customFuelPrice = "",
+                    autoFilledFuelField = null,
+                    isFullTank = false,
+                    fuelType = "regular",
+                    missedPreviousFillUp = false,
+                    stationName = "",
+                    policyType = null,
+                    policyInsurer = "",
+                    policyNumber = "",
+                    policyDiscountPercent = "",
+                    policyCoverage = "",
+                    policyExpiry = "",
+                    policyReminder = false,
+                    incomeSource = null,
+                    incomeWorkHours = "",
+                    incomeTripCount = "",
+                    incomeCommissionPercent = null,
+                    incomeCommissionAmount = "",
                 ),
                 draftChanged = true,
                 fieldErrors = emptyMap(),
@@ -994,6 +1043,7 @@ internal class LedgerViewModel(
         handle[KEY_VEHICLE_YEAR] = vehicle?.productionYear
         handle[KEY_VEHICLE_CALENDAR] = vehicle?.productionYearCalendar
         handle[KEY_VEHICLE_TANK_CAPACITY_ML] = vehicle?.tankCapacityMl
+        handle[KEY_VEHICLE_IS_BI_FUEL] = vehicle?.isBiFuel
 
         val draft = state.draft
         handle[KEY_DRAFT_PRESENT] = draft != null
@@ -1037,6 +1087,19 @@ internal class LedgerViewModel(
         handle[KEY_SERVICE_REMINDER_INTERVAL_MONTHS] = draft?.serviceReminderIntervalMonths
         handle[KEY_SERVICE_REMINDER_USE_CUSTOM_DATE] = draft?.serviceReminderUseCustomDate
         handle[KEY_SERVICE_REMINDER_CUSTOM_DATE] = draft?.serviceReminderCustomDate
+        handle[KEY_DRAFT_AUTO_FILLED_FUEL_FIELD] = draft?.autoFilledFuelField?.name
+        handle[KEY_DRAFT_RECEIPT_PHOTO_URI] = draft?.receiptPhotoUri
+        handle[KEY_DRAFT_TAGS] = draft?.tags?.let { ArrayList(it) }
+        handle[KEY_DRAFT_SAVE_AS_TEMPLATE] = draft?.saveAsTemplate
+        handle[KEY_DRAFT_TEMPLATE_NAME] = draft?.templateName
+        handle[KEY_DRAFT_INCOME_SOURCE] = draft?.incomeSource
+        handle[KEY_DRAFT_INCOME_WORK_HOURS] = draft?.incomeWorkHours
+        handle[KEY_DRAFT_INCOME_TRIP_COUNT] = draft?.incomeTripCount
+        handle[KEY_DRAFT_INCOME_COMMISSION_PERCENT] = draft?.incomeCommissionPercent
+        handle[KEY_DRAFT_INCOME_COMMISSION_AMOUNT] = draft?.incomeCommissionAmount
+        handle[KEY_DRAFT_FUEL_TYPE] = draft?.fuelType
+        handle[KEY_DRAFT_MISSED_PREVIOUS_FILL_UP] = draft?.missedPreviousFillUp
+        handle[KEY_DRAFT_MILEAGE_TRIP_MODE] = draft?.mileageTripMode
 
         val dashboard = state.dashboard
         handle[KEY_DASHBOARD_OPEN] = dashboard != null
@@ -1051,12 +1114,14 @@ internal class LedgerViewModel(
         handle[KEY_PENDING_DELETION_ID] = state.entryPendingDeletion
         handle[KEY_TOOLS_OPEN] = state.toolsOpen
         handle[KEY_TRIP_CALCULATOR_OPEN] = state.tripCalculatorOpen
+        handle[KEY_TRIP_LOG_OPEN] = state.tripLogOpen
         handle[KEY_REPORTS_EXPORT_OPEN] = state.reportsExportOpen
     }
 
     companion object {
         private const val KEY_TOOLS_OPEN = "ledger_vm_tools_open"
         private const val KEY_TRIP_CALCULATOR_OPEN = "ledger_vm_trip_calculator_open"
+        private const val KEY_TRIP_LOG_OPEN = "ledger_vm_trip_log_open"
         private const val KEY_REPORTS_EXPORT_OPEN = "ledger_vm_reports_export_open"
         private const val KEY_VEHICLE_PRESENT = "ledger_vm_vehicle_present"
         private const val KEY_VEHICLE_ID = "ledger_vm_vehicle_id"
@@ -1066,6 +1131,7 @@ internal class LedgerViewModel(
         private const val KEY_VEHICLE_YEAR = "ledger_vm_vehicle_year"
         private const val KEY_VEHICLE_CALENDAR = "ledger_vm_vehicle_calendar"
         private const val KEY_VEHICLE_TANK_CAPACITY_ML = "ledger_vm_vehicle_tank_capacity_ml"
+        private const val KEY_VEHICLE_IS_BI_FUEL = "ledger_vm_vehicle_is_bi_fuel"
 
         private const val KEY_DRAFT_CHANGED = "ledger_vm_draft_changed"
         private const val KEY_RETURN_TO_HOME = "ledger_vm_return_to_home"
@@ -1108,6 +1174,19 @@ internal class LedgerViewModel(
         private const val KEY_SERVICE_REMINDER_INTERVAL_MONTHS = "ledger_vm_service_reminder_interval_months"
         private const val KEY_SERVICE_REMINDER_USE_CUSTOM_DATE = "ledger_vm_service_reminder_use_custom_date"
         private const val KEY_SERVICE_REMINDER_CUSTOM_DATE = "ledger_vm_service_reminder_custom_date"
+        private const val KEY_DRAFT_AUTO_FILLED_FUEL_FIELD = "ledger_vm_draft_auto_filled_fuel_field"
+        private const val KEY_DRAFT_RECEIPT_PHOTO_URI = "ledger_vm_draft_receipt_photo_uri"
+        private const val KEY_DRAFT_TAGS = "ledger_vm_draft_tags"
+        private const val KEY_DRAFT_SAVE_AS_TEMPLATE = "ledger_vm_draft_save_as_template"
+        private const val KEY_DRAFT_TEMPLATE_NAME = "ledger_vm_draft_template_name"
+        private const val KEY_DRAFT_INCOME_SOURCE = "ledger_vm_draft_income_source"
+        private const val KEY_DRAFT_INCOME_WORK_HOURS = "ledger_vm_draft_income_work_hours"
+        private const val KEY_DRAFT_INCOME_TRIP_COUNT = "ledger_vm_draft_income_trip_count"
+        private const val KEY_DRAFT_INCOME_COMMISSION_PERCENT = "ledger_vm_draft_income_commission_percent"
+        private const val KEY_DRAFT_INCOME_COMMISSION_AMOUNT = "ledger_vm_draft_income_commission_amount"
+        private const val KEY_DRAFT_FUEL_TYPE = "ledger_vm_draft_fuel_type"
+        private const val KEY_DRAFT_MISSED_PREVIOUS_FILL_UP = "ledger_vm_draft_missed_previous_fill_up"
+        private const val KEY_DRAFT_MILEAGE_TRIP_MODE = "ledger_vm_draft_mileage_trip_mode"
 
         private const val KEY_DASHBOARD_OPEN = "ledger_vm_dashboard_open"
         private const val KEY_DASHBOARD_CUR_YEAR = "ledger_vm_dashboard_cur_year"
@@ -1134,16 +1213,19 @@ internal class LedgerViewModel(
                         productionYear = handle.get<Int>(KEY_VEHICLE_YEAR),
                         productionYearCalendar = handle.get<String>(KEY_VEHICLE_CALENDAR),
                         tankCapacityMl = handle.get<Long>(KEY_VEHICLE_TANK_CAPACITY_ML),
+                        isBiFuel = handle.get<Boolean>(KEY_VEHICLE_IS_BI_FUEL) == true,
                     )
                 } else null
             } else null
             val toolsOpen = handle.get<Boolean>(KEY_TOOLS_OPEN) == true
             val tripCalculatorOpen = handle.get<Boolean>(KEY_TRIP_CALCULATOR_OPEN) == true
+            val tripLogOpen = handle.get<Boolean>(KEY_TRIP_LOG_OPEN) == true
             val reportsExportOpen = handle.get<Boolean>(KEY_REPORTS_EXPORT_OPEN) == true
             if (vehicle == null) {
                 return LedgerUiState(
                     toolsOpen = toolsOpen,
                     tripCalculatorOpen = tripCalculatorOpen,
+                    tripLogOpen = tripLogOpen,
                     reportsExportOpen = reportsExportOpen,
                 )
             }
@@ -1202,6 +1284,21 @@ internal class LedgerViewModel(
                             ?: DEFAULT_SERVICE_INTERVAL_MONTHS,
                         serviceReminderUseCustomDate = handle.get<Boolean>(KEY_SERVICE_REMINDER_USE_CUSTOM_DATE) == true,
                         serviceReminderCustomDate = handle.get<String>(KEY_SERVICE_REMINDER_CUSTOM_DATE).orEmpty(),
+                        autoFilledFuelField = handle.get<String>(KEY_DRAFT_AUTO_FILLED_FUEL_FIELD)?.let { raw ->
+                            EntryField.entries.firstOrNull { it.name == raw }
+                        },
+                        receiptPhotoUri = handle.get<String>(KEY_DRAFT_RECEIPT_PHOTO_URI),
+                        tags = handle.get<ArrayList<String>>(KEY_DRAFT_TAGS)?.toList().orEmpty(),
+                        saveAsTemplate = handle.get<Boolean>(KEY_DRAFT_SAVE_AS_TEMPLATE) == true,
+                        templateName = handle.get<String>(KEY_DRAFT_TEMPLATE_NAME).orEmpty(),
+                        incomeSource = handle.get<String>(KEY_DRAFT_INCOME_SOURCE),
+                        incomeWorkHours = handle.get<String>(KEY_DRAFT_INCOME_WORK_HOURS).orEmpty(),
+                        incomeTripCount = handle.get<String>(KEY_DRAFT_INCOME_TRIP_COUNT).orEmpty(),
+                        incomeCommissionPercent = handle.get<Int>(KEY_DRAFT_INCOME_COMMISSION_PERCENT),
+                        incomeCommissionAmount = handle.get<String>(KEY_DRAFT_INCOME_COMMISSION_AMOUNT).orEmpty(),
+                        fuelType = handle.get<String>(KEY_DRAFT_FUEL_TYPE) ?: "regular",
+                        missedPreviousFillUp = handle.get<Boolean>(KEY_DRAFT_MISSED_PREVIOUS_FILL_UP) == true,
+                        mileageTripMode = handle.get<Boolean>(KEY_DRAFT_MILEAGE_TRIP_MODE) == true,
                     )
                 } else null
             } else null
@@ -1237,6 +1334,7 @@ internal class LedgerViewModel(
                 entryPendingDeletion = handle.get<String>(KEY_PENDING_DELETION_ID),
                 toolsOpen = toolsOpen,
                 tripCalculatorOpen = tripCalculatorOpen,
+                tripLogOpen = tripLogOpen,
                 reportsExportOpen = reportsExportOpen,
             )
         }

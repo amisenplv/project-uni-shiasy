@@ -129,6 +129,7 @@ internal interface LedgerDao {
     @Query("""
         SELECT fuelUnitPriceRialsPerLiter, amountRials, fuelVolumeMl FROM entries
         WHERE vehicleId = :vehicleId AND category = 'fuel'
+          AND (fuelUnitPriceRialsPerLiter IS NOT NULL OR (amountRials > 0 AND fuelVolumeMl > 0))
         ORDER BY occurredOn DESC, occurredAtMinute DESC, createdAtEpochMillis DESC
         LIMIT 1
     """)
@@ -137,6 +138,7 @@ internal interface LedgerDao {
     @Query("""
         SELECT fuelUnitPriceRialsPerLiter, amountRials, fuelVolumeMl FROM entries
         WHERE vehicleId = :vehicleId AND category = 'fuel' AND COALESCE(fuel_type, 'regular') = :fuelType
+          AND (fuelUnitPriceRialsPerLiter IS NOT NULL OR (amountRials > 0 AND fuelVolumeMl > 0))
         ORDER BY occurredOn DESC, occurredAtMinute DESC, createdAtEpochMillis DESC
         LIMIT 1
     """)

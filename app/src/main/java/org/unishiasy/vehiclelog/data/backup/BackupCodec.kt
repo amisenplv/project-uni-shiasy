@@ -12,8 +12,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.unishiasy.vehiclelog.data.local.EntryEntity
+import org.unishiasy.vehiclelog.data.local.EntryTemplateEntity
 import org.unishiasy.vehiclelog.data.local.OdometerReadingEntity
 import org.unishiasy.vehiclelog.data.local.ReminderEntity
+import org.unishiasy.vehiclelog.data.local.TripEntity
 import org.unishiasy.vehiclelog.data.local.VehicleEntity
 
 internal object BackupCodec {
@@ -22,6 +24,8 @@ internal object BackupCodec {
     const val MAX_ENTRIES = 50_000
     const val MAX_READINGS = 50_000
     const val MAX_REMINDERS = 10_000
+    const val MAX_TRIPS = 50_000
+    const val MAX_TEMPLATES = 500
     const val VERSION_V1 = 1L
     const val VERSION_V2 = 2L
     const val CURRENT_VERSION = VERSION_V2
@@ -34,7 +38,11 @@ internal object BackupCodec {
         val root = Json.parseToJsonElement(text).asObject()
         val version = root.required("formatVersion").integer()
         checkSnapshot(version in VERSION_V1..VERSION_V2, BackupError.UnsupportedVersion)
-        val envelope = Fields(root, "formatVersion", "exportedAt", "currencyUnit", "vehicles", "entries", "readings", "reminders")
+        val envelope = Fields(
+            root,
+            required = setOf("formatVersion", "exportedAt", "currencyUnit", "vehicles", "entries", "readings", "reminders"),
+            optional = setOf("trips", "templates"),
+        )
         checkSnapshot(envelope.text("currencyUnit") == CURRENCY, BackupError.UnsupportedCurrency)
         val timestamp = envelope.text("exportedAt")
         val exportedAt = Instant.parse(timestamp)
@@ -43,12 +51,16 @@ internal object BackupCodec {
         val entries = envelope.collection("entries", MAX_ENTRIES)
         val readings = envelope.collection("readings", MAX_READINGS)
         val reminders = envelope.collection("reminders", MAX_REMINDERS)
+        val trips = envelope.optionalCollection("trips", MAX_TRIPS)
+        val templates = envelope.optionalCollection("templates", MAX_TEMPLATES)
         BackupSnapshot(
-            exportedAt,
-            vehicles.map(::readVehicle).sortedBy { it.id },
-            entries.map { readEntry(it, version) }.sortedBy { it.id },
-            readings.map(::readReading).sortedBy { it.id },
-            reminders.map(::readReminder).sortedBy { it.id },
+            exportedAt = exportedAt,
+            vehicles = vehicles.map(::readVehicle).sortedBy { it.id },
+            entries = entries.map { readEntry(it, version) }.sortedBy { it.id },
+            readings = readings.map(::readReading).sortedBy { it.id },
+            reminders = reminders.map(::readReminder).sortedBy { it.id },
+            trips = trips?.map(::readTrip)?.sortedBy { it.id }.orEmpty(),
+            templates = templates?.map(::readTemplate)?.sortedBy { it.id }.orEmpty(),
         ).also { validateSnapshot(it, version) }
     }
 
@@ -105,7 +117,50 @@ internal object BackupCodec {
             record(
                 "id" to JsonPrimitive(it.id), "vehicleId" to JsonPrimitive(it.vehicleId), "title" to JsonPrimitive(it.title),
                 "dueOn" to JsonPrimitive(it.dueOn), "dueKilometers" to JsonPrimitive(it.dueKilometers), "state" to JsonPrimitive(it.state),
-            )
+            ).let { fields ->
+                val extras = buildMap<String, JsonPrimitive> {
+                    it.repeatIntervalMonths?.let { put("repeatIntervalMonths", JsonPrimitive(it)) }
+                    it.repeatIntervalKm?.let { put("repeatIntervalKm", JsonPrimitive(it)) }
+                }
+                if (extras.isEmpty()) fields else JsonObject(fields + extras)
+            }
+        }
+        if (snapshot.trips.isNotEmpty()) {
+            output.appendRows("trips", snapshot.trips.sortedBy { it.id }) {
+                record(
+                    "id" to JsonPrimitive(it.id),
+                    "vehicleId" to JsonPrimitive(it.vehicleId),
+                    "occurredOn" to JsonPrimitive(it.occurredOn),
+                    "origin" to JsonPrimitive(it.origin),
+                    "destination" to JsonPrimitive(it.destination),
+                    "distanceKm" to JsonPrimitive(it.distanceKm),
+                    "purpose" to JsonPrimitive(it.purpose),
+                    "createdAtEpochMillis" to JsonPrimitive(it.createdAtEpochMillis),
+                ).let { fields ->
+                    val extras = buildMap<String, JsonPrimitive> {
+                        it.estimatedFuelCostRials?.let { put("estimatedFuelCostRials", JsonPrimitive(it)) }
+                        it.notes?.let { put("notes", JsonPrimitive(it)) }
+                    }
+                    if (extras.isEmpty()) fields else JsonObject(fields + extras)
+                }
+            }
+        }
+        if (snapshot.templates.isNotEmpty()) {
+            output.appendRows("templates", snapshot.templates.sortedBy { it.id }) {
+                record(
+                    "id" to JsonPrimitive(it.id),
+                    "title" to JsonPrimitive(it.title),
+                    "category" to JsonPrimitive(it.category),
+                    "createdAtEpochMillis" to JsonPrimitive(it.createdAtEpochMillis),
+                ).let { fields ->
+                    val extras = buildMap<String, JsonPrimitive> {
+                        it.amountRials?.let { put("amountRials", JsonPrimitive(it)) }
+                        it.notes?.let { put("notes", JsonPrimitive(it)) }
+                        it.tags?.let { put("tags", JsonPrimitive(it)) }
+                    }
+                    if (extras.isEmpty()) fields else JsonObject(fields + extras)
+                }
+            }
         }
         output.append('}').toString().toByteArray(Charsets.UTF_8).also {
             checkSnapshot(it.size <= MAX_BYTES, BackupError.SizeLimit)
@@ -178,8 +233,62 @@ internal object BackupCodec {
     }
 
     private fun readReminder(row: JsonElement): ReminderEntity {
-        val f = Fields(row.asObject(), "id", "vehicleId", "title", "dueOn", "dueKilometers", "state")
-        return ReminderEntity(f.text("id"), f.text("vehicleId"), f.text("title"), f.optionalText("dueOn"), f.optionalInteger("dueKilometers"), f.text("state"))
+        val f = Fields(
+            row.asObject(),
+            required = setOf("id", "vehicleId", "title", "dueOn", "dueKilometers", "state"),
+            optional = setOf("repeatIntervalMonths", "repeatIntervalKm"),
+        )
+        val repeatMonths = f.optionalInteger("repeatIntervalMonths")
+        checkSnapshot(repeatMonths == null || repeatMonths in 1L..120L, BackupError.InvalidReminder)
+        val repeatKm = f.optionalInteger("repeatIntervalKm")
+        checkSnapshot(repeatKm == null || repeatKm > 0L, BackupError.InvalidReminder)
+        return ReminderEntity(
+            id = f.text("id"),
+            vehicleId = f.text("vehicleId"),
+            title = f.text("title"),
+            dueOn = f.optionalText("dueOn"),
+            dueKilometers = f.optionalInteger("dueKilometers"),
+            state = f.text("state"),
+            repeatIntervalMonths = repeatMonths?.toInt(),
+            repeatIntervalKm = repeatKm,
+        )
+    }
+
+    private fun readTrip(row: JsonElement): TripEntity {
+        val f = Fields(
+            row.asObject(),
+            required = setOf("id", "vehicleId", "occurredOn", "origin", "destination", "distanceKm", "purpose", "createdAtEpochMillis"),
+            optional = setOf("estimatedFuelCostRials", "notes"),
+        )
+        return TripEntity(
+            id = f.text("id"),
+            vehicleId = f.text("vehicleId"),
+            occurredOn = f.text("occurredOn"),
+            origin = f.text("origin"),
+            destination = f.text("destination"),
+            distanceKm = f.integer("distanceKm"),
+            purpose = f.text("purpose"),
+            estimatedFuelCostRials = f.optionalInteger("estimatedFuelCostRials"),
+            notes = f.optionalText("notes"),
+            createdAtEpochMillis = f.integer("createdAtEpochMillis"),
+        )
+    }
+
+    private fun readTemplate(row: JsonElement): EntryTemplateEntity {
+        val f = Fields(
+            row.asObject(),
+            required = setOf("id", "title", "category", "createdAtEpochMillis"),
+            optional = setOf("amountRials", "notes", "tags"),
+        )
+        return EntryTemplateEntity(
+            id = f.text("id"),
+            title = f.text("title"),
+            category = f.text("category"),
+            amountRials = f.optionalInteger("amountRials"),
+            notes = f.optionalText("notes"),
+            tags = org.unishiasy.vehiclelog.data.normalizeEntryTags(f.optionalText("tags")),
+            createdAtEpochMillis = f.integer("createdAtEpochMillis"),
+        )
     }
 
     private fun record(vararg fields: Pair<String, JsonPrimitive>) = JsonObject(linkedMapOf(*fields))
@@ -230,6 +339,12 @@ private class Fields(
     }
     fun collection(key: String, max: Int): JsonArray {
         val array = objectValue.required(key) as? JsonArray ?: throw InvalidSnapshot(BackupError.InvalidField)
+        checkSnapshot(array.size <= max, BackupError.CollectionLimit)
+        return array
+    }
+    fun optionalCollection(key: String, max: Int): JsonArray? {
+        val element = objectValue[key] ?: return null
+        val array = element as? JsonArray ?: throw InvalidSnapshot(BackupError.InvalidField)
         checkSnapshot(array.size <= max, BackupError.CollectionLimit)
         return array
     }

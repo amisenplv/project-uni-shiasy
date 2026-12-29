@@ -147,6 +147,7 @@ internal fun RemindersScreen(
     var handledCreateRequest by remember { mutableIntStateOf(newReminderRequestCount) }
     var showReminderSheet by rememberSaveable { mutableStateOf(false) }
     var showClosedReminders by rememberSaveable { mutableStateOf(false) }
+    var showQuickPresets by rememberSaveable { mutableStateOf(false) }
     val showReminderFab = !showReminderSheet && !state.writing
 
     LaunchedEffect(newReminderRequestCount) {
@@ -532,6 +533,42 @@ internal fun RemindersScreen(
                         items(closedReminders, key = { it.id }) { reminder ->
                             reminderContent(reminder, false, Modifier)
                         }
+                    }
+                }
+            }
+
+            if (list != null && list.rows.isNotEmpty()) {
+                item(key = "presets-toggle") {
+                    OutlinedButton(
+                        onClick = { showQuickPresets = !showQuickPresets },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("remindersPresetsToggle"),
+                        shape = VehicleLogShapes.medium,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reminders_presets_title),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            painter = painterResource(
+                                if (showQuickPresets) R.drawable.ic_close else R.drawable.ic_expand_more,
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                if (showQuickPresets) {
+                    item(key = "reminders_quick_presets_expanded") {
+                        QuickReminderPresetsCard(
+                            onSelectPreset = { title, months, intervalKm ->
+                                viewModel.preparePreset(title, months, intervalKm)
+                                onNewReminder()
+                                showReminderSheet = true
+                            },
+                        )
                     }
                 }
             }
@@ -1082,15 +1119,18 @@ internal fun ReminderThresholdText(reminder: ReminderEntity) {
     val language = LocalAppLanguage.current
     val calendarSystem = LocalCalendarSystem.current
     val date = reminder.dueOn
-    val label = if (date != null) {
+    val kilometers = reminder.dueKilometers
+    val dateLabel = date?.let {
         stringResource(
             R.string.reminder_date_summary,
-            AppCalendar.formatDate(date, calendarSystem, language).orEmpty(),
+            AppCalendar.formatDate(it, calendarSystem, language).orEmpty(),
         )
-    } else {
-        val kilometers = reminder.dueKilometers ?: return
-        stringResource(R.string.reminder_mileage_summary, "\u2066${kilometers.toLocaleGroupedDigits(language)}\u2069")
     }
+    val kmLabel = kilometers?.let {
+        stringResource(R.string.reminder_mileage_summary, "\u2066${it.toLocaleGroupedDigits(language)}\u2069")
+    }
+    val label = listOfNotNull(dateLabel, kmLabel).joinToString(" · ")
+    if (label.isEmpty()) return
     Text(
         text = label,
         style = MaterialTheme.typography.bodyMedium,

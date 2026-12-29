@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
                         org.unishiasy.vehiclelog.data.export.ShareExportHelper.deleteAllTempFiles(app.applicationContext)
                         app.container.selectedVehiclePreferences.clearSelectedVehicleId()
                         app.container.backupPreferences.clearExportRecord()
+                        app.container.budgetPreferences.clearAll()
                     },
                 )
             }

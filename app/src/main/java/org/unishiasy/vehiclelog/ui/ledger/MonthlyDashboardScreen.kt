@@ -1077,7 +1077,7 @@ private fun DashboardGeneralSummaryGrid(
             )
         }
     } else {
-        val avgConsText = fillUpStats.averageConsumptionL100Km?.let { v ->
+        val avgConsText = fillUpStats.averageConsumptionL100Km?.takeIf { it.isFinite() && it >= 0.0 }?.let { v ->
             val s = java.math.BigDecimal.valueOf(v).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
             val formatted = if (language == AppLanguage.PERSIAN) AppFormatters.formatDigits(s.replace('.', '٫'), language) else s
             stringResource(R.string.stats_consumption_l100_value, formatted)

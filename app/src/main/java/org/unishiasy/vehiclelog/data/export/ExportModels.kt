@@ -60,6 +60,7 @@ data class SellerHistoryReport(
     val totalServiceSpentRials: BigInteger,
     val serviceLogs: List<SellerServiceLogItem>,
     val totalIncomeRials: BigInteger = BigInteger.ZERO,
+    val isCustomFiltered: Boolean = false,
 )
 
 data class AnnualCategoryBreakdown(
@@ -227,6 +228,7 @@ internal object VehicleReportBuilder {
             totalServiceSpentRials = totalSpent,
             serviceLogs = logs,
             totalIncomeRials = totalIncome,
+            isCustomFiltered = true,
         )
     }
 

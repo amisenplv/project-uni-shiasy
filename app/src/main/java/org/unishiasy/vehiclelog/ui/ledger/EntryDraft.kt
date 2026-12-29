@@ -772,50 +772,66 @@ internal data class EntryDraft(
             .ifEmpty { partName.trim() }
             .ifEmpty { if (category == EntryCategory.Other) customTitle.trim() else "" }
         val serviceReminder = if (!editing && category.supportsServiceReminder && createServiceReminder && gregorian != null) {
-            when (effectiveServiceReminderThreshold()) {
-                ReminderThreshold.Mileage, ReminderThreshold.Both -> {
-                    val baseKm = kilometers ?: fallbackMileageKm
-                    val intervalKm = effectiveServiceReminderIntervalKm()
-                    when {
-                        baseKm == null -> {
-                            if (!errors.containsKey(EntryField.Mileage)) {
-                                errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_mileage_required
-                            }
-                            null
-                        }
-                        intervalKm == null -> {
-                            errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_custom_km_invalid
-                            null
-                        }
-                        else -> ReminderInput(
-                            title = category.defaultServiceReminderTitle(reminderPart, language),
-                            dueOn = null,
-                            dueKilometers = saturatingAddKilometers(baseKm, intervalKm),
-                        )
+            fun resolveDueOn(): String? = if (serviceReminderUseCustomDate) {
+                val parsedDue = AppCalendar.parseDateInput(serviceReminderCustomDate, calendar)
+                if (parsedDue == null || parsedDue < gregorian) {
+                    errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_custom_date_invalid
+                    null
+                } else {
+                    parsedDue
+                }
+            } else {
+                computeNextServiceDate(gregorian, serviceReminderIntervalMonths, calendar).also {
+                    if (it == null) {
+                        errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_date_overflow
                     }
                 }
-                ReminderThreshold.Date -> {
-                    val dueOn = if (serviceReminderUseCustomDate) {
-                        val parsedDue = AppCalendar.parseDateInput(serviceReminderCustomDate, calendar)
-                        if (parsedDue == null || parsedDue < gregorian) {
-                            errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_custom_date_invalid
-                            null
-                        } else {
-                            parsedDue
+            }
+
+            fun resolveDueKm(): Long? {
+                val baseKm = kilometers ?: fallbackMileageKm
+                val intervalKm = effectiveServiceReminderIntervalKm()
+                return when {
+                    baseKm == null -> {
+                        if (!errors.containsKey(EntryField.Mileage)) {
+                            errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_mileage_required
                         }
-                    } else {
-                        computeNextServiceDate(gregorian, serviceReminderIntervalMonths, calendar).also {
-                            if (it == null) {
-                                errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_date_overflow
-                            }
-                        }
+                        null
                     }
-                    dueOn?.let {
+                    intervalKm == null -> {
+                        errors[EntryField.ServiceReminder] = R.string.entry_service_reminder_custom_km_invalid
+                        null
+                    }
+                    else -> saturatingAddKilometers(baseKm, intervalKm)
+                }
+            }
+
+            when (effectiveServiceReminderThreshold()) {
+                ReminderThreshold.Mileage -> resolveDueKm()?.let { dueKm ->
+                    ReminderInput(
+                        title = category.defaultServiceReminderTitle(reminderPart, language),
+                        dueOn = null,
+                        dueKilometers = dueKm,
+                    )
+                }
+                ReminderThreshold.Date -> resolveDueOn()?.let { dueOn ->
+                    ReminderInput(
+                        title = category.defaultServiceReminderTitle(reminderPart, language),
+                        dueOn = dueOn,
+                        dueKilometers = null,
+                    )
+                }
+                ReminderThreshold.Both -> {
+                    val dueKm = resolveDueKm()
+                    val dueOn = resolveDueOn()
+                    if (dueKm != null && dueOn != null) {
                         ReminderInput(
                             title = category.defaultServiceReminderTitle(reminderPart, language),
-                            dueOn = it,
-                            dueKilometers = null,
+                            dueOn = dueOn,
+                            dueKilometers = dueKm,
                         )
+                    } else {
+                        null
                     }
                 }
             }

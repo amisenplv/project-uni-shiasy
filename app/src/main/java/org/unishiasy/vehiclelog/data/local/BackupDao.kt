@@ -27,15 +27,25 @@ internal interface BackupDao {
     @Query("SELECT * FROM reminders LIMIT :limit")
     suspend fun reminders(limit: Int): List<ReminderEntity>
 
+    @Query("SELECT * FROM trips LIMIT :limit")
+    suspend fun trips(limit: Int): List<TripEntity>
+
+    @Query("SELECT * FROM entry_templates LIMIT :limit")
+    suspend fun templates(limit: Int): List<EntryTemplateEntity>
+
     @Query("""
         SELECT
             (SELECT COUNT(*) FROM vehicles) AS vehicleCount,
             (SELECT COUNT(*) FROM entries) AS entryCount,
             (SELECT COUNT(*) FROM odometer_readings) AS readingCount,
             (SELECT COUNT(*) FROM reminders) AS reminderCount,
+            (SELECT COUNT(*) FROM trips) AS tripCount,
+            (SELECT COUNT(*) FROM entry_templates) AS templateCount,
             (SELECT COALESCE(SUM(LENGTH(displayLabel) + COALESCE(LENGTH(catalogKey), 0)), 0) FROM vehicles) +
             (SELECT COALESCE(SUM(COALESCE(LENGTH(notes), 0) + COALESCE(LENGTH(station_name), 0) + COALESCE(LENGTH(policyInsurer), 0) + COALESCE(LENGTH(policyNumber), 0)), 0) FROM entries) +
-            (SELECT COALESCE(SUM(LENGTH(title)), 0) FROM reminders) AS totalTextChars
+            (SELECT COALESCE(SUM(LENGTH(title)), 0) FROM reminders) +
+            (SELECT COALESCE(SUM(LENGTH(origin) + LENGTH(destination) + COALESCE(LENGTH(notes), 0)), 0) FROM trips) +
+            (SELECT COALESCE(SUM(LENGTH(title) + COALESCE(LENGTH(notes), 0) + COALESCE(LENGTH(tags), 0)), 0) FROM entry_templates) AS totalTextChars
     """)
     suspend fun capacityStats(): BackupCapacityStats
 
@@ -66,5 +76,7 @@ internal data class BackupCapacityStats(
     val entryCount: Int,
     val readingCount: Int,
     val reminderCount: Int,
+    val tripCount: Int = 0,
+    val templateCount: Int = 0,
     val totalTextChars: Long,
 )
