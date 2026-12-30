@@ -17,6 +17,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -88,6 +89,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Clock
@@ -445,22 +447,29 @@ private fun VehicleList(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (openLedger != null) {
                                     TextButton(
                                         onClick = { openLedger(vehicle) },
-                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                     ) {
                                         Text(
                                             text = stringResource(R.string.ledger_open, "\u2068${vehicle.displayLabel}\u2069"),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
+                                } else {
+                                    Spacer(Modifier.weight(1f))
                                 }
                                 TextButton(
                                     onClick = { viewModel.editVehicle(vehicle) },
                                     modifier = Modifier.heightIn(min = 48.dp).testTag("vehicleCardEdit:${vehicle.id}"),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_edit),
@@ -468,7 +477,11 @@ private fun VehicleList(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.home_edit_vehicle_short))
+                                    Text(
+                                        text = stringResource(R.string.home_edit_vehicle_short),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
                                 }
                             }
                         }
