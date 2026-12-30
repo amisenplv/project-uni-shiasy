@@ -136,9 +136,38 @@ internal fun BackupSettingsScreen(
     val reminderThresholds by reminderPrefs.thresholds.collectAsState()
 
     var cloudOpen by rememberSaveable { mutableStateOf(false) }
+    var privacyOpen by rememberSaveable { mutableStateOf(false) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    var reportProblemOpen by rememberSaveable { mutableStateOf(false) }
+    var reportProblemFeedbackRes by remember { mutableStateOf<Int?>(null) }
     if (cloudOpen && cloudSettings != null) {
         CloudSettingsScreen(cloudSettings) { cloudOpen = false }
         return
+    }
+    if (privacyOpen) {
+        PrivacyScreen(onBack = { privacyOpen = false })
+        return
+    }
+    if (aboutOpen) {
+        AboutScreen(
+            currentLanguage = currentLanguage,
+            onOpenPrivacy = { privacyOpen = true },
+            onOpenReportProblem = { reportProblemOpen = true },
+            onBack = { aboutOpen = false },
+        )
+        if (reportProblemOpen) {
+            ReportProblemDialog(
+                onDismiss = { reportProblemOpen = false },
+                onFeedback = { reportProblemFeedbackRes = it },
+            )
+        }
+        return
+    }
+    if (reportProblemOpen) {
+        ReportProblemDialog(
+            onDismiss = { reportProblemOpen = false },
+            onFeedback = { reportProblemFeedbackRes = it },
+        )
     }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
@@ -991,6 +1020,36 @@ internal fun BackupSettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        OutlinedButton(
+                            onClick = { privacyOpen = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settingsOpenPrivacy"),
+                            shape = VehicleLogShapes.medium,
+                        ) {
+                            Text(stringResource(R.string.about_privacy_button))
+                        }
+                        OutlinedButton(
+                            onClick = { reportProblemOpen = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settingsOpenReportProblem"),
+                            shape = VehicleLogShapes.medium,
+                        ) {
+                            Text(stringResource(R.string.about_report_problem_button))
+                        }
+                        OutlinedButton(
+                            onClick = { aboutOpen = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settingsOpenAbout"),
+                            shape = VehicleLogShapes.medium,
+                        ) {
+                            Text(stringResource(R.string.about_screen_title))
+                        }
+                        reportProblemFeedbackRes?.let { res ->
+                            Text(
+                                text = stringResource(res),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("settingsReportFeedback"),
+                            )
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         var contactFeedbackRes by remember { mutableStateOf<Int?>(null) }
                         val supportSubject = stringResource(R.string.settings_support_email_subject, BuildConfig.VERSION_NAME)

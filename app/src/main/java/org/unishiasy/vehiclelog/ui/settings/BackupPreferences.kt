@@ -40,20 +40,44 @@ class BackupPreferences(context: Context) {
     )
     val reminderCadence: StateFlow<BackupReminderCadence> = _reminderCadence.asStateFlow()
 
+    private val _bannerDismissedAtEpochMillis = MutableStateFlow(readBannerDismissedAt())
+    val bannerDismissedAtEpochMillis: StateFlow<Long?> = _bannerDismissedAtEpochMillis.asStateFlow()
+
     fun setReminderCadence(cadence: BackupReminderCadence) {
         prefs.edit { putString(KEY_REMINDER_CADENCE, cadence.name) }
         _reminderCadence.value = cadence
     }
 
+    fun dismissReminderBanner(nowMillis: Long = System.currentTimeMillis()) {
+        val safeMillis = nowMillis.coerceAtLeast(0L)
+        prefs.edit { putLong(KEY_BANNER_DISMISSED_AT_EPOCH_MILLIS, safeMillis) }
+        _bannerDismissedAtEpochMillis.value = safeMillis
+    }
+
+    fun isBannerDismissed(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val dismissedAt = _bannerDismissedAtEpochMillis.value ?: return false
+        val snoozeDays = _reminderCadence.value.days ?: return true
+        val elapsed = nowMillis - dismissedAt
+        return elapsed in 0L until (snoozeDays * MILLIS_PER_DAY)
+    }
+
     fun recordExport(epochMillis: Long = System.currentTimeMillis()) {
         val safeMillis = epochMillis.coerceAtLeast(0L)
-        prefs.edit { putLong(KEY_LAST_EXPORT_EPOCH_MILLIS, safeMillis) }
+        prefs.edit {
+            putLong(KEY_LAST_EXPORT_EPOCH_MILLIS, safeMillis)
+            remove(KEY_BANNER_DISMISSED_AT_EPOCH_MILLIS)
+        }
         _lastExportEpochMillis.value = safeMillis
+        _bannerDismissedAtEpochMillis.value = null
     }
 
     fun clearExportRecord() {
-        prefs.edit { remove(KEY_LAST_EXPORT_EPOCH_MILLIS) }
+        prefs.edit {
+            remove(KEY_LAST_EXPORT_EPOCH_MILLIS)
+            remove(KEY_BANNER_DISMISSED_AT_EPOCH_MILLIS)
+        }
         _lastExportEpochMillis.value = null
+        _bannerDismissedAtEpochMillis.value = null
     }
 
     fun freshness(
@@ -88,8 +112,16 @@ class BackupPreferences(context: Context) {
             null
         }
 
+    private fun readBannerDismissedAt(): Long? =
+        if (prefs.contains(KEY_BANNER_DISMISSED_AT_EPOCH_MILLIS)) {
+            prefs.getLong(KEY_BANNER_DISMISSED_AT_EPOCH_MILLIS, -1L).takeIf { it >= 0L }
+        } else {
+            null
+        }
+
     companion object {
         private const val KEY_LAST_EXPORT_EPOCH_MILLIS = "last_export_epoch_millis"
+        private const val KEY_BANNER_DISMISSED_AT_EPOCH_MILLIS = "banner_dismissed_at_epoch_millis"
         private const val KEY_REMINDER_CADENCE = "backup_reminder_cadence"
         private const val MILLIS_PER_DAY = 86_400_000L
         const val DEFAULT_STALE_DAYS = 14L

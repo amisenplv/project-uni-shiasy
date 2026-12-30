@@ -131,6 +131,7 @@ internal fun MonthlyDashboardScreen(
     onSelectTab: (DashboardTab) -> Unit = {},
     onSelectTimeframe: (StatisticsTimeframe) -> Unit = {},
     onOpenExport: (() -> Unit)? = null,
+    onAddEntry: (() -> Unit)? = null,
 ) {
     val report = state.report
     val statistics = state.statistics
@@ -338,10 +339,13 @@ internal fun MonthlyDashboardScreen(
                                 }
                                 if (monthReport == null) {
                                     item(key = "costs_month_empty") {
-                                        Text(
-                                            text = stringResource(R.string.dashboard_empty),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        org.unishiasy.vehiclelog.ui.components.EmptyStateCard(
+                                            iconRes = R.drawable.ic_chart,
+                                            message = stringResource(R.string.dashboard_empty),
+                                            actionLabel = onAddEntry?.let { stringResource(R.string.empty_cta_log_first_entry) },
+                                            actionTestTag = "dashboardEmptyAddEntry",
+                                            onAction = onAddEntry,
+                                            modifier = Modifier.testTag("dashboardEmptyCard"),
                                         )
                                     }
                                 }

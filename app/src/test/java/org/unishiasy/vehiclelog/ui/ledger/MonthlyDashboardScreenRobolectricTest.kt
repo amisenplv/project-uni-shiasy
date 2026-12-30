@@ -95,6 +95,7 @@ class MonthlyDashboardScreenRobolectricTest {
         compose.onNodeWithTag("dashboardPricedCount").assertTextContains("ثبت‌های با مبلغ: ۰")
         compose.onNodeWithTag("dashboardUnpricedCount").assertTextContains("ثبت‌های بدون مبلغ: ۰")
         compose.onNodeWithTag("dashboardSpendingNote").assertDoesNotExist()
+        compose.onNodeWithTag("monthlyDashboard").performScrollToNode(hasTestTag("dashboardEmptyCard"))
         compose.onNodeWithText(context.getString(R.string.dashboard_empty)).assertIsDisplayed()
     }
 

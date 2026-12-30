@@ -660,7 +660,12 @@ internal class LedgerViewModel(
     }
 
     fun changePolicyReminder(enabled: Boolean) = change(setOf(EntryField.PolicyExpiry)) {
-        it.copy(policyReminder = enabled)
+        val nextExpiry = if (enabled && it.policyExpiry.isBlank()) {
+            autoPolicyExpiry(it.date, calendarSystem.value, appLanguage.value)
+        } else {
+            it.policyExpiry
+        }
+        it.copy(policyReminder = enabled, policyExpiry = nextExpiry)
     }
 
     fun changeServiceReminder(enabled: Boolean) = change(setOf(EntryField.ServiceReminder)) {

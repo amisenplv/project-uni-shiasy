@@ -52,6 +52,12 @@ internal class ReminderNotifications(
 
     fun optedIn(): Boolean = preferences.getBoolean("enabled", false)
 
+    fun hasShownContextualPrompt(): Boolean = preferences.getBoolean(KEY_CONTEXTUAL_PROMPT_SHOWN, false)
+
+    fun markContextualPromptShown() {
+        preferences.edit { putBoolean(KEY_CONTEXTUAL_PROMPT_SHOWN, true) }
+    }
+
     fun systemAllowsNotifications(): Boolean = channels.available()
 
     fun ensureChannels() = channels.ensureChannels()
@@ -209,11 +215,12 @@ internal class ReminderNotifications(
                 } else {
                     NotificationChannels.DATE_CHANNEL
                 }
+                val id = UUID.fromString(reminder.id)
                 if (!channels.available(channelId)) {
                     channels.cancel(reminder.id)
+                    runCatching { delivery.clear(id) }
                     continue
                 }
-                val id = UUID.fromString(reminder.id)
                 val snoozedUntil = delivery.snoozedUntil(id)?.let { raw ->
                     runCatching { LocalDate.parse(raw) }.getOrNull()
                 }
@@ -395,5 +402,6 @@ internal class ReminderNotifications(
         internal const val QUIET_HOURS_END_HOUR = 9
         internal const val QUIET_HOURS_START_HOUR = 21
         private const val KEY_LAST_BOOT_COUNT = "last_boot_count"
+        private const val KEY_CONTEXTUAL_PROMPT_SHOWN = "contextual_prompt_shown"
     }
 }

@@ -1,10 +1,23 @@
 import com.android.build.api.variant.BuildConfigField
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun signingProp(name: String): String? =
+    providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
+        ?: providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+        ?: localProps.getProperty(name)?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "org.unishiasy.vehiclelog"
@@ -15,14 +28,33 @@ android {
         applicationId = "ir.farmoon.vehiclelog"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.5.2"
+        versionCode = 10
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     val projectDebugKeystore = rootProject.file("debug.keystore")
     if (projectDebugKeystore.isFile) {
         signingConfigs.getByName("debug").storeFile = projectDebugKeystore
+    }
+
+    val releaseStoreFilePath = signingProp("FARMOON_RELEASE_STORE_FILE")
+    val releaseStorePassword = signingProp("FARMOON_RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = signingProp("FARMOON_RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = signingProp("FARMOON_RELEASE_KEY_PASSWORD") ?: releaseStorePassword
+    val hasReleaseSigning = !releaseStoreFilePath.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank() &&
+        file(releaseStoreFilePath).isFile
+
+    if (hasReleaseSigning) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseStoreFilePath!!)
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+        }
     }
 
     buildTypes {
@@ -32,6 +64,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

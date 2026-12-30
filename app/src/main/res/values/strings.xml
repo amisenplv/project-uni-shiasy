@@ -768,4 +768,41 @@
     <string name="vehicle_fuel_bifuel_badge">دوگانه‌سوز (بنزین/CNG)</string>
     <string name="vehicle_fuel_gasoline_badge">بنزینی</string>
     <string name="income_commission_custom_chip">مبلغ دلخواه</string>
+
+    <!-- Release hardening: contextual notifications, privacy, report problem, about -->
+    <string name="reminder_notif_rationale_title">فعال‌سازی اعلان یادآورها</string>
+    <string name="reminder_notif_rationale_body">برای دریافت هشدار سرویس‌ها و تمدید بیمه در زمان مقرر، اجازهٔ ارسال اعلان را فعال کنید. بدون این دسترسی هم همهٔ یادآورها داخل برنامه نمایش داده می‌شوند.</string>
+    <string name="reminder_notif_rationale_confirm">فعال‌سازی اعلان‌ها</string>
+    <string name="reminder_notif_rationale_dismiss">فعلاً نه</string>
+
+    <string name="privacy_screen_title">حریم خصوصی</string>
+    <string name="privacy_screen_intro">فرمون برای حفظ کامل حریم خصوصی شما به صورت ۱۰۰٪ آفلاین طراحی شده است.</string>
+    <string name="privacy_point_offline_title">کاملاً آفلاین</string>
+    <string name="privacy_point_offline_body">برنامه هیچ دسترسی به اینترنت ندارد و برای کارکرد به اتصال شبکه نیاز نیست.</string>
+    <string name="privacy_point_no_account_title">بدون نیاز به حساب کاربری</string>
+    <string name="privacy_point_no_account_body">ثبت‌نام، ورود، شماره موبایل یا اطلاعات هویتی دریافت نمی‌شود.</string>
+    <string name="privacy_point_local_only_title">خروج داده از دستگاه: صفر</string>
+    <string name="privacy_point_local_only_body">همهٔ هزینه‌ها، کارکردها، سفرها و یادآورها فقط روی حافظهٔ دستگاه شما ذخیره می‌شوند و هیچ داده‌ای به سرور یا شخص ثالث ارسال نمی‌شود.</string>
+    <string name="privacy_point_backups_title">فایل‌های پشتیبان در اختیار شماست</string>
+    <string name="privacy_point_backups_body">پشتیبان‌گیری فقط با انتخاب دستی شما انجام می‌شود و فایل خروجی کاملاً تحت کنترل خودتان است.</string>
+    <string name="privacy_point_photos_title">تصاویر خودرو در پشتیبان JSON ذخیره نمی‌شوند</string>
+    <string name="privacy_point_photos_body">عکس‌های خودرو و رسیدها فقط روی دستگاه نگهداری می‌شوند و در فایل پشتیبان متنی (JSON) قرار نمی‌گیرند.</string>
+    <string name="privacy_policy_url_button">مشاهدهٔ صفحهٔ آنلاین سیاست حریم خصوصی</string>
+    <string name="privacy_policy_url_copied">آدرس سیاست حریم خصوصی در حافظه کپی شد.</string>
+
+    <string name="report_problem_title">گزارش خطا</string>
+    <string name="report_problem_desc">مشکل یا پیشنهاد خود را بنویسید. اطلاعات فنی نسخهٔ برنامه و مدل دستگاه بدون ارسال خودکار و فقط از طریق اشتراک‌گذاری توسط شما آماده می‌شود.</string>
+    <string name="report_problem_input_label">توضیح مشکل</string>
+    <string name="report_problem_input_placeholder">مثلاً: هنگام ثبت سوخت‌گیری چه اتفاقی افتاد؟</string>
+    <string name="report_problem_share_button">اشتراک‌گذاری گزارش</string>
+    <string name="report_problem_chooser_title">ارسال گزارش خطای فرمون</string>
+    <string name="report_problem_no_app">برنامه‌ای برای اشتراک‌گذاری پیدا نشد. متن گزارش در حافظه کپی شد.</string>
+    <string name="report_problem_template">گزارش خطای فرمون\nنسخهٔ برنامه: %1$s (%2$s)\nنسخهٔ اندروید: %3$s (API %4$s)\nمدل دستگاه: %5$s %6$s\n\nتوضیح کاربر:\n%7$s</string>
+
+    <string name="about_screen_title">دربارهٔ فرمون</string>
+    <string name="about_tagline">دفترچهٔ آفلاین ثبت هزینه‌ها، سرویس‌ها و کارکرد خودرو</string>
+    <string name="about_store_rating_button">امتیاز و نظر در فروشگاه</string>
+    <string name="about_store_rating_copied">لینک صفحهٔ فرمون در فروشگاه کپی شد.</string>
+    <string name="about_privacy_button">حریم خصوصی</string>
+    <string name="about_report_problem_button">گزارش خطا</string>
 </resources>

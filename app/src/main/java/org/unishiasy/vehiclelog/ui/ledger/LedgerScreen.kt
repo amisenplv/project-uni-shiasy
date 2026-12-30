@@ -233,6 +233,8 @@ internal fun LedgerHost(
     reportsExport: ReportsExportViewModel? = null,
     reminderPreferences: ReminderPreferences? = null,
     tripRepository: org.unishiasy.vehiclelog.data.TripRepository? = null,
+    reminderNotifications: org.unishiasy.vehiclelog.reminders.ReminderNotifications? = null,
+    onReconcileNotifications: () -> Unit = {},
     reminderNotificationOptions: @Composable () -> Unit = {},
 ) {
     val screenStateHolder = rememberSaveableStateHolder()
@@ -432,6 +434,10 @@ internal fun LedgerHost(
                         onSelectTab = ledger::selectDashboardTab,
                         onSelectTimeframe = ledger::selectDashboardTimeframe,
                         onOpenExport = if (reportsExport != null) ledger::openReportsExport else null,
+                        onAddEntry = {
+                            ledger.back()
+                            ledger.openQuickAdd(vehicle, EntryCategory.Fuel)
+                        },
                     )
                 }
             } else if (draft == null) {
@@ -552,6 +558,8 @@ internal fun LedgerHost(
                         bottomBar = {},
                         newReminderRequestCount = reminderAddTrigger,
                         onNewReminder = { reminderAddTrigger++ },
+                        reminderNotifications = reminderNotifications,
+                        onReconcileNotifications = onReconcileNotifications,
                         onLogExpense = { completedReminder ->
                             val inferred = inferCategoryFromReminderTitle(completedReminder.title)
                             reminders.back()
@@ -570,7 +578,9 @@ internal fun LedgerHost(
         }
 
         val homeReminders = reminderState?.takeIf { it.observedVehicleId == homeState?.selectedVehicle?.id }
-        var staleBackupDismissed by rememberSaveable { mutableStateOf(false) }
+        val bannerDismissedAt by (backupPreferences?.bannerDismissedAtEpochMillis ?: remember {
+            kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+        }).collectAsStateWithLifecycle()
         val lastBackupEpoch by (backupPreferences?.lastExportEpochMillis ?: remember {
             kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
         }).collectAsStateWithLifecycle()
@@ -580,7 +590,7 @@ internal fun LedgerHost(
         val hasHomeEntries = homeState?.recentHistory?.isNotEmpty() == true
         val showStaleBackupBanner = backupPreferences != null &&
             backupCadence != org.unishiasy.vehiclelog.ui.settings.BackupReminderCadence.OFF &&
-            !staleBackupDismissed &&
+            (bannerDismissedAt == null || !backupPreferences.isBannerDismissed()) &&
             hasHomeEntries &&
             (lastBackupEpoch == null || backupPreferences.isBackupStale())
 
@@ -663,7 +673,7 @@ internal fun LedgerHost(
                                 onDismissEntrySaved = ledger::consumeHomeEntrySaved,
                                 onQuickAddEntry = currentVehicle?.let { { showEntrySelector = true } },
                                 showStaleBackupBanner = showStaleBackupBanner,
-                                onDismissStaleBackup = { staleBackupDismissed = true },
+                                onDismissStaleBackup = { backupPreferences?.dismissReminderBanner() },
                                 budgetPreferences = budgetPreferences,
                                 extraBottomClearance = persistentDockClearance,
                                 onScrollInProgressChange = { if (targetTab == MainTab.HOME) activeTabScrolling = it },
@@ -2934,7 +2944,7 @@ private fun PolicyExpiryFields(
     val language = LocalAppLanguage.current
     val calendarSystem = LocalCalendarSystem.current
     val enabled = !state.saving
-    val autoExpiry = draft.policyExpiry.ifBlank { autoPolicyExpiry(draft.date, calendarSystem, language) }
+    val displayedExpiry = draft.policyExpiry
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("policyExpiryPreview"),
         shape = VehicleLogShapes.medium,
@@ -2955,7 +2965,7 @@ private fun PolicyExpiryFields(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = if (autoExpiry.isBlank()) "—" else "\u2066${autoExpiry.withLocaleDigits(language)}\u2069",
+                text = if (displayedExpiry.isBlank()) "—" else "\u2066${displayedExpiry.withLocaleDigits(language)}\u2069",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary,
             )

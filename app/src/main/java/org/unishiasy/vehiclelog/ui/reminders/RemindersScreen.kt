@@ -1,6 +1,15 @@
 package org.unishiasy.vehiclelog.ui.reminders
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import org.unishiasy.vehiclelog.reminders.ReminderNotifications
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -131,9 +140,19 @@ internal fun RemindersScreen(
     bottomBar: @Composable () -> Unit = {},
     newReminderRequestCount: Int = 0,
     onNewReminder: () -> Unit = {},
+    reminderNotifications: ReminderNotifications? = null,
+    onReconcileNotifications: () -> Unit = {},
     onLogExpense: ((ReminderEntity) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
+    val notifScope = rememberCoroutineScope()
     val semanticColors = LocalVehicleLogSemanticColors.current
+    var showNotifPermissionRationale by rememberSaveable { mutableStateOf(false) }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        onReconcileNotifications()
+    }
     val list = state.list.takeIf { state.observedVehicleId == vehicle.id }
     val dueReminders = list?.due.orEmpty()
     val dueIds = dueReminders.mapTo(hashSetOf()) { it.id }
@@ -165,6 +184,68 @@ internal fun RemindersScreen(
         if (!state.writing && (state.message == ReminderMessage.Created || state.message == ReminderMessage.Updated)) {
             showReminderSheet = false
         }
+        if (!state.writing && state.message == ReminderMessage.Created && reminderNotifications != null) {
+            val needsPrompt = !reminderNotifications.hasShownContextualPrompt() &&
+                (!reminderNotifications.optedIn() || !reminderNotifications.systemAllowsNotifications())
+            if (needsPrompt) {
+                showNotifPermissionRationale = true
+            }
+        }
+    }
+
+    if (showNotifPermissionRationale && reminderNotifications != null) {
+        AlertDialog(
+            onDismissRequest = {
+                reminderNotifications.markContextualPromptShown()
+                showNotifPermissionRationale = false
+            },
+            modifier = Modifier.testTag("reminderNotifRationaleDialog"),
+            title = {
+                Text(
+                    text = stringResource(R.string.reminder_notif_rationale_title),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.reminder_notif_rationale_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        reminderNotifications.markContextualPromptShown()
+                        showNotifPermissionRationale = false
+                        notifScope.launch {
+                            val saved = reminderNotifications.setOptedIn(true)
+                            if (saved && Build.VERSION.SDK_INT >= 33 &&
+                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else if (saved) {
+                                onReconcileNotifications()
+                            }
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("reminderNotifRationaleConfirm"),
+                    shape = VehicleLogShapes.medium,
+                ) {
+                    Text(stringResource(R.string.reminder_notif_rationale_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        reminderNotifications.markContextualPromptShown()
+                        showNotifPermissionRationale = false
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("reminderNotifRationaleDismiss"),
+                ) {
+                    Text(stringResource(R.string.reminder_notif_rationale_dismiss))
+                }
+            },
+        )
     }
 
     var lastAutoScrolledCompletionKey by remember { mutableStateOf<String?>(null) }

@@ -147,7 +147,9 @@ class AppContainer(context: Context) {
         try {
             reminderScheduling.update(reminderNotifications.optedIn())
         } catch (_: IllegalStateException) {
-            Log.w("ReminderScheduling", "WorkManager unavailable for reminder reconciliation")
+            if (BuildConfig.DEBUG) {
+                Log.w("ReminderScheduling", "WorkManager unavailable for reminder reconciliation")
+            }
         }
     }
 
