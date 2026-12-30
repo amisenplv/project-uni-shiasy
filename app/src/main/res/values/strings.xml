@@ -211,7 +211,7 @@
     <string name="backup_restored">اطلاعات بازیابی شد.</string>
     <string name="backup_restored_notification_warning">اطلاعات بازیابی شد. پاک‌سازی وضعیت اعلان‌های قبلی کامل نشد؛ تنظیمات اعلان را بررسی کنید.</string>
     <string name="backup_canceled">انتخاب فایل لغو شد.</string>
-    <string name="backup_populated">بازیابی انجام نشد؛ فرمون باید کاملاً خالی باشد. برای حفظ اطلاعات فعلی، ابتدا یک پشتیبان جداگانه ذخیره کنید.</string>
+    <string name="backup_populated">دفتر فعلی خالی نیست. برای بازیابی: ۱) اول یک پشتیبان جدید ذخیره کنید، ۲) داده‌های محلی را پاک کنید، ۳) دوباره بازیابی را بزنید.</string>
     <string name="backup_too_large">حجم فایل یا تعداد رکوردها از حد مجاز پشتیبان بیشتر است. اطلاعات شما دست‌نخورده باقی مانده است.</string>
     <string name="backup_unsupported">قالب یا نسخهٔ این فایل پشتیبان پشتیبانی نمی‌شود. نسخهٔ فرمون یا فایل انتخاب‌شده را بررسی کنید.</string>
     <string name="backup_invalid">فایل پشتیبان ناقص یا نامعتبر است و اطلاعاتی تغییر نکرد. فایل سالم دیگری را امتحان کنید؛ داده‌های خراب همیشه قابل بازیابی نیستند.</string>
@@ -805,4 +805,12 @@
     <string name="about_store_rating_copied">لینک صفحهٔ فرمون در فروشگاه کپی شد.</string>
     <string name="about_privacy_button">حریم خصوصی</string>
     <string name="about_report_problem_button">گزارش خطا</string>
+
+    <!-- First-minute onboarding & smart store rating prompt -->
+    <string name="first_fuel_saved_hint">ذخیره شد! با سوخت‌گیری بعدی، میانگین مصرف محاسبه می‌شود.</string>
+    <string name="store_rating_prompt_title">از فرمون راضی هستید؟</string>
+    <string name="store_rating_prompt_body">امتیاز و نظر شما کمک می‌کند رانندگان بیشتری فرمون را پیدا کنند.</string>
+    <string name="store_rating_bazaar_action">امتیاز در کافه‌بازار</string>
+    <string name="store_rating_myket_action">امتیاز در مایکت</string>
+    <string name="store_rating_prompt_later">فعلاً نه</string>
 </resources>

@@ -210,7 +210,7 @@
     <string name="backup_restored">Data restored.</string>
     <string name="backup_restored_notification_warning">Data restored, but clearing previous notification state failed. Check notification settings.</string>
     <string name="backup_canceled">File selection canceled.</string>
-    <string name="backup_populated">Restore skipped; Farmoon must be empty. Save a backup of current data first.</string>
+    <string name="backup_populated">Your ledger isn’t empty. To restore: 1) Export a backup first, 2) Clear local data, 3) Run restore again.</string>
     <string name="backup_too_large">File size or record count exceeds the backup limit. Your data is unchanged.</string>
     <string name="backup_unsupported">Backup format or version is not supported. Check your app version or file.</string>
     <string name="backup_invalid">Backup file is incomplete or invalid; no data was changed.</string>
@@ -804,4 +804,12 @@
     <string name="about_store_rating_copied">Store rating link copied to clipboard.</string>
     <string name="about_privacy_button">Privacy</string>
     <string name="about_report_problem_button">Report a problem</string>
+
+    <!-- First-minute onboarding & smart store rating prompt -->
+    <string name="first_fuel_saved_hint">Saved! Log your next fill-up to calculate average fuel economy.</string>
+    <string name="store_rating_prompt_title">Enjoying Farmoon?</string>
+    <string name="store_rating_prompt_body">Your rating helps more drivers discover Farmoon.</string>
+    <string name="store_rating_bazaar_action">Rate on Cafe Bazaar</string>
+    <string name="store_rating_myket_action">Rate on Myket</string>
+    <string name="store_rating_prompt_later">Not now</string>
 </resources>

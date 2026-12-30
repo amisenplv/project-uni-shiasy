@@ -214,6 +214,7 @@ internal fun HomeScreen(
     var activeSnackbarTag by remember { mutableStateOf<String?>(null) }
     val vehicleSavedMessage = stringResource(R.string.vehicle_saved)
     val entrySavedMessage = stringResource(R.string.ledger_saved)
+    val firstFuelSavedMessage = stringResource(R.string.first_fuel_saved_hint)
     val odometerFeedbackMessage = state.odometerFeedbackRes?.let { stringResource(it) }
 
     LaunchedEffect(showVehicleSavedBanner) {
@@ -250,10 +251,11 @@ internal fun HomeScreen(
     LaunchedEffect(showEntrySavedBanner) {
         if (showEntrySavedBanner) {
             activeSnackbarTag = "homeEntrySavedBanner"
+            val isFirstFuel = state.allHistory?.size == 1 && state.allHistory.firstOrNull()?.category == "fuel"
             try {
                 snackbarHostState.showSnackbar(
-                    message = entrySavedMessage,
-                    duration = SnackbarDuration.Short,
+                    message = if (isFirstFuel) firstFuelSavedMessage else entrySavedMessage,
+                    duration = if (isFirstFuel) SnackbarDuration.Long else SnackbarDuration.Short,
                 )
             } finally {
                 if (activeSnackbarTag == "homeEntrySavedBanner") activeSnackbarTag = null

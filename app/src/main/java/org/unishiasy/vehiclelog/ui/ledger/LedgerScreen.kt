@@ -383,6 +383,30 @@ internal fun LedgerHost(
         !vehicleState.managingList &&
         vehicleState.vehicles?.isNotEmpty() == true
 
+    val hostContext = LocalContext.current
+    val storeRatingPrefs = remember(hostContext) {
+        org.unishiasy.vehiclelog.ui.settings.StoreRatingPreferences(hostContext)
+    }
+    var showStoreRatingDialog by rememberSaveable { mutableStateOf(false) }
+    val homeEntriesCount = homeState?.allHistory?.size ?: 0
+    LaunchedEffect(homeEntrySaved, homeEntriesCount) {
+        if (homeEntrySaved && storeRatingPrefs.shouldShowPrompt(homeEntriesCount)) {
+            showStoreRatingDialog = true
+        }
+    }
+    if (showStoreRatingDialog) {
+        val detectedStore = remember(hostContext) {
+            org.unishiasy.vehiclelog.ui.settings.detectInstallerStore(hostContext)
+        }
+        org.unishiasy.vehiclelog.ui.settings.StoreRatingDialog(
+            detectedStore = detectedStore,
+            onDismiss = {
+                storeRatingPrefs.markPromptShown()
+                showStoreRatingDialog = false
+            },
+        )
+    }
+
     val overlaySheetOpen = showEntrySelector ||
         state.inspectingEntryId != null ||
         homeState?.odometerDraft != null

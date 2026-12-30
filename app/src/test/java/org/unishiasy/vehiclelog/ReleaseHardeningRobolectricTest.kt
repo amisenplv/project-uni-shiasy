@@ -84,14 +84,20 @@ import org.unishiasy.vehiclelog.ui.ledger.LedgerViewModel
 import org.unishiasy.vehiclelog.ui.reminders.ReminderThreshold
 import org.unishiasy.vehiclelog.ui.settings.AboutScreen
 import org.unishiasy.vehiclelog.ui.settings.AppLanguage
+import org.unishiasy.vehiclelog.ui.settings.BAZAAR_PACKAGE
 import org.unishiasy.vehiclelog.ui.settings.BackupPreferences
 import org.unishiasy.vehiclelog.ui.settings.BackupReminderCadence
 import org.unishiasy.vehiclelog.ui.settings.CalendarSystem
+import org.unishiasy.vehiclelog.ui.settings.DetectedStore
+import org.unishiasy.vehiclelog.ui.settings.MYKET_PACKAGE
 import org.unishiasy.vehiclelog.ui.settings.PRIVACY_POLICY_URL
 import org.unishiasy.vehiclelog.ui.settings.PrivacyScreen
 import org.unishiasy.vehiclelog.ui.settings.STORE_RATING_URL
 import org.unishiasy.vehiclelog.ui.settings.SUPPORT_EMAIL
+import org.unishiasy.vehiclelog.ui.settings.StoreRatingDialog
+import org.unishiasy.vehiclelog.ui.settings.StoreRatingPreferences
 import org.unishiasy.vehiclelog.ui.settings.buildProblemReportShareIntent
+import org.unishiasy.vehiclelog.ui.settings.detectInstallerStore
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogTheme
 import org.unishiasy.vehiclelog.ui.tools.TripLogScreen
 
@@ -657,5 +663,30 @@ class ReleaseHardeningRobolectricTest {
         composeRule.onNodeWithTag("aboutReportProblemButton").assertIsDisplayed()
         composeRule.onNodeWithTag("aboutStoreRatingButton").assertIsDisplayed()
         composeRule.onNodeWithTag("aboutSupportEmailButton").assertIsDisplayed()
+    }
+
+    @Test
+    fun storeRatingPromptDetectsBazaarMyketAndShowsOnceAfterThreeEntries() {
+        assertEquals(DetectedStore.BAZAAR, detectInstallerStore(BAZAAR_PACKAGE))
+        assertEquals(DetectedStore.MYKET, detectInstallerStore(MYKET_PACKAGE))
+        assertEquals(DetectedStore.UNKNOWN, detectInstallerStore("com.android.vending"))
+        assertEquals(DetectedStore.UNKNOWN, detectInstallerStore(null as String?))
+
+        val prefs = StoreRatingPreferences(app)
+        assertFalse(prefs.shouldShowPrompt(0))
+        assertFalse(prefs.shouldShowPrompt(2))
+        assertTrue(prefs.shouldShowPrompt(3))
+        prefs.markPromptShown()
+        assertFalse(prefs.shouldShowPrompt(10))
+
+        composeRule.activity.setContent {
+            VehicleLogTheme {
+                StoreRatingDialog(detectedStore = DetectedStore.UNKNOWN, onDismiss = {})
+            }
+        }
+        composeRule.onNodeWithTag("storeRatingDialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("storeRatingBazaarButton").assertIsDisplayed()
+        composeRule.onNodeWithTag("storeRatingMyketButton").assertIsDisplayed()
+        composeRule.onNodeWithTag("storeRatingDismissButton").assertIsDisplayed()
     }
 }
