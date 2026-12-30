@@ -53,7 +53,7 @@ import org.unishiasy.vehiclelog.domain.withLocaleDigits
 import org.unishiasy.vehiclelog.ui.components.LedgerTopBar
 import org.unishiasy.vehiclelog.ui.theme.VehicleLogShapes
 
-internal const val PRIVACY_POLICY_URL = "https://farmoon.ir/privacy"
+internal const val PRIVACY_POLICY_URL = "https://github.com/amisenplv/project-uni-shiasy/blob/main/PRIVACY_POLICY.md"
 internal const val STORE_RATING_URL = "https://cafebazaar.ir/app/ir.farmoon.vehiclelog"
 
 internal fun buildProblemReportText(context: Context, userDescription: String): String =
