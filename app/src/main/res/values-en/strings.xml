@@ -118,7 +118,7 @@
     <string name="ledger_rate_per_liter">%1$s Toman/L</string>
     <string name="ledger_fuel_rate_breakdown">%1$s L · %2$s Toman/L</string>
     <string name="history_month_summary">%1$s Toman</string>
-    <string name="dashboard_title">Monthly Report</string>
+    <string name="dashboard_title">Reports &amp; Charts</string>
     <string name="dashboard_back">Back</string>
     <string name="dashboard_loading">Loading report…</string>
     <string name="dashboard_failed">Could not load report. Please try again.</string>
@@ -228,7 +228,7 @@
     <string name="home_monthly_income_label">Monthly income: %1$s</string>
     <string name="home_monthly_net_profit_label">Net profit: %1$s</string>
     <string name="home_all_history">All history</string>
-    <string name="home_notebook_report">Monthly report</string>
+    <string name="home_notebook_report">Reports &amp; Charts</string>
     <string name="home_notebook_reminders">Reminders</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_mode">Theme mode</string>
@@ -238,7 +238,7 @@
     <string name="settings_data">Data</string>
     <string name="settings_notifications">Notifications</string>
     <string name="notebook_history_tab">History</string>
-    <string name="notebook_report_tab">Monthly report</string>
+    <string name="notebook_report_tab">Reports &amp; Charts</string>
     <string name="reminders_status_due_badge">Due</string>
     <string name="reminders_remaining_km">%1$s km left</string>
     <string name="entry_mileage_and_notes">Odometer &amp; notes</string>
@@ -339,7 +339,7 @@
     <string name="trip_consumption_label">Fuel economy (L/100 km)</string>
     <string name="trip_consumption_hint">e.g. 8.0</string>
     <string name="trip_consumption_prefill_source">From vehicle avg. economy</string>
-    <string name="trip_rate_label">Fuel price per liter (Toman)</string>
+    <string name="trip_rate_label">Price per liter (Toman)</string>
     <string name="trip_rate_hint">e.g. 3000</string>
     <string name="trip_rate_prefill_source">From latest fuel price</string>
     <string name="trip_rate_presets_label">Common rates (Toman)</string>
@@ -416,7 +416,7 @@
     <string name="tools_trip_calculator_desc">Estimate fuel needed and trip cost</string>
     <string name="tools_vehicle_management_title">Manage Vehicles</string>
     <string name="tools_vehicle_management_desc">View, add, or switch active vehicle</string>
-    <string name="tools_reports_dashboard_title">Stats &amp; Charts</string>
+    <string name="tools_reports_dashboard_title">Reports &amp; Charts</string>
     <string name="tools_reports_dashboard_desc">Monthly summary and category breakdown</string>
     <string name="tools_settings_backup_title">Settings &amp; Backup</string>
     <string name="tools_settings_backup_desc">Language, calendar, theme, and manual backup</string>
@@ -749,4 +749,22 @@
     <string name="vehicle_initial_odometer_hint">Recording your starting odometer enables mileage reminders from day one.</string>
     <string name="history_example_badge">Example</string>
     <string name="history_example_subtitle">Your first fill-up or expense will appear like this</string>
+
+    <!-- Muse UI/UX Polish -->
+    <string name="entry_type_odometer_desc">Log current odometer reading without an expense</string>
+    <string name="entry_type_reminder_desc">Set a date or mileage service reminder</string>
+    <string name="home_targets_card_title">Monthly cap &amp; income goal</string>
+    <string name="home_edit_vehicle_short">Edit</string>
+    <string name="entry_active_vehicle_label">Logging for</string>
+    <string name="entry_switch_vehicle_short">Switch</string>
+    <string name="dashboard_scope_all_time_heading">All-time overview</string>
+    <string name="stats_insufficient_data">Not enough data</string>
+    <string name="tools_reminders_title">Service Reminders</string>
+    <string name="tools_reminders_desc">Manage date and mileage maintenance reminders</string>
+    <string name="history_month_expense_prefix">Expenses: %1$s</string>
+    <string name="history_calendar_legend_selected">Selected</string>
+    <string name="history_calendar_legend_has_entries">Has entries</string>
+    <string name="vehicle_fuel_bifuel_badge">Bi-fuel (Petrol/CNG)</string>
+    <string name="vehicle_fuel_gasoline_badge">Petrol</string>
+    <string name="income_commission_custom_chip">Custom amount</string>
 </resources>

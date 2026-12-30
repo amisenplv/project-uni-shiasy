@@ -49,7 +49,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -141,7 +143,20 @@ internal fun VehicleScreen(
                     onBack = if (state.managingList) viewModel::closeManagement else null,
                     backModifier = Modifier.testTag("vehicleManageBack"),
                 ) {
-                    if (onOpenSettings != null) LedgerSettingsAction(onOpenSettings)
+                    if (onOpenSettings != null) {
+                        TextButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("openSettings"),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_settings),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.backup_settings))
+                        }
+                    }
                 }
             }
         },
@@ -340,26 +355,19 @@ private fun VehicleList(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column(Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(112.dp)
-                                .background(semanticColors.wash),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (photoBitmap != null) {
+                        if (photoBitmap != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(124.dp)
+                                    .background(semanticColors.wash),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Image(
                                     bitmap = photoBitmap,
                                     contentDescription = stringResource(R.string.vehicle_photo),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_car),
-                                    contentDescription = null,
-                                    tint = semanticColors.action,
-                                    modifier = Modifier.size(40.dp),
                                 )
                             }
                         }
@@ -367,58 +375,100 @@ private fun VehicleList(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                text = vehicle.displayLabel,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    textDirection = TextDirection.ContentOrRtl,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            val calendar = when (vehicle.productionYearCalendar) {
-                                "solar_hijri" -> R.string.vehicle_solar_hijri
-                                "gregorian" -> R.string.vehicle_gregorian
-                                else -> null
-                            }
-                            if (vehicle.productionYear != null && calendar != null) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.vehicle_year_summary,
-                                        vehicle.productionYear.toLocaleYear(LocalAppLanguage.current),
-                                        stringResource(calendar),
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            vehicle.tankCapacityMl?.let { capacity ->
-                                val language = LocalAppLanguage.current
-                                val plain = java.math.BigDecimal.valueOf(capacity, 3)
-                                    .stripTrailingZeros().toPlainString()
-                                val liters = if (language == AppLanguage.PERSIAN) {
-                                    AppFormatters.formatDigits(plain.replace('.', '٫'), language)
-                                } else {
-                                    plain
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (photoBitmap == null) {
+                                    org.unishiasy.vehiclelog.ui.components.CircularIconBadge(
+                                        painter = painterResource(R.drawable.ic_car),
+                                        backgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                                        iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(44.dp),
+                                    )
                                 }
-                                Text(
-                                    text = stringResource(R.string.vehicle_tank_capacity_summary, liters),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (openLedger != null) {
-                                TextButton(
-                                    onClick = { openLedger(vehicle) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp),
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.ledger_open, "\u2068${vehicle.displayLabel}\u2069"),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        text = vehicle.displayLabel,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            textDirection = TextDirection.ContentOrRtl,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
+                                    val calendar = when (vehicle.productionYearCalendar) {
+                                        "solar_hijri" -> R.string.vehicle_solar_hijri
+                                        "gregorian" -> R.string.vehicle_gregorian
+                                        else -> null
+                                    }
+                                    val metaParts = buildList {
+                                        if (vehicle.productionYear != null && calendar != null) {
+                                            add(
+                                                stringResource(
+                                                    R.string.vehicle_year_summary,
+                                                    vehicle.productionYear.toLocaleYear(LocalAppLanguage.current),
+                                                    stringResource(calendar),
+                                                ),
+                                            )
+                                        }
+                                        vehicle.tankCapacityMl?.let { capacity ->
+                                            val language = LocalAppLanguage.current
+                                            val plain = java.math.BigDecimal.valueOf(capacity, 3)
+                                                .stripTrailingZeros().toPlainString()
+                                            val liters = if (language == AppLanguage.PERSIAN) {
+                                                AppFormatters.formatDigits(plain.replace('.', '٫'), language)
+                                            } else {
+                                                plain
+                                            }
+                                            add(stringResource(R.string.vehicle_tank_capacity_summary, liters))
+                                        }
+                                        add(
+                                            stringResource(
+                                                if (vehicle.isBiFuel) R.string.vehicle_fuel_bifuel_badge
+                                                else R.string.vehicle_fuel_gasoline_badge,
+                                            ),
+                                        )
+                                    }
+                                    Text(
+                                        text = metaParts.joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (openLedger != null) {
+                                    TextButton(
+                                        onClick = { openLedger(vehicle) },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.ledger_open, "\u2068${vehicle.displayLabel}\u2069"),
+                                        )
+                                    }
+                                }
+                                TextButton(
+                                    onClick = { viewModel.editVehicle(vehicle) },
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("vehicleCardEdit:${vehicle.id}"),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_edit),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.home_edit_vehicle_short))
                                 }
                             }
                         }

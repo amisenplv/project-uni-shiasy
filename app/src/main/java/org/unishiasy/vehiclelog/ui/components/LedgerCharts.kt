@@ -794,9 +794,10 @@ fun MonthlySpendingStackedBarChart(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val textMeasurer = rememberTextMeasurer()
 
-    val (maxTotalRials, normalizedBars) = remember(bars) {
-        normalizeStackedBars(bars)
-    }
+        val (rawMaxTotalRials, normalizedBars) = remember(bars) {
+            normalizeStackedBars(bars)
+        }
+        val maxTotalRials = remember(rawMaxTotalRials) { niceChartCeilingRials(rawMaxTotalRials) }
 
     val language = LocalAppLanguage.current
     Column(modifier = modifier.fillMaxWidth()) {
@@ -1100,11 +1101,27 @@ fun FuelPriceTrendChart(
         points.filter { it.unitPriceRialsPerLiter > 0L && it.unitPriceTomanPerLiter.isFinite() }
     }
     val normalized = remember(validPoints) {
-        normalizeLineSeries(
+        val raw = normalizeLineSeries(
             values = validPoints.map { it.unitPriceTomanPerLiter },
             average = null,
             clampMinToZero = true,
         )
+        // Avoid visually exaggerating flat or near-flat fuel prices by starting Y-axis at 0.
+        if (raw.normalizedY.isNotEmpty() && (raw.maxValue - raw.minValue) <= raw.maxValue * 0.08) {
+            val niceMax = (raw.maxValue * 1.25).coerceAtLeast(1.0)
+            val reNormalized = FloatArray(raw.validIndices.size) { pos ->
+                (validPoints[raw.validIndices[pos]].unitPriceTomanPerLiter / niceMax).toFloat().coerceIn(0f, 1f)
+            }
+            NormalizedLineSeries(
+                normalizedY = reNormalized,
+                normalizedAverage = raw.normalizedAverage,
+                minValue = 0.0,
+                maxValue = niceMax,
+                validIndices = raw.validIndices,
+            )
+        } else {
+            raw
+        }
     }
 
     val language = LocalAppLanguage.current
@@ -1691,34 +1708,48 @@ private fun ChartEmptyStateCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 160.dp)
+            .heightIn(min = 84.dp)
             .semantics { contentDescription = accessibilitySummary },
         shape = VehicleLogShapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, semanticColors.rule),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 160.dp)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CircularIconBadge(
                 painter = painterResource(R.drawable.ic_chart),
                 backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(36.dp),
             )
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
             )
         }
     }
+}
+
+private fun niceChartCeilingRials(rawMax: BigInteger): BigInteger {
+    if (rawMax <= BigInteger.ZERO) return BigInteger.ZERO
+    // Work in Toman (rials / 10) and snap up to a clean 2-step grid (1, 2, 5, 10 * 10^k)
+    val toman = rawMax.divide(BigInteger.TEN).coerceAtLeast(BigInteger.ONE)
+    val digits = toman.toString().length
+    val base = BigInteger.TEN.pow((digits - 1).coerceAtLeast(0))
+    val halfBase = if (digits >= 2) base.divide(BigInteger.TWO) else BigInteger.ONE
+    val step = when {
+        toman <= base.multiply(BigInteger.TWO) -> halfBase
+        else -> base
+    }.coerceAtLeast(BigInteger.ONE)
+    val snappedToman = toman.add(step.subtract(BigInteger.ONE)).divide(step).multiply(step)
+    return snappedToman.multiply(BigInteger.TEN)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1756,7 +1787,8 @@ fun MonthlyIncomeVsExpenseChart(
         }
 
         val maxRials = remember(bars) {
-            bars.maxOf { maxOf(it.incomeRials, it.expenseRials) }.coerceAtLeast(BigInteger.ONE)
+            val raw = bars.maxOf { maxOf(it.incomeRials, it.expenseRials) }.coerceAtLeast(BigInteger.ONE)
+            niceChartCeilingRials(raw).coerceAtLeast(BigInteger.ONE)
         }
         val midRials = remember(maxRials) { maxRials.divide(BigInteger.valueOf(2L)) }
         val yTopLayout = remember(maxRials, labelStyle, textMeasurer, language) {
@@ -1927,9 +1959,10 @@ fun MonthlyIncomeVsExpenseChart(
                 )
 
                 val slotWidth = plotWidth / count.toFloat()
-                val pairGap = 2.dp.toPx()
-                val singleBarWidth = ((slotWidth * 0.68f - pairGap) * 0.5f).coerceIn(2.dp.toPx(), 18.dp.toPx())
-                val radiusPx = 3.dp.toPx()
+                val pairGap = 4.dp.toPx()
+                val singleBarWidth = ((slotWidth * 0.68f - pairGap) * 0.5f).coerceIn(8.dp.toPx(), 20.dp.toPx())
+                val minVisibleBarPx = 8.dp.toPx()
+                val radiusPx = 4.dp.toPx()
                 val progress = revealProgress.value.coerceIn(0f, 1f)
                 val maxDouble = maxRials.toDouble()
 
@@ -1947,8 +1980,12 @@ fun MonthlyIncomeVsExpenseChart(
                     }
                     val incFraction = (bar.incomeRials.toDouble() / maxDouble).toFloat().coerceIn(0f, 1f)
                     val expFraction = (bar.expenseRials.toDouble() / maxDouble).toFloat().coerceIn(0f, 1f)
-                    val incHeight = incFraction * plotHeight * progress
-                    val expHeight = expFraction * plotHeight * progress
+                    val incHeight = if (bar.incomeRials > BigInteger.ZERO) {
+                        (incFraction * plotHeight).coerceAtLeast(minVisibleBarPx) * progress
+                    } else 0f
+                    val expHeight = if (bar.expenseRials > BigInteger.ZERO) {
+                        (expFraction * plotHeight).coerceAtLeast(minVisibleBarPx) * progress
+                    } else 0f
 
                     val leftBarX = (slotCenterX - pairGap * 0.5f - singleBarWidth).coerceAtLeast(plotLeft)
                     val rightBarX = (slotCenterX + pairGap * 0.5f).coerceAtMost((plotRight - singleBarWidth).coerceAtLeast(plotLeft))
@@ -1961,6 +1998,14 @@ fun MonthlyIncomeVsExpenseChart(
                             size = Size(singleBarWidth, plotBottom - top),
                             cornerRadius = CornerRadius(radiusPx, radiusPx),
                         )
+                        if (count <= 6 && progress >= 0.95f) {
+                            val lbl = formatCompactTomanFromRials(bar.incomeRials, language)
+                            val measured = textMeasurer.measure(lbl, style = labelStyle, maxLines = 1, softWrap = false)
+                            val tx = (leftBarX + (singleBarWidth - measured.size.width) * 0.5f)
+                                .coerceIn(plotLeft, (plotRight - measured.size.width).coerceAtLeast(plotLeft))
+                            val ty = (top - measured.size.height - 2.dp.toPx()).coerceAtLeast(0f)
+                            drawText(measured, color = incomeColor.copy(alpha = alphaMultiplier), topLeft = Offset(tx, ty))
+                        }
                     }
                     if (expHeight > 0.5f) {
                         val top = (plotBottom - expHeight).coerceIn(plotTop, plotBottom)
@@ -1970,6 +2015,14 @@ fun MonthlyIncomeVsExpenseChart(
                             size = Size(singleBarWidth, plotBottom - top),
                             cornerRadius = CornerRadius(radiusPx, radiusPx),
                         )
+                        if (count <= 6 && progress >= 0.95f) {
+                            val lbl = formatCompactTomanFromRials(bar.expenseRials, language)
+                            val measured = textMeasurer.measure(lbl, style = labelStyle, maxLines = 1, softWrap = false)
+                            val tx = (rightBarX + (singleBarWidth - measured.size.width) * 0.5f)
+                                .coerceIn(plotLeft, (plotRight - measured.size.width).coerceAtLeast(plotLeft))
+                            val ty = (top - measured.size.height - 2.dp.toPx()).coerceAtLeast(0f)
+                            drawText(measured, color = expenseColor.copy(alpha = alphaMultiplier), topLeft = Offset(tx, ty))
+                        }
                     }
                 }
 

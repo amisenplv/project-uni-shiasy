@@ -37,7 +37,7 @@
 
     <!-- Full Ledger CSV -->
     <string name="export_full_csv_title">خروجی کامل دفترچه (CSV)</string>
-    <string name="export_full_csv_desc">فایل CSV با رمزگذاری UTF-8 BOM سازگار با اکسل و گوگل‌شیت شامل همه ثبت‌های این خودرو.</string>
+    <string name="export_full_csv_desc">فایل اکسل (CSV) که در اکسل و گوگل‌شیت درست باز می‌شود و شامل همهٔ ثبت‌های این خودرو است.</string>
     <string name="export_full_csv_action">دریافت فایل CSV کامل</string>
 
     <!-- Export Status & Feedback -->

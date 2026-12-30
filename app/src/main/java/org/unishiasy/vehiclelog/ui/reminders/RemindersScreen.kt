@@ -503,35 +503,52 @@ internal fun RemindersScreen(
                         )
                     }
                 }
-                closedReminders.isNotEmpty() -> {
-                    item(key = "closed-toggle") {
-                        OutlinedButton(
-                            onClick = { showClosedReminders = !showClosedReminders },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("remindersClosedToggle"),
-                            shape = VehicleLogShapes.medium,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.reminders_closed_section,
-                                    AppFormatters.formatDigits(closedReminders.size, LocalAppLanguage.current),
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                painter = painterResource(
-                                    if (showClosedReminders) R.drawable.ic_close else R.drawable.ic_expand_more,
-                                ),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                else -> {
+                    if (dueReminders.isEmpty() && upcomingReminders.isEmpty()) {
+                        item(key = "reminders_no_active_empty") {
+                            EmptyStateCard(
+                                iconRes = R.drawable.ic_bell,
+                                message = stringResource(R.string.reminders_empty),
+                                actionLabel = stringResource(R.string.empty_cta_add_first_reminder),
+                                actionTestTag = "remindersEmptyAdd",
+                                onAction = {
+                                    if (state.draft.editing) viewModel.cancelEditing()
+                                    onNewReminder()
+                                    showReminderSheet = true
+                                },
                             )
                         }
                     }
-                    if (showClosedReminders) {
-                        items(closedReminders, key = { it.id }) { reminder ->
-                            reminderContent(reminder, false, Modifier)
+                    if (closedReminders.isNotEmpty()) {
+                        item(key = "closed-toggle") {
+                            OutlinedButton(
+                                onClick = { showClosedReminders = !showClosedReminders },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("remindersClosedToggle"),
+                                shape = VehicleLogShapes.medium,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.reminders_closed_section,
+                                        AppFormatters.formatDigits(closedReminders.size, LocalAppLanguage.current),
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    painter = painterResource(
+                                        if (showClosedReminders) R.drawable.ic_close else R.drawable.ic_expand_more,
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        if (showClosedReminders) {
+                            items(closedReminders, key = { it.id }) { reminder ->
+                                reminderContent(reminder, false, Modifier)
+                            }
                         }
                     }
                 }
@@ -573,10 +590,7 @@ internal fun RemindersScreen(
                 }
             }
 
-            // Notification options placed cleanly at the bottom
-            item(key = "notification-options") {
-                notificationOptions()
-            }
+            // Notification controls live exclusively in Settings (single source of truth).
         }
     }
 }

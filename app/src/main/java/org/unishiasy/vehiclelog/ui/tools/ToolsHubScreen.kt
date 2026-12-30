@@ -56,6 +56,7 @@ fun ToolsHubScreen(
     bottomBar: @Composable () -> Unit = {},
     onOpenReportsExport: (() -> Unit)? = null,
     onOpenTripLog: (() -> Unit)? = null,
+    onOpenReminders: (() -> Unit)? = null,
 ) {
         Scaffold(
             modifier = modifier
@@ -96,6 +97,16 @@ fun ToolsHubScreen(
                         icon = painterResource(R.drawable.ic_pin),
                         onClick = onOpenTripLog,
                         testTag = "toolsCard:tripLog",
+                    )
+                }
+
+                if (onOpenReminders != null) {
+                    ToolsNavigationCard(
+                        title = stringResource(R.string.tools_reminders_title),
+                        subtitle = stringResource(R.string.tools_reminders_desc),
+                        icon = painterResource(R.drawable.ic_bell),
+                        onClick = onOpenReminders,
+                        testTag = "toolsCard:reminders",
                     )
                 }
 

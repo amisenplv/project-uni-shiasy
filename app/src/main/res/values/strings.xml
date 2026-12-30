@@ -119,7 +119,7 @@
     <string name="ledger_rate_per_liter">%1$s تومان/لیتر</string>
     <string name="ledger_fuel_rate_breakdown">%1$s لیتر · %2$s تومان/لیتر</string>
     <string name="history_month_summary">%1$s تومان</string>
-    <string name="dashboard_title">گزارش ماهانه</string>
+    <string name="dashboard_title">گزارش‌ها و نمودارها</string>
     <string name="dashboard_back">بازگشت</string>
     <string name="dashboard_loading">در حال بارگذاری گزارش…</string>
     <string name="dashboard_failed">گزارش بارگذاری نشد. دوباره تلاش کنید.</string>
@@ -229,7 +229,7 @@
     <string name="home_monthly_income_label">درآمد ماه: %1$s</string>
     <string name="home_monthly_net_profit_label">سود خالص: %1$s</string>
     <string name="home_all_history">همهٔ سوابق</string>
-    <string name="home_notebook_report">گزارش ماهانه</string>
+    <string name="home_notebook_report">گزارش‌ها و نمودارها</string>
     <string name="home_notebook_reminders">یادآورها</string>
     <string name="settings_appearance">ظاهر</string>
     <string name="settings_appearance_mode">حالت نمایش</string>
@@ -239,7 +239,7 @@
     <string name="settings_data">داده‌ها</string>
     <string name="settings_notifications">اعلان‌ها</string>
     <string name="notebook_history_tab">سوابق هزینه‌ها</string>
-    <string name="notebook_report_tab">گزارش ماهانه</string>
+    <string name="notebook_report_tab">گزارش‌ها و نمودارها</string>
     <string name="reminders_status_due_badge">سررسیدشده</string>
     <string name="reminders_remaining_km">%1$s کیلومتر باقی‌مانده</string>
     <string name="entry_mileage_and_notes">کارکرد و یادداشت</string>
@@ -340,7 +340,7 @@
     <string name="trip_consumption_label">مصرف سوخت (لیتر در ۱۰۰ کیلومتر)</string>
     <string name="trip_consumption_hint">مثال: ۸٫۰</string>
     <string name="trip_consumption_prefill_source">بر اساس میانگین مصرف خودرو</string>
-    <string name="trip_rate_label">قیمت هر لیتر بنزین (تومان)</string>
+    <string name="trip_rate_label">قیمت هر لیتر (تومان)</string>
     <string name="trip_rate_hint">مثال: ۳۰۰۰</string>
     <string name="trip_rate_prefill_source">بر اساس آخرین نرخ ثبت‌شده</string>
     <string name="trip_rate_presets_label">نرخ‌های متداول (تومان)</string>
@@ -750,4 +750,22 @@
     <string name="vehicle_initial_odometer_hint">با ثبت کارکرد اولیه، محاسبهٔ مصرف و یادآور کیلومتری از روز اول آماده می‌شود.</string>
     <string name="history_example_badge">نمونه</string>
     <string name="history_example_subtitle">اولین سوخت‌گیری یا هزینهٔ شما به این شکل نمایش داده می‌شود</string>
+
+    <!-- Muse UI/UX Polish -->
+    <string name="entry_type_odometer_desc">ثبت کارکرد فعلی کیلومترشمار بدون هزینه</string>
+    <string name="entry_type_reminder_desc">تنظیم یادآور سرویس بر اساس تاریخ یا کیلومتر</string>
+    <string name="home_targets_card_title">سقف هزینه و هدف ماهانه</string>
+    <string name="home_edit_vehicle_short">ویرایش</string>
+    <string name="entry_active_vehicle_label">ثبت برای خودروی</string>
+    <string name="entry_switch_vehicle_short">تغییر</string>
+    <string name="dashboard_scope_all_time_heading">خلاصهٔ کل دوره</string>
+    <string name="stats_insufficient_data">دادهٔ کافی نیست</string>
+    <string name="tools_reminders_title">یادآورهای سرویس</string>
+    <string name="tools_reminders_desc">مدیریت یادآورهای تاریخ‌دار و کیلومتری خودرو</string>
+    <string name="history_month_expense_prefix">هزینه: %1$s</string>
+    <string name="history_calendar_legend_selected">انتخاب‌شده</string>
+    <string name="history_calendar_legend_has_entries">دارای ثبت</string>
+    <string name="vehicle_fuel_bifuel_badge">دوگانه‌سوز (بنزین/CNG)</string>
+    <string name="vehicle_fuel_gasoline_badge">بنزینی</string>
+    <string name="income_commission_custom_chip">مبلغ دلخواه</string>
 </resources>

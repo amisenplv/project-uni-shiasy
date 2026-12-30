@@ -322,6 +322,18 @@ internal fun LedgerHost(
                 showEntrySelector = false
                 ledger.openQuickAdd(currentVehicle, EntryCategory.Income)
             },
+            onSelectOdometer = if (home != null) {
+                {
+                    showEntrySelector = false
+                    home.openOdometerSheet()
+                }
+            } else null,
+            onSelectReminder = if (reminders != null) {
+                {
+                    showEntrySelector = false
+                    reminders.open(currentVehicle)
+                }
+            } else null,
         )
     }
 
@@ -607,6 +619,9 @@ internal fun LedgerHost(
                                     bottomBar = {},
                                     onOpenReportsExport = if (reportsExport != null) ledger::openReportsExport else null,
                                     onOpenTripLog = if (currentVehicle != null && tripRepository != null) ledger::openTripLog else null,
+                                    onOpenReminders = if (currentVehicle != null && reminders != null) {
+                                        { reminders.open(currentVehicle) }
+                                    } else null,
                                 )
                             }
                         }
@@ -850,10 +865,13 @@ private fun HistoryView(
                     )
                 }.orEmpty()
             }
-            val displayItems = remember(monthGroups, language) {
+            val expensePrefixFmt = stringResource(R.string.history_month_expense_prefix, "%s")
+            val displayItems = remember(monthGroups, language, expensePrefixFmt) {
                 monthGroups.flatMap { group ->
+                    val isIncomeOnly = group.entries.isNotEmpty() && group.entries.all { it.category == "income" }
                     val summary = if (group.totalRials > BigInteger.ZERO) {
-                        Money.formatTomanTotal(group.totalRials, language)
+                        val raw = Money.formatTomanTotal(group.totalRials, language)
+                        if (isIncomeOnly) "+$raw" else expensePrefixFmt.replace("%s", raw)
                     } else null
                     group.entries.mapIndexed { idx, entry ->
                         HistoryDisplayItem(
@@ -870,8 +888,8 @@ private fun HistoryView(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     OutlinedTextField(
                         value = searchQuery,
@@ -1322,7 +1340,7 @@ private fun HistoryView(
                 .padding(
                     start = 16.dp,
                     end = 84.dp,
-                    bottom = paddingValues.calculateBottomPadding() + extraBottomClearance + 12.dp,
+                    bottom = paddingValues.calculateBottomPadding() + extraBottomClearance + 16.dp + LedgerFabContentClearance,
                 ),
         )
         }
@@ -1676,7 +1694,59 @@ private fun EntryFormScreen(
                 .padding(horizontal = 16.dp, vertical = if (imeVisible) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-
+            Surface(
+                onClick = { if (canSwitchVehicle) showVehicleSwitcher = true },
+                enabled = canSwitchVehicle,
+                shape = VehicleLogShapes.medium,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("entryActiveVehicleBanner"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_car),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "${stringResource(R.string.entry_active_vehicle_label)}: ${vehicle.displayLabel}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (canSwitchVehicle) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.entry_switch_vehicle_short),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                            Icon(
+                                painter = painterResource(R.drawable.ic_expand_more),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
 
             EntryForm(draft, state, ledger)
         }
@@ -2788,7 +2858,9 @@ private fun FuelPriceFields(
             Text(
                 stringResource(
                     R.string.ledger_fuel_calculated_total,
-                    total?.let { stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language)) } ?: "—",
+                    total?.takeIf { it > 0L }?.let {
+                        stringResource(R.string.dashboard_toman, Money.formatTomanInput(it, language))
+                    } ?: "—",
                 ),
                 modifier = Modifier.testTag("fuelCalculatedTotal"),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -3568,16 +3640,20 @@ private fun IncomeDetailsSection(
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            var customCommissionOpen by rememberSaveable(draft.id) {
+                mutableStateOf(draft.incomeCommissionAmount.isNotBlank() && draft.incomeCommissionPercent == null)
+            }
+            val noCommissionSelected = !customCommissionOpen && draft.incomeCommissionPercent == null && draft.incomeCommissionAmount.isBlank()
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val noCommissionSelected = draft.incomeCommissionPercent == null && draft.incomeCommissionAmount.isBlank()
                 FilterChip(
                     selected = noCommissionSelected,
                     onClick = {
                         haptics.tick()
+                        customCommissionOpen = false
                         ledger.selectIncomeCommissionPercent(0)
                     },
                     enabled = enabled,
@@ -3591,6 +3667,7 @@ private fun IncomeDetailsSection(
                         selected = draft.incomeCommissionPercent == pct,
                         onClick = {
                             haptics.tick()
+                            customCommissionOpen = false
                             ledger.selectIncomeCommissionPercent(pct)
                         },
                         enabled = enabled,
@@ -3607,18 +3684,32 @@ private fun IncomeDetailsSection(
                             .testTag("incomeCommissionPct:$pct"),
                     )
                 }
+                FilterChip(
+                    selected = customCommissionOpen || (draft.incomeCommissionPercent == null && draft.incomeCommissionAmount.isNotBlank()),
+                    onClick = {
+                        haptics.tick()
+                        customCommissionOpen = true
+                    },
+                    enabled = enabled,
+                    label = { Text(stringResource(R.string.income_commission_custom_chip)) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("incomeCommissionPct:custom"),
+                )
             }
-            EntryTextField(
-                value = draft.incomeCommissionAmount,
-                field = EntryField.IncomeCommission,
-                label = R.string.income_commission_custom_label,
-                state = state,
-                ledger = ledger,
-                keyboard = KeyboardType.Decimal,
-                placeholder = R.string.ledger_placeholder_amount,
-                imeAction = ImeAction.Next,
-                visualTransformation = amountVisualTransformation,
-            )
+            if (!noCommissionSelected) {
+                EntryTextField(
+                    value = draft.incomeCommissionAmount,
+                    field = EntryField.IncomeCommission,
+                    label = R.string.income_commission_custom_label,
+                    state = state,
+                    ledger = ledger,
+                    keyboard = KeyboardType.Decimal,
+                    placeholder = R.string.ledger_placeholder_amount,
+                    imeAction = ImeAction.Next,
+                    visualTransformation = amountVisualTransformation,
+                )
+            }
             val (netPreviewRials, commPreviewRials) = draft.effectiveIncomeNetAndCommissionRials()
             if (netPreviewRials != null && commPreviewRials != null && commPreviewRials > 0L) {
                 val netFormatted = Money.formatTomanInput(netPreviewRials, language)

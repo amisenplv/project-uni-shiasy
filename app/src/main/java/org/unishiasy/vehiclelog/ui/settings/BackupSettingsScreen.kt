@@ -176,323 +176,6 @@ internal fun BackupSettingsScreen(
         ) {
 
 
-            // Section 1: Appearance (ظاهر)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsSectionHeader(
-                    titleRes = R.string.settings_appearance,
-                    iconRes = R.drawable.ic_settings,
-                    badgeColor = semanticColors.wash,
-                    iconColor = MaterialTheme.colorScheme.primary,
-                )
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = VehicleLogShapes.large,
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_appearance_mode),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val options = listOf(
-                            ThemeMode.SYSTEM to R.string.settings_appearance_system,
-                            ThemeMode.LIGHT to R.string.settings_appearance_light,
-                            ThemeMode.DARK to R.string.settings_appearance_dark,
-                        )
-                        SettingsSegmentedControl(
-                            options = options,
-                            selected = currentThemeMode,
-                            onSelect = { prefs.setThemeMode(it) },
-                            tagFor = { "themeMode:${it.name}" },
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Text(
-                            text = stringResource(R.string.settings_appearance_palette),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val palettes = remember {
-                            buildList {
-                                add(ThemePalette.GRAPHITE_MINT to R.string.settings_palette_graphite_mint)
-                                add(ThemePalette.NAVY_SLATE to R.string.settings_palette_navy_slate)
-                                add(ThemePalette.AMBER_ASPHALT to R.string.settings_palette_amber_asphalt)
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    add(ThemePalette.DYNAMIC to R.string.settings_palette_dynamic)
-                                }
-                            }
-                        }
-                        val paletteSwatchItem: @Composable (ThemePalette, Int, Modifier) -> Unit = { palette, labelRes, itemModifier ->
-                            val selected = currentThemePalette == palette
-                            val previewScheme = resolveColorScheme(palette, darkTheme = false, context = context)
-                            val label = stringResource(labelRes)
-                            Column(
-                                modifier = itemModifier
-                                    .clip(VehicleLogShapes.medium)
-                                    .selectable(
-                                        selected = selected,
-                                        role = Role.RadioButton,
-                                        onClick = { prefs.setThemePalette(palette) },
-                                    )
-                                    .padding(horizontal = 4.dp, vertical = 6.dp)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("themePalette:${palette.name}"),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .border(
-                                            width = if (selected) 2.5.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                            shape = CircleShape,
-                                        )
-                                        .padding(3.dp)
-                                        .clip(CircleShape)
-                                        .background(previewScheme.primary),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (selected) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_check),
-                                            contentDescription = null,
-                                            tint = previewScheme.onPrimary,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    ),
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    maxLines = 2,
-                                )
-                            }
-                        }
-                        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.35f) {
-                            FlowRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                for ((palette, labelRes) in palettes) {
-                                    paletteSwatchItem(palette, labelRes, Modifier)
-                                }
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                for ((palette, labelRes) in palettes) {
-                                    paletteSwatchItem(palette, labelRes, Modifier.weight(1f))
-                                }
-                            }
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Text(
-                            text = stringResource(R.string.settings_appearance_language),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val languages = listOf(
-                            AppLanguage.PERSIAN to R.string.settings_language_persian,
-                            AppLanguage.ENGLISH to R.string.settings_language_english,
-                        )
-                        SettingsSegmentedControl(
-                            options = languages,
-                            selected = currentLanguage,
-                            onSelect = { language ->
-                                if (currentLanguage != language) {
-                                    prefs.setAppLanguage(language)
-                                    context.findActivity()?.recreate()
-                                }
-                            },
-                            tagFor = { "appLanguage:${it.name}" },
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Text(
-                            text = stringResource(R.string.settings_appearance_calendar),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val calendars = listOf(
-                            CalendarSystem.JALALI to R.string.settings_calendar_jalali,
-                            CalendarSystem.GREGORIAN to R.string.settings_calendar_gregorian,
-                        )
-                        SettingsSegmentedControl(
-                            options = calendars,
-                            selected = currentCalendar,
-                            onSelect = { prefs.setCalendarSystem(it) },
-                            tagFor = { "calendarSystem:${it.name}" },
-                        )
-                    }
-                }
-            }
-
-            // Section 2: Notifications (اعلان‌ها)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsSectionHeader(
-                    titleRes = R.string.settings_notifications,
-                    iconRes = R.drawable.ic_bell,
-                    badgeColor = semanticColors.warningSurface,
-                    iconColor = semanticColors.onWarning,
-                )
-                notificationOptions()
-                Text(
-                    text = stringResource(R.string.settings_notification_lockscreen_disclosure),
-                    modifier = Modifier.testTag("settingsNotificationPrivacyNote"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            // Section 2.5: Reminders & Early-Warning Thresholds
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsSectionHeader(
-                    titleRes = R.string.settings_reminders_section,
-                    iconRes = R.drawable.ic_clock,
-                    badgeColor = semanticColors.wash,
-                    iconColor = MaterialTheme.colorScheme.primary,
-                )
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = VehicleLogShapes.large,
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    val focusManager = LocalFocusManager.current
-                    var daysInput by rememberSaveable {
-                        mutableStateOf(AppFormatters.formatDigits(reminderThresholds.earlyWarningDays, currentLanguage))
-                    }
-                    var kmInput by rememberSaveable {
-                        mutableStateOf(AppFormatters.formatDigits(reminderThresholds.earlyWarningKm, currentLanguage))
-                    }
-                    var daysErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
-                    var kmErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
-
-                    LaunchedEffect(reminderThresholds.earlyWarningDays, currentLanguage) {
-                        if (daysErrorRes == null &&
-                            parseEarlyWarningDaysInput(daysInput) != reminderThresholds.earlyWarningDays
-                        ) {
-                            daysInput = AppFormatters.formatDigits(reminderThresholds.earlyWarningDays, currentLanguage)
-                        }
-                    }
-                    LaunchedEffect(reminderThresholds.earlyWarningKm, currentLanguage) {
-                        if (kmErrorRes == null &&
-                            parseEarlyWarningKmInput(kmInput) != reminderThresholds.earlyWarningKm
-                        ) {
-                            kmInput = AppFormatters.formatDigits(reminderThresholds.earlyWarningKm, currentLanguage)
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_early_warning_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        OutlinedTextField(
-                            value = daysInput,
-                            onValueChange = { raw ->
-                                daysInput = raw
-                                val parsed = parseEarlyWarningDaysInput(raw)
-                                if (parsed != null) {
-                                    daysErrorRes = null
-                                    reminderPrefs.setEarlyWarningDays(parsed)
-                                } else {
-                                    daysErrorRes = R.string.settings_early_warning_days_invalid
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("settingsEarlyWarningDays"),
-                            label = { Text(stringResource(R.string.settings_early_warning_days_label)) },
-                            singleLine = true,
-                            shape = VehicleLogShapes.medium,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
-                            visualTransformation = numericVisualTransformation(currentLanguage),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Next,
-                            ),
-                            isError = daysErrorRes != null,
-                            supportingText = {
-                                Text(stringResource(daysErrorRes ?: R.string.settings_early_warning_days_hint))
-                            },
-                        )
-                        OutlinedTextField(
-                            value = kmInput,
-                            onValueChange = { raw ->
-                                kmInput = raw
-                                val parsed = parseEarlyWarningKmInput(raw)
-                                if (parsed != null) {
-                                    kmErrorRes = null
-                                    reminderPrefs.setEarlyWarningKm(parsed)
-                                } else {
-                                    kmErrorRes = R.string.settings_early_warning_km_invalid
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("settingsEarlyWarningKm"),
-                            label = { Text(stringResource(R.string.settings_early_warning_km_label)) },
-                            singleLine = true,
-                            shape = VehicleLogShapes.medium,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
-                            visualTransformation = numericVisualTransformation(currentLanguage),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Done,
-                            ),
-                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                            isError = kmErrorRes != null,
-                            supportingText = {
-                                Text(stringResource(kmErrorRes ?: R.string.settings_early_warning_km_hint))
-                            },
-                        )
-                        TextButton(
-                            onClick = {
-                                reminderPrefs.setEarlyWarningDays(ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS)
-                                reminderPrefs.setEarlyWarningKm(ReminderThresholds.DEFAULT_EARLY_WARNING_KM)
-                                daysInput = AppFormatters.formatDigits(ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS, currentLanguage)
-                                kmInput = AppFormatters.formatDigits(ReminderThresholds.DEFAULT_EARLY_WARNING_KM, currentLanguage)
-                                daysErrorRes = null
-                                kmErrorRes = null
-                                focusManager.clearFocus()
-                            },
-                            enabled = reminderThresholds != ReminderThresholds() ||
-                                daysErrorRes != null ||
-                                kmErrorRes != null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("settingsEarlyWarningReset"),
-                        ) {
-                            Text(stringResource(R.string.settings_early_warning_reset))
-                        }
-                    }
-                }
-            }
-
             // Section 3: Data & Manual Backup (داده‌ها و پشتیبان‌گیری دستی)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsSectionHeader(
@@ -940,6 +623,323 @@ internal fun BackupSettingsScreen(
                                 isError -> semanticColors.onDanger
                                 else -> MaterialTheme.colorScheme.onSurface
                             },
+                        )
+                    }
+                }
+            }
+
+            // Section 2: Notifications (اعلان‌ها)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSectionHeader(
+                    titleRes = R.string.settings_notifications,
+                    iconRes = R.drawable.ic_bell,
+                    badgeColor = semanticColors.warningSurface,
+                    iconColor = semanticColors.onWarning,
+                )
+                notificationOptions()
+                Text(
+                    text = stringResource(R.string.settings_notification_lockscreen_disclosure),
+                    modifier = Modifier.testTag("settingsNotificationPrivacyNote"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // Section 2.5: Reminders & Early-Warning Thresholds
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSectionHeader(
+                    titleRes = R.string.settings_reminders_section,
+                    iconRes = R.drawable.ic_clock,
+                    badgeColor = semanticColors.wash,
+                    iconColor = MaterialTheme.colorScheme.primary,
+                )
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = VehicleLogShapes.large,
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    val focusManager = LocalFocusManager.current
+                    var daysInput by rememberSaveable {
+                        mutableStateOf(AppFormatters.formatDigits(reminderThresholds.earlyWarningDays, currentLanguage))
+                    }
+                    var kmInput by rememberSaveable {
+                        mutableStateOf(AppFormatters.formatDigits(reminderThresholds.earlyWarningKm, currentLanguage))
+                    }
+                    var daysErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
+                    var kmErrorRes by rememberSaveable { mutableStateOf<Int?>(null) }
+
+                    LaunchedEffect(reminderThresholds.earlyWarningDays, currentLanguage) {
+                        if (daysErrorRes == null &&
+                            parseEarlyWarningDaysInput(daysInput) != reminderThresholds.earlyWarningDays
+                        ) {
+                            daysInput = AppFormatters.formatDigits(reminderThresholds.earlyWarningDays, currentLanguage)
+                        }
+                    }
+                    LaunchedEffect(reminderThresholds.earlyWarningKm, currentLanguage) {
+                        if (kmErrorRes == null &&
+                            parseEarlyWarningKmInput(kmInput) != reminderThresholds.earlyWarningKm
+                        ) {
+                            kmInput = AppFormatters.formatDigits(reminderThresholds.earlyWarningKm, currentLanguage)
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_early_warning_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = daysInput,
+                            onValueChange = { raw ->
+                                daysInput = raw
+                                val parsed = parseEarlyWarningDaysInput(raw)
+                                if (parsed != null) {
+                                    daysErrorRes = null
+                                    reminderPrefs.setEarlyWarningDays(parsed)
+                                } else {
+                                    daysErrorRes = R.string.settings_early_warning_days_invalid
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settingsEarlyWarningDays"),
+                            label = { Text(stringResource(R.string.settings_early_warning_days_label)) },
+                            singleLine = true,
+                            shape = VehicleLogShapes.medium,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                            visualTransformation = numericVisualTransformation(currentLanguage),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Next,
+                            ),
+                            isError = daysErrorRes != null,
+                            supportingText = {
+                                Text(stringResource(daysErrorRes ?: R.string.settings_early_warning_days_hint))
+                            },
+                        )
+                        OutlinedTextField(
+                            value = kmInput,
+                            onValueChange = { raw ->
+                                kmInput = raw
+                                val parsed = parseEarlyWarningKmInput(raw)
+                                if (parsed != null) {
+                                    kmErrorRes = null
+                                    reminderPrefs.setEarlyWarningKm(parsed)
+                                } else {
+                                    kmErrorRes = R.string.settings_early_warning_km_invalid
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settingsEarlyWarningKm"),
+                            label = { Text(stringResource(R.string.settings_early_warning_km_label)) },
+                            singleLine = true,
+                            shape = VehicleLogShapes.medium,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                            visualTransformation = numericVisualTransformation(currentLanguage),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                            isError = kmErrorRes != null,
+                            supportingText = {
+                                Text(stringResource(kmErrorRes ?: R.string.settings_early_warning_km_hint))
+                            },
+                        )
+                        TextButton(
+                            onClick = {
+                                reminderPrefs.setEarlyWarningDays(ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS)
+                                reminderPrefs.setEarlyWarningKm(ReminderThresholds.DEFAULT_EARLY_WARNING_KM)
+                                daysInput = AppFormatters.formatDigits(ReminderThresholds.DEFAULT_EARLY_WARNING_DAYS, currentLanguage)
+                                kmInput = AppFormatters.formatDigits(ReminderThresholds.DEFAULT_EARLY_WARNING_KM, currentLanguage)
+                                daysErrorRes = null
+                                kmErrorRes = null
+                                focusManager.clearFocus()
+                            },
+                            enabled = reminderThresholds != ReminderThresholds() ||
+                                daysErrorRes != null ||
+                                kmErrorRes != null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settingsEarlyWarningReset"),
+                        ) {
+                            Text(stringResource(R.string.settings_early_warning_reset))
+                        }
+                    }
+                }
+            }
+
+            // Section 1: Appearance (ظاهر)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsSectionHeader(
+                    titleRes = R.string.settings_appearance,
+                    iconRes = R.drawable.ic_settings,
+                    badgeColor = semanticColors.wash,
+                    iconColor = MaterialTheme.colorScheme.primary,
+                )
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = VehicleLogShapes.large,
+                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_appearance_mode),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val options = listOf(
+                            ThemeMode.SYSTEM to R.string.settings_appearance_system,
+                            ThemeMode.LIGHT to R.string.settings_appearance_light,
+                            ThemeMode.DARK to R.string.settings_appearance_dark,
+                        )
+                        SettingsSegmentedControl(
+                            options = options,
+                            selected = currentThemeMode,
+                            onSelect = { prefs.setThemeMode(it) },
+                            tagFor = { "themeMode:${it.name}" },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            text = stringResource(R.string.settings_appearance_palette),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val palettes = remember {
+                            buildList {
+                                add(ThemePalette.GRAPHITE_MINT to R.string.settings_palette_graphite_mint)
+                                add(ThemePalette.NAVY_SLATE to R.string.settings_palette_navy_slate)
+                                add(ThemePalette.AMBER_ASPHALT to R.string.settings_palette_amber_asphalt)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    add(ThemePalette.DYNAMIC to R.string.settings_palette_dynamic)
+                                }
+                            }
+                        }
+                        val paletteSwatchItem: @Composable (ThemePalette, Int, Modifier) -> Unit = { palette, labelRes, itemModifier ->
+                            val selected = currentThemePalette == palette
+                            val previewScheme = resolveColorScheme(palette, darkTheme = false, context = context)
+                            val label = stringResource(labelRes)
+                            Column(
+                                modifier = itemModifier
+                                    .clip(VehicleLogShapes.medium)
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.RadioButton,
+                                        onClick = { prefs.setThemePalette(palette) },
+                                    )
+                                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("themePalette:${palette.name}"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .border(
+                                            width = if (selected) 2.5.dp else 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                            shape = CircleShape,
+                                        )
+                                        .padding(3.dp)
+                                        .clip(CircleShape)
+                                        .background(previewScheme.primary),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_check),
+                                            contentDescription = null,
+                                            tint = previewScheme.onPrimary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.35f) {
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                for ((palette, labelRes) in palettes) {
+                                    paletteSwatchItem(palette, labelRes, Modifier)
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                for ((palette, labelRes) in palettes) {
+                                    paletteSwatchItem(palette, labelRes, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            text = stringResource(R.string.settings_appearance_language),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val languages = listOf(
+                            AppLanguage.PERSIAN to R.string.settings_language_persian,
+                            AppLanguage.ENGLISH to R.string.settings_language_english,
+                        )
+                        SettingsSegmentedControl(
+                            options = languages,
+                            selected = currentLanguage,
+                            onSelect = { language ->
+                                if (currentLanguage != language) {
+                                    prefs.setAppLanguage(language)
+                                    context.findActivity()?.recreate()
+                                }
+                            },
+                            tagFor = { "appLanguage:${it.name}" },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            text = stringResource(R.string.settings_appearance_calendar),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val calendars = listOf(
+                            CalendarSystem.JALALI to R.string.settings_calendar_jalali,
+                            CalendarSystem.GREGORIAN to R.string.settings_calendar_gregorian,
+                        )
+                        SettingsSegmentedControl(
+                            options = calendars,
+                            selected = currentCalendar,
+                            onSelect = { prefs.setCalendarSystem(it) },
+                            tagFor = { "calendarSystem:${it.name}" },
                         )
                     }
                 }

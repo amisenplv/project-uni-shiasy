@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -772,8 +773,6 @@ internal fun HomeScreen(
                     displayedMonth = displayedMonth,
                     currentMonthTotalRials = currentMonthTotal ?: BigInteger.ZERO,
                     currentMonthIncomeRials = currentMonthIncomeTotal,
-                    budgetRials = selectedVehicleBudgetRials,
-                    incomeGoalRials = selectedVehicleIncomeGoalRials,
                     canGoPrevMonth = canGoPrevMonth,
                     canGoNextMonth = canGoNextMonth,
                     onPrevMonth = {
@@ -786,11 +785,20 @@ internal fun HomeScreen(
                             selectedMonthOffset += 1
                         }
                     },
-                    onEditBudget = { showBudgetDialog = true },
-                    onEditIncomeGoal = { showIncomeGoalDialog = true },
                     onRetry = viewModel::retryMonthlyReport,
                     onOpenReport = { onOpenDashboard(selectedVehicle, displayedMonth) },
                 )
+
+                if (displayedMonth != null && !reportFailed && report != null) {
+                    HomeMonthlyTargetsCard(
+                        currentMonthTotalRials = currentMonthTotal ?: BigInteger.ZERO,
+                        currentMonthIncomeRials = currentMonthIncomeTotal,
+                        budgetRials = selectedVehicleBudgetRials,
+                        incomeGoalRials = selectedVehicleIncomeGoalRials,
+                        onEditBudget = { showBudgetDialog = true },
+                        onEditIncomeGoal = { showIncomeGoalDialog = true },
+                    )
+                }
 
                 // Responsive 2-column Bento grid for Fuel KPIs & Trends Sparkline
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1063,7 +1071,7 @@ internal fun HomeScreen(
                 .padding(
                     start = 16.dp,
                     end = 84.dp,
-                    bottom = paddingValues.calculateBottomPadding() + extraBottomClearance + 16.dp,
+                    bottom = paddingValues.calculateBottomPadding() + extraBottomClearance + 16.dp + LedgerFabContentClearance,
                 ),
         )
         }
@@ -1292,7 +1300,7 @@ private fun HomeFuelSummaryCard(
                                     Text(
                                         text = latestPriceRelativeDate,
                                         style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrRtl),
-                                        color = semanticColors.information,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             } else {
@@ -1976,8 +1984,17 @@ private fun HomeVehicleCard(
                         }
                     }
                 }
-                IconButton(onEdit, Modifier.size(48.dp).testTag("homeEditVehicle:${vehicle.id}")) {
-                    Icon(painterResource(R.drawable.ic_edit), contentDescription = stringResource(R.string.vehicle_edit))
+                TextButton(
+                    onClick = onEdit,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("homeEditVehicle:${vehicle.id}"),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_edit),
+                        contentDescription = stringResource(R.string.vehicle_edit),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.home_edit_vehicle_short))
                 }
             }
         }
@@ -1998,21 +2015,19 @@ private fun HomeMonthlyCostCard(
     displayedMonth: JalaliMonth?,
     currentMonthTotalRials: BigInteger = BigInteger.ZERO,
     currentMonthIncomeRials: BigInteger = BigInteger.ZERO,
-    budgetRials: Long? = null,
-    incomeGoalRials: Long? = null,
     canGoPrevMonth: Boolean = false,
     canGoNextMonth: Boolean = false,
     onPrevMonth: () -> Unit = {},
     onNextMonth: () -> Unit = {},
-    onEditBudget: () -> Unit = {},
-    onEditIncomeGoal: () -> Unit = {},
     onRetry: () -> Unit,
     onOpenReport: () -> Unit,
 ) {
     val semanticColors = LocalVehicleLogSemanticColors.current
     val containerColor = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
     val contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
-    val heroDeltaPct = comparison?.deltaPercent?.takeIf { it.isFinite() }
+    val hasCurrentMonthSpend = currentMonthTotalRials > BigInteger.ZERO ||
+        (comparison?.currentMonth?.totalRials?.let { it > BigInteger.ZERO } == true)
+    val heroDeltaPct = comparison?.deltaPercent?.takeIf { it.isFinite() && hasCurrentMonthSpend }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("homeMonthlyCostCard"),
         shape = HeroCardShape,
@@ -2135,7 +2150,8 @@ private fun HomeMonthlyCostCard(
                 val lang = LocalAppLanguage.current
                 val netRials = currentMonthIncomeRials.subtract(currentMonthTotalRials)
                 val incomeText = stringResource(R.string.dashboard_toman, Money.formatTomanTotal(currentMonthIncomeRials, lang))
-                val netText = stringResource(R.string.dashboard_toman, Money.formatTomanTotal(netRials, lang))
+                val netAbs = stringResource(R.string.dashboard_toman, Money.formatTomanTotal(netRials.abs(), lang))
+                val netSigned = if (netRials >= BigInteger.ZERO) "+$netAbs" else "−$netAbs"
                 val dir = if (lang == AppLanguage.PERSIAN) TextDirection.Rtl else TextDirection.Ltr
                 Surface(
                     shape = VehicleLogShapes.medium,
@@ -2145,171 +2161,29 @@ private fun HomeMonthlyCostCard(
                         .padding(top = 8.dp)
                         .testTag("homeMonthlyIncomeNet"),
                 ) {
-                    Column(
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.home_monthly_income_label, incomeText),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    textDirection = dir,
-                                ),
-                                color = semanticColors.onSuccess,
-                            )
-                            Text(
-                                text = stringResource(R.string.home_monthly_net_profit_label, netText),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    textDirection = dir,
-                                ),
-                                color = if (netRials >= BigInteger.ZERO) semanticColors.onSuccess else MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        if (incomeGoalRials != null && incomeGoalRials > 0L) {
-                            val goalBig = BigInteger.valueOf(incomeGoalRials)
-                            val pct = ((currentMonthIncomeRials.toDouble() / goalBig.toDouble()) * 100.0).toInt().coerceAtLeast(0)
-                            val progress = (currentMonthIncomeRials.toFloat() / goalBig.toFloat()).coerceIn(0f, 1f)
-                            val remaining = goalBig.subtract(currentMonthIncomeRials)
-                            HorizontalDivider(color = contentColor.copy(alpha = 0.12f))
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(VehicleLogShapes.small)
-                                    .clickable(onClick = onEditIncomeGoal)
-                                    .padding(vertical = 2.dp)
-                                    .testTag("homeIncomeGoalProgress"),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.home_income_goal_label),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = contentColor.copy(alpha = 0.8f),
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            R.string.home_income_goal_progress,
-                                            AppFormatters.formatDigits(pct, lang),
-                                            Money.formatTomanInput(incomeGoalRials, lang),
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            textDirection = dir,
-                                        ),
-                                        color = semanticColors.onSuccess,
-                                    )
-                                }
-                                LinearProgressIndicator(
-                                    progress = { progress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = semanticColors.onSuccess,
-                                    trackColor = contentColor.copy(alpha = 0.15f),
-                                )
-                                Text(
-                                    text = if (remaining <= BigInteger.ZERO) {
-                                        stringResource(R.string.home_income_goal_reached)
-                                    } else {
-                                        stringResource(
-                                            R.string.home_income_goal_remaining,
-                                            Money.formatTomanTotal(remaining, lang),
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.labelSmall.copy(textDirection = dir),
-                                    color = contentColor.copy(alpha = 0.8f),
-                                )
-                            }
-                        } else {
-                            HorizontalDivider(color = contentColor.copy(alpha = 0.12f))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clip(VehicleLogShapes.small)
-                                    .clickable(onClick = onEditIncomeGoal)
-                                    .testTag("homeIncomeGoalSetAction"),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_plus),
-                                    contentDescription = null,
-                                    tint = contentColor,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.home_income_goal_set),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = contentColor,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            if (!isLoading && !isError && displayedMonth != null) {
-                if (budgetRials != null && budgetRials > 0L) {
-                    HomeMonthlyBudgetProgress(
-                        spentRials = currentMonthTotalRials,
-                        budgetRials = budgetRials,
-                        contentColor = contentColor,
-                        onClick = onEditBudget,
-                    )
-                } else {
-                    Surface(
-                        onClick = onEditBudget,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp)
-                            .heightIn(min = 48.dp)
-                            .testTag("homeBudgetEditAction"),
-                        shape = VehicleLogShapes.medium,
-                        color = contentColor.copy(alpha = 0.08f),
-                        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.14f)),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_plus),
-                                contentDescription = null,
-                                tint = contentColor,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.home_budget_invite_title),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = contentColor,
-                                )
-                                Text(
-                                    text = stringResource(R.string.home_budget_invite_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = contentColor.copy(alpha = 0.78f),
-                                )
-                            }
-                        }
+                        Text(
+                            text = stringResource(R.string.home_monthly_income_label, incomeText),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                textDirection = dir,
+                            ),
+                            color = semanticColors.onSuccess,
+                        )
+                        Text(
+                            text = stringResource(R.string.home_monthly_net_profit_label, netSigned),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                textDirection = dir,
+                            ),
+                            color = if (netRials >= BigInteger.ZERO) semanticColors.onSuccess else MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
@@ -2343,6 +2217,175 @@ private fun HomeMonthlyCostCard(
                         modifier = Modifier.heightIn(min = 48.dp).testTag("homeRetryReport"),
                     ) {
                         Text(stringResource(R.string.vehicle_retry), color = contentColor)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HomeMonthlyTargetsCard(
+    currentMonthTotalRials: BigInteger,
+    currentMonthIncomeRials: BigInteger,
+    budgetRials: Long?,
+    incomeGoalRials: Long?,
+    onEditBudget: () -> Unit,
+    onEditIncomeGoal: () -> Unit,
+) {
+    val semanticColors = LocalVehicleLogSemanticColors.current
+    val lang = LocalAppLanguage.current
+    val dir = if (lang == AppLanguage.PERSIAN) TextDirection.Rtl else TextDirection.Ltr
+    val contentColor = MaterialTheme.colorScheme.onSurface
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth().testTag("homeMonthlyTargetsCard"),
+        shape = VehicleLogShapes.large,
+        border = BorderStroke(1.dp, semanticColors.rule),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.home_targets_card_title),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (budgetRials != null && budgetRials > 0L) {
+                HomeMonthlyBudgetProgress(
+                    spentRials = currentMonthTotalRials,
+                    budgetRials = budgetRials,
+                    contentColor = contentColor,
+                    onClick = onEditBudget,
+                )
+            } else {
+                Surface(
+                    onClick = onEditBudget,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("homeBudgetEditAction"),
+                    shape = VehicleLogShapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, semanticColors.rule),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_plus),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_budget_invite_title),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = contentColor,
+                            )
+                            Text(
+                                text = stringResource(R.string.home_budget_invite_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            if (currentMonthIncomeRials > BigInteger.ZERO || (incomeGoalRials != null && incomeGoalRials > 0L)) {
+                HorizontalDivider(color = semanticColors.rule)
+                if (incomeGoalRials != null && incomeGoalRials > 0L) {
+                    val goalBig = BigInteger.valueOf(incomeGoalRials)
+                    val pct = ((currentMonthIncomeRials.toDouble() / goalBig.toDouble()) * 100.0).toInt().coerceAtLeast(0)
+                    val progress = (currentMonthIncomeRials.toFloat() / goalBig.toFloat()).coerceIn(0f, 1f)
+                    val remaining = goalBig.subtract(currentMonthIncomeRials)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(VehicleLogShapes.small)
+                            .clickable(onClick = onEditIncomeGoal)
+                            .padding(vertical = 2.dp)
+                            .testTag("homeIncomeGoalProgress"),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_income_goal_label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.home_income_goal_progress,
+                                    AppFormatters.formatDigits(pct, lang),
+                                    Money.formatTomanInput(incomeGoalRials, lang),
+                                ),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    textDirection = dir,
+                                ),
+                                color = semanticColors.onSuccess,
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = semanticColors.onSuccess,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        )
+                        Text(
+                            text = if (remaining <= BigInteger.ZERO) {
+                                stringResource(R.string.home_income_goal_reached)
+                            } else {
+                                stringResource(
+                                    R.string.home_income_goal_remaining,
+                                    Money.formatTomanTotal(remaining, lang),
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(textDirection = dir),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(VehicleLogShapes.small)
+                            .clickable(onClick = onEditIncomeGoal)
+                            .testTag("homeIncomeGoalSetAction"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_plus),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.home_income_goal_set),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }

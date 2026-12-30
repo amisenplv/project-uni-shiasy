@@ -37,7 +37,7 @@
 
     <!-- Full Ledger CSV -->
     <string name="export_full_csv_title">Full Ledger Export (CSV)</string>
-    <string name="export_full_csv_desc">UTF-8 BOM CSV file compatible with Excel and Google Sheets containing all entries for this vehicle.</string>
+    <string name="export_full_csv_desc">Spreadsheet (CSV) file that opens cleanly in Excel and Google Sheets with all entries for this vehicle.</string>
     <string name="export_full_csv_action">Export Full CSV File</string>
 
     <!-- Export Status & Feedback -->

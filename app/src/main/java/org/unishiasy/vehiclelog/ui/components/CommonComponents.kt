@@ -722,7 +722,7 @@ fun DisclosureRow(
 }
 
 // Default extended FAB height plus Scaffold’s bottom gap.
-internal val LedgerFabContentClearance = 96.dp
+internal val LedgerFabContentClearance = 120.dp
 
 @Composable
 internal fun LedgerFab(
@@ -808,6 +808,8 @@ fun EntrySelectorSheet(
     onSelectExpense: () -> Unit,
     onSelectInsurance: () -> Unit,
     onSelectIncome: (() -> Unit)? = null,
+    onSelectOdometer: (() -> Unit)? = null,
+    onSelectReminder: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -846,17 +848,40 @@ fun EntrySelectorSheet(
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = stringResource(R.string.dock_new_entry),
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Text(
-                    text = vehicleLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.testTag("selectorActiveVehiclePill"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_car),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = vehicleLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
 
             SelectorOptionRow(
@@ -892,6 +917,26 @@ fun EntrySelectorSheet(
                     enabled = !selecting,
                     onClick = { select(onSelectIncome) },
                     testTag = "selectorOption:income",
+                )
+            }
+            if (onSelectOdometer != null) {
+                SelectorOptionRow(
+                    title = stringResource(R.string.home_log_mileage),
+                    iconRes = R.drawable.ic_car,
+                    detail = stringResource(R.string.entry_type_odometer_desc),
+                    enabled = !selecting,
+                    onClick = { select(onSelectOdometer) },
+                    testTag = "selectorOption:odometer",
+                )
+            }
+            if (onSelectReminder != null) {
+                SelectorOptionRow(
+                    title = stringResource(R.string.reminders_new),
+                    iconRes = R.drawable.ic_bell,
+                    detail = stringResource(R.string.entry_type_reminder_desc),
+                    enabled = !selecting,
+                    onClick = { select(onSelectReminder) },
+                    testTag = "selectorOption:reminder",
                 )
             }
 

@@ -176,12 +176,12 @@ class LedgerScreenRobolectricTest {
 
         // Month headers should be displayed
         compose.onNodeWithTag("historyMonthHeader:1405-8").assertIsDisplayed().assertTextContains("آبان ۱۴۰۵")
-        compose.onNodeWithTag("historyMonthSummary:1405-8").assertIsDisplayed().assertTextContains("۱۲۰٬۰۰۰ تومان")
+        compose.onNodeWithTag("historyMonthSummary:1405-8").assertIsDisplayed().assertTextContains("۱۲۰٬۰۰۰ تومان", substring = true)
 
         // Scroll to and verify Khordad month group
         compose.onNodeWithTag("ledgerHistoryList").performScrollToNode(hasTestTag("historyMonthHeader:1405-3"))
         compose.onNodeWithTag("historyMonthHeader:1405-3").assertIsDisplayed().assertTextContains("خرداد ۱۴۰۵")
-        compose.onNodeWithTag("historyMonthSummary:1405-3").assertIsDisplayed().assertTextContains("۵۰۰٬۰۰۰ تومان")
+        compose.onNodeWithTag("historyMonthSummary:1405-3").assertIsDisplayed().assertTextContains("۵۰۰٬۰۰۰ تومان", substring = true)
     }
 
     @Test

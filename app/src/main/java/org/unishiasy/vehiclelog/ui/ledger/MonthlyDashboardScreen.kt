@@ -264,11 +264,36 @@ internal fun MonthlyDashboardScreen(
                                             val entryCount = totals?.entryCount ?: 0
                                             val unpricedCount = totals?.unpricedEntryCount ?: 0
                                             val pricedCount = (entryCount - unpricedCount).coerceAtLeast(0)
-                                            Text(
-                                                text = stringResource(R.string.dashboard_total_label),
-                                                modifier = Modifier.semantics { heading() },
-                                                style = MaterialTheme.typography.titleSmall,
+                                            val heroLanguage = LocalAppLanguage.current
+                                            val heroCalendar = LocalCalendarSystem.current
+                                            val selectedMonthLabel = AppCalendar.formatMonth(
+                                                CalendarMonth(state.selectedMonth.year, state.selectedMonth.month),
+                                                heroCalendar,
+                                                heroLanguage,
                                             )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.dashboard_total_label),
+                                                    modifier = Modifier.semantics { heading() },
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                )
+                                                Surface(
+                                                    shape = VehicleLogShapes.small,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
+                                                    modifier = Modifier.testTag("dashboardMonthScopeBadge"),
+                                                ) {
+                                                    Text(
+                                                        text = selectedMonthLabel,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                    )
+                                                }
+                                            }
                                             Text(
                                                 text = tomanLabel(totals?.totalRials ?: BigInteger.ZERO),
                                                 modifier = Modifier.testTag("dashboardTotal"),
@@ -325,6 +350,34 @@ internal fun MonthlyDashboardScreen(
 
                         if (statistics != null) {
                             val costStats = statistics.costStats
+                            item(key = "costs_all_time_scope_header") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                        .testTag("dashboardAllTimeScopeBadge"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.dashboard_scope_all_time_heading),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    Surface(
+                                        shape = VehicleLogShapes.small,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.stats_period_all_time),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
+                            }
                             item(key = "costs_summary_grid") {
                                 DashboardGeneralSummaryGrid(
                                     costStats = costStats,
@@ -1006,17 +1059,29 @@ private fun DashboardGeneralSummaryGrid(
     val fontScale = LocalDensity.current.fontScale
     val hasIncome = incomeStats.totalIncomeRials > BigInteger.ZERO
     val notRecorded = stringResource(R.string.stats_not_recorded)
+    val insufficientData = stringResource(R.string.stats_insufficient_data)
+
+    @Composable
+    fun approxToman(rials: BigInteger): String {
+        val compact = org.unishiasy.vehiclelog.ui.components.formatCompactTomanFromRials(rials, language)
+        return stringResource(R.string.dashboard_toman, "≈$compact")
+    }
 
     val distTotalText = distanceStats.totalTrackedDistanceKm?.let {
         stringResource(R.string.ledger_kilometers, it.toLocaleGroupedDigits(language))
     } ?: notRecorded
-    val distDailyText = distanceStats.dailyAverageKm?.let { v ->
-        val s = java.math.BigDecimal.valueOf(v).setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-        val formatted = if (language == AppLanguage.PERSIAN) AppFormatters.formatDigits(s.replace('.', '٫'), language) else s
-        stringResource(R.string.ledger_kilometers, formatted)
-    } ?: notRecorded
+    val distDailyText = distanceStats.dailyAverageKm
+        ?.takeIf { it.isFinite() && it in 1.0..500.0 }
+        ?.let { v ->
+            val roundedKm = kotlin.math.round(v).toLong()
+            "≈${stringResource(R.string.ledger_kilometers, roundedKm.toLocaleGroupedDigits(language))}"
+        } ?: insufficientData
     val costTotalText = tomanLabel(costStats.totalRials)
-    val costDailyText = costStats.dailyAverageRials?.let { tomanLabel(it) } ?: notRecorded
+    val costDailyText = if (costStats.pricedEntryCount >= 2 && costStats.dailyAverageRials != null && costStats.dailyAverageRials > BigInteger.ZERO) {
+        approxToman(costStats.dailyAverageRials)
+    } else {
+        insufficientData
+    }
     val costPerKmText = costStats.averageCostPerKmToman?.let { formatTomanPerKm(it) } ?: notRecorded
 
     val card1: @Composable (Modifier) -> Unit
@@ -1026,15 +1091,25 @@ private fun DashboardGeneralSummaryGrid(
 
     if (hasIncome) {
         val netRials = incomeStats.totalIncomeRials - costStats.totalRials
-        val netAbsText = tomanLabel(netRials.abs())
-        val netText = if (netRials >= BigInteger.ZERO) netAbsText else if (language == AppLanguage.PERSIAN) "− $netAbsText" else "-$netAbsText"
+        val netAbsNum = Money.formatTomanTotal(netRials.abs(), language)
+        val minus = if (language == AppLanguage.PERSIAN) "−" else "-"
+        val netSign = if (netRials >= BigInteger.ZERO) "+" else minus
+        val netText = stringResource(R.string.dashboard_toman, "\u2066$netSign$netAbsNum\u2069")
         val netColor = if (netRials >= BigInteger.ZERO) semanticColors.onSuccess else semanticColors.onDanger
-        val netPerKmText = incomeStats.netPerKmToman?.let { v ->
+        val netPerKmText = incomeStats.netPerKmToman?.takeIf { it.isFinite() }?.let { v ->
             val absStr = formatTomanPerKm(kotlin.math.abs(v)) ?: notRecorded
-            if (v >= 0.0) absStr else if (language == AppLanguage.PERSIAN) "− $absStr" else "-$absStr"
+            val sign = if (v >= 0.0) "+" else minus
+            "\u2066$sign$absStr\u2069"
         } ?: notRecorded
-        val incomeTotalText = tomanLabel(incomeStats.totalIncomeRials)
-        val incomeDayText = incomeStats.averagePerWorkingDayRials?.let { tomanLabel(it) } ?: notRecorded
+        val incomeTotalText = stringResource(
+            R.string.dashboard_toman,
+            "\u2066+${Money.formatTomanTotal(incomeStats.totalIncomeRials, language)}\u2069",
+        )
+        val incomeDayText = if (incomeStats.workingDayCount >= 2 && incomeStats.averagePerWorkingDayRials != null && incomeStats.averagePerWorkingDayRials > BigInteger.ZERO) {
+            approxToman(incomeStats.averagePerWorkingDayRials)
+        } else {
+            insufficientData
+        }
 
         card1 = { mod ->
             SummaryKpiTile(

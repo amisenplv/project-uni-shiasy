@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -167,7 +169,7 @@ class EnglishLocalizationRobolectricTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("April 2026", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("April 2026", substring = true).onFirst().assertIsDisplayed()
         compose.onNodeWithText("500,000", substring = true).assertIsDisplayed()
     }
 }
